@@ -1,4 +1,6 @@
 /** Small wrappers around device features, all optional and failure-tolerant. */
+import { nativeKeepAwake } from "./native";
+import { IS_NATIVE } from "./runtime";
 
 let audio: AudioContext | null = null;
 
@@ -68,6 +70,10 @@ function onVisibility(): void {
 
 /** Keep the screen on during a workout (where the device allows it). */
 export function keepAwake(on: boolean): void {
+  if (IS_NATIVE) {
+    void nativeKeepAwake(on);
+    return;
+  }
   wanted = on;
   if (on) {
     document.addEventListener("visibilitychange", onVisibility);

@@ -36,6 +36,7 @@ export function CardioRunner(props: { core: Core; active: ActiveSession }): Reac
     if (c.segmentIndex !== lastSegment.current || c.finished) {
       lastSegment.current = c.segmentIndex;
       if (core.settings.sound) beep(c.finished ? "go" : "segment");
+      if (core.settings.haptics && c.segmentIndex > 0) haptic("rest");
     }
     if (c.finished) setFinishOpen(true);
   }, [c.segmentIndex, c.finished, core.settings.sound]);

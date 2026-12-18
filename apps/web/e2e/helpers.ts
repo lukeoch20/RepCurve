@@ -2,9 +2,10 @@ import { expect, type Page } from "@playwright/test";
 
 /**
  * Set up a new user: 33-year-old man, never trained, 10–30 lb dumbbells, treadmill and ab roller.
- * In RepCurve by default, or in RepCurve Test with "/test/".
+ * In RepCurve by default, or in RepCurve Test with "/test/". The split is the recommended full
+ * body unless `split` names another, e.g. "Push / Pull" for tests written around push and pull days.
  */
-export async function onboard(page: Page, app: "/" | "/test/" = "/") {
+export async function onboard(page: Page, app: "/" | "/test/" = "/", split?: "Push / Pull") {
   await page.goto(app);
   await page.getByRole("button", { name: "Set up my plan" }).click();
   await page.getByRole("group", { name: "Sex" }).getByRole("button", { name: "Male", exact: true }).click();
@@ -16,6 +17,10 @@ export async function onboard(page: Page, app: "/" | "/test/" = "/") {
   await page.getByRole("button", { name: /New to it/ }).click();
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByText("80 minutes")).toBeVisible();
+  if (split) {
+    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("group", { name: "Split" }).getByRole("button", { name: /^Push \/ Pull Push day/ }).click();
+  }
   await page.getByRole("button", { name: "Next" }).click();
   // Where: at home, picked to start.
   await expect(page.getByRole("group", { name: "Where you train" }).getByRole("button", { name: /At home/ })).toHaveAttribute("aria-pressed", "true");

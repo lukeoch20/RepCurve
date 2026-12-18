@@ -21,28 +21,16 @@ export const TIPS = [
     body: "Tips like this one point out how lifting and the app work, the first time you meet each thing. Tap Got it to move on, or Skip all tips if you know your way around.",
   },
   {
-    id: "today.week",
-    kind: "app",
-    title: "Your week",
-    body: "These are this week's sessions, in order. They aren't tied to days of the week: if you miss a day, the next session simply waits for you.",
-  },
-  {
     id: "today.split",
     kind: "lifting",
     title: "Your split",
     body: "Your lifting days take turns: a push day, then a pull day, and so on, each focused on a few muscles. Change your split any time in Settings, under Edit profile, schedule and equipment.",
   },
   {
-    id: "today.benchmark",
-    kind: "lifting",
-    title: "You don't need to know your strength",
-    body: "The first time you do an exercise, its first set is a test: as many good reps as you can, stopping with about two left. RepCurve picks your working weight from that.",
-  },
-  {
     id: "today.superset",
     kind: "lifting",
     title: "Supersets: exercises in pairs",
-    body: "A1 and A2 are a pair. Do a set of A1, switch straight to A2, then rest and go back to A1 for the next set. One muscle rests while the other works, so a full workout fits in less time.",
+    body: "A1 and A2 are a pair. Do a set of A1, switch straight to A2, then rest and go back to A1 for the next set. The main muscles in one mostly rest during the other, so a full workout fits in less time.",
   },
   {
     id: "today.dose",
@@ -61,6 +49,12 @@ export const TIPS = [
     kind: "app",
     title: "Short on time, or have extra?",
     body: "Change today's length from 10 to 40 minutes. Less time drops exercises; more time adds them. Your usual length stays as it is.",
+  },
+  {
+    id: "today.week",
+    kind: "app",
+    title: "Your week",
+    body: "These are this week's sessions, in order. They aren't tied to days of the week: if you miss a day, the next session simply waits for you.",
   },
 
   // During a strength session
@@ -141,6 +135,18 @@ export const TIPS = [
     kind: "app",
     title: "The plan",
     body: "Every session of this week, with what's done and what's next. Tap a session to see its exercises.",
+  },
+  {
+    id: "plan.mobility",
+    kind: "app",
+    title: "Mobility sessions",
+    body: "Short stretching and mobility routines, apart from your workouts. Start the six-week hips block, or do a quick one whenever you like. They're extra: your plan stays as it is.",
+  },
+  {
+    id: "mobility.timer",
+    kind: "app",
+    title: "You start each hold",
+    body: "Get into position, then tap Start: the hold counts down and beeps when it's done. Slow reps go at your own pace: tap Done. Pause, skip a drill or tap Something hurts at any point.",
   },
   {
     id: "progress.charts",

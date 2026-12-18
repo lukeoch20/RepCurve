@@ -230,6 +230,14 @@ export function planSession(input: GenerateInput, index: number, opts: PlanOptio
   return planSessionWith(makeContext(input.profile, input.equipment), index, opts);
 }
 
+/** Weeks before the split's day types line up with the week again: 1 for full body, 2 for push/pull over three days. */
+export function rotationWeeks(ctx: Pick<EngineContext, "split" | "strengthPerWeek">): number {
+  if (ctx.split === "full_body" || ctx.strengthPerWeek === 0) return 1;
+  const variants = variantsFor(ctx.split).length;
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  return variants / gcd(variants, ctx.strengthPerWeek);
+}
+
 export function generateProgram(input: GenerateInput, opts: GenerateOptions = {}): Program {
   const ctx = makeContext(input.profile, input.equipment, {
     strengthSessionsLogged: opts.state?.strengthSessionsLogged ?? 0,
@@ -246,14 +254,19 @@ export function generateProgram(input: GenerateInput, opts: GenerateOptions = {}
 
   // The week described: the user's current one, or week 2 (the first steady week) for a new plan.
   const describedWeek = opts.position !== undefined ? Math.max(2, weekAndDay(ctx, opts.position).week) : Math.min(2, weeks);
+  // A split whose day types don't fit the week evenly (push/pull over three days) trains
+  // different muscles from one week to the next, so describe the average over the weeks it
+  // takes to come round, not one side of it.
   const n = ctx.template.length;
-  const plannedWeek = Array.from({ length: n }, (_, d) => planSessionWith(ctx, (describedWeek - 1) * n + d, planOpts));
+  const cycle = rotationWeeks(ctx);
+  const plannedWeeks = Array.from({ length: cycle * n }, (_, d) => planSessionWith(ctx, (describedWeek - 1) * n + d, planOpts));
   const steadyState = opts.state ? { ...opts.state, deloadRemaining: 0 } : null;
-  const steadyWeek = steadyState ? plannedWeek.map((s) => applyState(s, steadyState, ctx)) : plannedWeek;
-  const volume = weeklyVolume(steadyWeek);
+  const steadyWeeks = steadyState ? plannedWeeks.map((s) => applyState(s, steadyState, ctx)) : plannedWeeks;
+  const total = weeklyVolume(steadyWeeks);
+  const volume = Object.fromEntries(Object.entries(total).map(([m, v]) => [m, v / cycle])) as Record<Muscle, number>;
   const level = weekLevel(ctx, describedWeek);
   const target = volumeTarget(level);
-  const strengthSessions = steadyWeek.filter((s) => s.kind === "strength");
+  const strengthSessions = steadyWeeks.filter((s) => s.kind === "strength");
   const avgHardSets = strengthSessions.length
     ? Math.round(strengthSessions.reduce((n, s) => n + hardSets(s), 0) / strengthSessions.length)
     : 0;
@@ -268,7 +281,7 @@ export function generateProgram(input: GenerateInput, opts: GenerateOptions = {}
     volumeTarget: target,
     explanation: explain(input.profile, input.equipment, ctx.level, ctx.template, volume, target, avgHardSets, {
       benchmarkWeek: sessions.some((s) => s.week === 1 && s.supersets.some((ss) => ss.items.some((p) => p.benchmarkSet))),
-      missingPatterns: missingPatterns(steadyWeek),
+      missingPatterns: missingPatterns(steadyWeeks),
       volumeLevel: level,
       split: ctx.split,
     }),

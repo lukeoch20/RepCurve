@@ -223,7 +223,7 @@ describe("RC-26: explanation text", () => {
 
   it("describes a large volume gap with the numbers", () => {
     const program = generateProgram({ profile: { ...referenceProfile, daysPerWeek: 2, minutesPerSession: 15 }, equipment: { ...referenceEquipment, dumbbells: { kind: "none" } } });
-    expect(program.explanation.join(" ")).toMatch(/well under \(.*\d/);
+    expect(program.explanation.join(" ")).toMatch(/less than that \(.*\d+(\.5)? hard sets a week against/);
   });
 });
 

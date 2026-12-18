@@ -24,7 +24,7 @@ test("a set can be added to an exercise, logged like the others, and taken back 
 
   // Added and logged: it counts and stays.
   await block.getByRole("button", { name: `Add a set of ${name}` }).click();
-  await block.getByRole("button", { name: `Set ${planned + 1}: to do` }).click();
+  await block.getByRole("button", { name: new RegExp(`^Set ${planned + 1}: .*, to do$`) }).click();
   await block.getByRole("button", { name: `Done · set ${planned + 1}` }).click();
   await expect(setsDone(page)).toHaveText(`1 of ${before + 1} sets`);
   await expect(block.getByRole("button", { name: `Remove set ${planned + 1}` })).toHaveCount(0);

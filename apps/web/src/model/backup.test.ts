@@ -1,6 +1,6 @@
 import type { Equipment, Profile } from "@repcurve/shared";
 import { describe, expect, it } from "vitest";
-import { exportBackup, parseBackup } from "./backup";
+import { exportBackup, parseBackup, previewBackup } from "./backup";
 import { fullGym } from "./equipment";
 import { migrateData } from "./migrate";
 import { currentProgram, newCore, timeChoices, todayPlan, weekSessions } from "./plan";
@@ -248,4 +248,86 @@ describe("L1: backups with values the app doesn't know", () => {
       }
     }
   }, 120_000);
+});
+
+describe("restore preview (RC-06)", () => {
+  const profile: Profile = {
+    sex: "male", age: 33, heightCm: 178, bodyweightKg: 84, trainingHistory: "never", goal: "both",
+    daysPerWeek: 4, minutesPerSession: 20, injuries: [], units: "lb",
+  };
+  const equipment: Equipment = {
+    dumbbells: { kind: "fixed", weights: [10, 15, 20], unit: "lb", pairs: true },
+    treadmill: true, mat: true, abRoller: true, pullupBar: false, bench: false, bands: [],
+  };
+  const T0 = Date.UTC(2026, 0, 5);
+  const rec = (i: number): SessionRecord => ({
+    id: `s${i}`, index: i, kind: "strength", name: "Push day", week: 1, startedAt: T0 + i * 86_400_000, finishedAt: T0 + i * 86_400_000,
+    activeMinutes: 20, plan: {} as SessionRecord["plan"], changes: [], cardio: null, deload: false, comeback: false, skipped: false, sets: [],
+  });
+  const data = (n: number): AppData => ({ core: { ...newCore(profile, equipment, T0), nextIndex: n }, active: null, history: Array.from({ length: n }, (_, i) => rec(i)) });
+  const roundTrip = (d: AppData) => {
+    const r = parseBackup(exportBackup(d, T0));
+    if (!r.ok) throw new Error(r.error);
+    return r.data;
+  };
+
+  it("describes counts, units, equipment and the next session", () => {
+    const p = previewBackup(roundTrip(data(3)), null);
+    expect(p.lines.join(" ")).toMatch(/^3 sessions, .* to .*\. 4 days × 20 min a week, body in pounds\. Dumbbells: 10, 15, 20 lb\. Next up: session 4\.$/);
+    expect(p.onlyHere).toBe(0);
+    expect(p.same).toBe(false);
+  });
+
+  it("spots a backup that matches what's here", () => {
+    const here = roundTrip(data(3));
+    expect(previewBackup(roundTrip(data(3)), here).same).toBe(true);
+  });
+
+  it("counts sessions an older backup would replace", () => {
+    const p = previewBackup(roundTrip(data(2)), roundTrip(data(5)));
+    expect(p).toMatchObject({ onlyHere: 3, inBoth: 2, same: false });
+  });
+
+  it("previews a backup from before the schedule was recorded", () => {
+    const { schedule: _, ...old } = data(2).core!;
+    const p = previewBackup(roundTrip({ core: old, active: null, history: data(2).history }), null);
+    expect(p.lines[0]).toMatch(/^2 sessions/);
+  });
+});
+
+describe("import snapshots (safety net)", () => {
+  // A minimal backup in the oldest shape still accepted: no settings, state, schedule or
+  // locations, and a session with only the fields early versions wrote.
+  const old = {
+    format: "repcurve-backup",
+    version: 1,
+    exportedAt: "2026-01-01T00:00:00.000Z",
+    core: {
+      profile: { sex: "male", age: 33, heightCm: 178, bodyweightKg: 84, trainingHistory: "never", goal: "both", daysPerWeek: 4, minutesPerSession: 20, injuries: [], units: "lb" },
+      equipment: { dumbbells: { kind: "fixed", weights: [10, 15, 20], unit: "lb", pairs: true }, treadmill: true, mat: true, abRoller: false, pullupBar: false, bench: true, bands: [] },
+      startedAt: "2026-01-01T00:00:00.000Z",
+      nextIndex: 1,
+    },
+    active: null,
+    history: [
+      {
+        id: "a1", index: 0, kind: "strength", name: "Push day", week: 1, startedAt: 1767225600000, finishedAt: 1767226800000,
+        activeMinutes: 20, plan: {}, changes: [], cardio: null, deload: false, comeback: false, skipped: false,
+        sets: [{ exerciseId: "goblet_squat", slot: "A.squat", setIndex: 0, loadKg: 9.07, reps: 10, rir: 2, at: 0 }],
+      },
+    ],
+  };
+
+  it("migrates the oldest accepted backup the same way", () => {
+    const r = parseBackup(JSON.stringify(old));
+    expect(r.ok).toBe(true);
+    expect(r.ok ? r.data : null).toMatchSnapshot();
+  });
+
+  it("round-trips today's format unchanged", () => {
+    const r = parseBackup(JSON.stringify(old));
+    if (!r.ok) throw new Error(r.error);
+    const again = parseBackup(exportBackup(r.data, 0));
+    expect(again.ok && again.data).toEqual(r.data);
+  });
 });

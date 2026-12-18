@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  RepCurve's privacy manifest. It must agree with the App Privacy answers in App Store Connect
+  (docs/app-store/privacy-answers.md): no tracking, no tracking domains, no data collected.
+  Required-reason APIs: @capacitor/filesystem reads file timestamps (stat) when it writes a
+  backup or picture for the share sheet; C617.1 = timestamps of files inside the app's own
+  container. Capacitor itself ships its own manifest. Recheck this list when adding a plugin.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

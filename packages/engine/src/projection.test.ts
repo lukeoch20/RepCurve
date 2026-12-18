@@ -53,7 +53,7 @@ describe("projection", () => {
   });
 
   it("writes a plain headline with the user's numbers", () => {
-    expect(p.headline).toMatch(/^For a newer lifter, male, 33, training 4 × 20 min a week \(80 min\): at week 12/);
+    expect(p.headline).toMatch(/\(a newer lifter, male, 33\) training 4 × 20 min a week \(80 min\), strength on the main lifts typically rose about \d+–\d+% by week 12/);
   });
 
   it("estimates lean body mass sensibly", () => {
@@ -120,5 +120,37 @@ describe("RC-09: the curve doesn't jump as the user passes a horizon", () => {
     const p = project({ ...base, profile: { ...referenceProfile, trainingHistory: "lapsed" } });
     const mids = p.points.map((x) => x.strengthPct.mid);
     expect([...mids].sort((a, b) => a - b)).toEqual(mids);
+  });
+});
+
+describe("measured versus assumed (RC-04, RC-05)", () => {
+  it("returns measured adherence as measured and keeps the model's floor separate", () => {
+    for (const [given, assumed] of [[0, 0.2], [0.05, 0.2], [0.2, 0.2], [1, 1]] as const) {
+      const p = project({ ...base, adherence: given });
+      expect(p.dose.measuredAdherence).toBe(given);
+      expect(p.dose.adherence).toBe(assumed);
+    }
+    expect(project({ ...base }).dose.measuredAdherence).toBeNull();
+  });
+
+  it("says what another cardio day would do in the model's own numbers", () => {
+    const template = ["strength", "strength", "strength", "cardio"] as const;
+    const twenty = project({ ...base, template: [...template], cardioMinutesPerWeek: 20 });
+    const forty = project({ ...base, template: [...template, "cardio"], cardioMinutesPerWeek: 40 });
+    expect(twenty.cardioExtraDay!.minutes).toBe(20);
+    for (const week of HORIZONS) {
+      // The extra-day figure is exactly what the plan with that day projects.
+      expect(twenty.cardioExtraDay!.mid[week]).toBe(forty.points.find((p) => p.week === week)!.cardioPct.mid);
+    }
+    // At 12 weeks the table gives 5% → 7%: an increase, nowhere near double.
+    const at12 = (p: typeof twenty) => p.points.find((x) => x.week === 12)!.cardioPct.mid;
+    expect(at12(twenty)).toBe(5);
+    expect(at12(forty)).toBe(7);
+  });
+
+  it("frames the headline as a scenario, not a likely outcome", () => {
+    const p = project(base);
+    expect(p.headline).toMatch(/^A scenario, not a prediction/);
+    expect(p.headline).not.toMatch(/most likely|expect/);
   });
 });

@@ -55,8 +55,13 @@ export interface Projection {
     minutesPerWeek: number;
     setsPerMuscle: number;
     cardioMinutesPerWeek: number;
+    /** Share of sessions the curves assume (never below MIN_MODEL_ADHERENCE); 1 when nothing is measured. */
     adherence: number;
+    /** Share of planned sessions actually done, as measured; null when there isn't enough history yet. */
+    measuredAdherence: number | null;
   };
+  /** What one more cardio session a week would do to the typical cardio gain, by week. Null with no cardio day to add. */
+  cardioExtraDay: { minutes: number; mid: Record<number, number> } | null;
   /** The user's rate relative to the typical curve, once there is enough data. */
   personalFactor: number | null;
   tracking: string | null;
@@ -93,6 +98,9 @@ const CARDIO_TIME: [number, number][] = [[0, 0], [4, 0.4], [8, 0.75], [12, 1], [
 const HYPERTROPHY_EXP = 0.4;
 const STRENGTH_EXP = 0.25;
 const REFERENCE_SETS = 10;
+
+/** The curves never assume fewer than this share of sessions done, so they don't collapse to nothing. */
+export const MIN_MODEL_ADHERENCE = 0.2;
 
 const MAJOR: Muscle[] = ["quads", "glutes", "hamstrings", "chest", "back", "shoulders"];
 
@@ -182,7 +190,8 @@ export function personalFactor(lifts: LiftObservation[], expectedPct: (week: num
 
 export function project(input: ProjectionInput): Projection {
   const p = input.profile;
-  const adherence = Math.max(0.2, Math.min(1, input.adherence ?? 1));
+  const measured = input.adherence === undefined ? null : Math.max(0, Math.min(1, input.adherence));
+  const adherence = Math.max(MIN_MODEL_ADHERENCE, measured ?? 1);
   const sets = MAJOR.reduce((n, m) => n + input.weeklyVolume[m], 0) / MAJOR.length;
   const effectiveSets = Math.max(0.5, sets * adherence);
   const strengthDose = Math.pow(effectiveSets / REFERENCE_SETS, STRENGTH_EXP);
@@ -190,7 +199,8 @@ export function project(input: ProjectionInput): Projection {
   const age = ageFactor(p.age);
   const lbm = leanBodyMassKg(p);
   const cardioMinutes = input.cardioMinutesPerWeek * adherence;
-  const cardioAt = (col: 1 | 2 | 3) => interp(CARDIO_BY_MINUTES.map((r) => [r[0], r[col]] as [number, number]), cardioMinutes);
+  const cardioCurve = (col: 1 | 2 | 3) => CARDIO_BY_MINUTES.map((r) => [r[0], r[col]] as [number, number]);
+  const cardioAt = (col: 1 | 2 | 3) => interp(cardioCurve(col), cardioMinutes);
 
   /** Typical gains for this user by week, before personal recalibration. */
   const strengthAt = (week: number) => interp(STRENGTH_CURVE, week) * strengthDose * age.strength * experienceFactor(p, week).strength;
@@ -223,11 +233,13 @@ export function project(input: ProjectionInput): Projection {
   const minutesPerWeek = sessionsPerWeek * p.minutesPerSession;
   const twelve = points.find((x) => x.week === 12)!;
   const who = `${p.trainingHistory === "regular" ? "a regular lifter" : p.trainingHistory === "lapsed" ? "a returning lifter" : "a newer lifter"}, ${p.sex}, ${p.age}`;
+  // A scenario for people like the user, not a forecast for them: no "most likely".
   const headline =
-    `For ${who}, training ${sessionsPerWeek} × ${p.minutesPerSession} min a week (${minutesPerWeek} min): at week 12, expect strength on your main lifts up about ${twelve.strengthPct.low}–${twelve.strengthPct.high}% (most likely ~${twelve.strengthPct.mid}%)` +
+    `A scenario, not a prediction. In published studies of people like you (${who}) training ${sessionsPerWeek} × ${p.minutesPerSession} min a week (${minutesPerWeek} min), strength on the main lifts typically rose about ${twelve.strengthPct.low}–${twelve.strengthPct.high}% by week 12` +
     (twelve.leanMassKg
-      ? `, and ${mass(twelve.leanMassKg.low, p.units)}–${mass(twelve.leanMassKg.high, p.units)} more lean mass (most likely ~${mass(twelve.leanMassKg.mid, p.units)}).`
-      : ".");
+      ? `, with ${mass(twelve.leanMassKg.low, p.units)}–${mass(twelve.leanMassKg.high, p.units)} more lean mass.`
+      : ".") +
+    (pf ? "" : " Your own results will differ; the curve switches to your logged lifts once there are a few weeks of them.");
 
   let tracking: string | null = null;
   if (pf) {
@@ -239,19 +251,37 @@ export function project(input: ProjectionInput): Projection {
         : "Your logged lifts are tracking the typical curve.";
   }
 
+  // One more cardio session a week: the same calculation with its minutes added.
+  const cardioDays = input.template.filter((k) => k === "cardio").length;
+  const extraMinutes = cardioDays > 0 ? input.cardioMinutesPerWeek / cardioDays : 0;
+  const cardioExtraDay = extraMinutes > 0
+    ? {
+      minutes: Math.round(extraMinutes),
+      mid: Object.fromEntries(HORIZONS.map((week) => [week, Math.round(interp(cardioCurve(2), (input.cardioMinutesPerWeek + extraMinutes) * adherence) * interp(CARDIO_TIME, week))])),
+    }
+    : null;
+
   return {
     points,
-    dose: { sessionsPerWeek, minutesPerWeek, setsPerMuscle: round1(sets), cardioMinutesPerWeek: input.cardioMinutesPerWeek, adherence: Math.round(adherence * 100) / 100 },
+    cardioExtraDay,
+    dose: {
+      sessionsPerWeek,
+      minutesPerWeek,
+      setsPerMuscle: round1(sets),
+      cardioMinutesPerWeek: input.cardioMinutesPerWeek,
+      adherence: Math.round(adherence * 100) / 100,
+      measuredAdherence: measured === null ? null : Math.round(measured * 100) / 100,
+    },
     personalFactor: pf ? Math.round(pf.factor * 100) / 100 : null,
     tracking,
     leanBodyMassKg: round1(lbm),
     headline,
     assumptions: [
-      "Ranges cover roughly 8 in 10 people like you who do most of their sessions.",
+      "These are scenarios from published training studies, not a prediction for you. Ranges cover roughly 8 in 10 people like you who do most of their sessions; the middle value is the typical result, not your most likely one.",
       "Assumes you eat about as much as you burn. Eating more tends to add muscle faster; dieting slows it.",
       "Lean mass changes under about 1 kg can't be seen reliably on a scale or most body scans, so it isn't shown before week 8.",
       "Strength is your estimated one-rep max across the main lifts. With light dumbbells you'll mostly see it as more reps and harder variations.",
-      "Population estimates from published training studies, not medical advice. The curve updates from your own lifts as you log them.",
+      "Not medical advice. The curve recalibrates from your own logged lifts once each has a few weeks of history.",
     ],
   };
 }

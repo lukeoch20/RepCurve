@@ -6,6 +6,8 @@ import { VitePWA } from "vite-plugin-pwa";
 // - "staging": the same app as "RepCurve Test", built into dist/test so it's served at /test/ beside
 //   the real one, with its own name, inverted icon and storage. New features land here first.
 // - "artifact": a single page for claude.ai (React bundled in, no service worker, account storage)
+// - "ios": the App Store app, wrapped by Capacitor (apps/web/ios). No service worker or install
+//   screens; native haptics, notifications, sharing and Apple Health instead. Built into dist-ios.
 
 /** The installed app's name and icons, and the page title and icons in index.html. */
 function appIdentity(test: boolean): Plugin {
@@ -24,13 +26,14 @@ function appIdentity(test: boolean): Plugin {
 
 export default defineConfig(({ mode }) => {
   const artifact = mode === "artifact";
+  const ios = mode === "ios";
   const test = mode === "staging";
   const icon = (name: string) => (test ? `test-${name}` : name);
   return {
     base: "./",
     esbuild: { jsx: "transform", jsxFactory: "React.createElement", jsxFragment: "React.Fragment" },
     define: {
-      __RUNTIME__: JSON.stringify(artifact ? "artifact" : "pwa"),
+      __RUNTIME__: JSON.stringify(artifact ? "artifact" : ios ? "ios" : "pwa"),
       __CHANNEL__: JSON.stringify(test ? "test" : "main"),
     },
     build: artifact
@@ -52,9 +55,11 @@ export default defineConfig(({ mode }) => {
             },
           },
         }
-      : { outDir: test ? "dist/test" : "dist", emptyOutDir: true },
+      : { outDir: ios ? "dist-ios" : test ? "dist/test" : "dist", emptyOutDir: true },
     plugins: artifact
       ? []
+      : ios
+        ? [appIdentity(false)]
       : [
           appIdentity(test),
           VitePWA({

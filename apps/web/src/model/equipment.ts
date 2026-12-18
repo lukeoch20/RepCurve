@@ -110,3 +110,41 @@ export function upgradeEquipment(e: Equipment): Equipment {
   if (out.loopBands === undefined) out = { ...out, loopBands: true };
   return out;
 }
+
+/** What the plan is built from, in plain words, so the user can confirm it before starting. */
+export function equipmentSummary(e: Equipment): string[] {
+  const out: string[] = [];
+  const d = e.dumbbells;
+  if (d.kind === "none") out.push("No dumbbells");
+  else {
+    const what = d.pairs ? "pairs" : "one of each";
+    if (d.kind === "fixed") out.push(`Dumbbells: ${d.weights.join(", ")} ${d.unit} (${what})`);
+    else out.push(`Adjustable dumbbells: ${d.min}–${d.max} ${d.unit} in ${d.step} ${d.unit} steps (${d.pairs ? "a pair" : "one"})`);
+  }
+  const extras: [boolean | undefined, string][] = [
+    [e.bench, "chair, step or couch"],
+    [e.flatBench && !e.adjustableBench, "flat bench"],
+    [e.adjustableBench, "adjustable bench"],
+    [e.mat, "mat or rug"],
+    [e.pullupBar, "pull-up bar"],
+    [e.abRoller, "ab roller"],
+    [e.bands.length > 0, e.bandAnchor ? "long bands with an anchor" : "long bands"],
+    [e.loopBands, "mini loop bands"],
+    [e.sliders, "sliders"],
+    [e.suspension, "suspension trainer"],
+    [e.barbell, e.rack ? "barbell and rack" : "barbell"],
+    [e.trapBar, "trap bar"],
+    [e.ezBar, "EZ bar"],
+    [e.cables, "cable station"],
+    [(e.machines?.length ?? 0) > 0, `${e.machines?.length} machines`],
+    [e.treadmill, "treadmill"],
+    [e.bike, "exercise bike"],
+    [e.rower, "rower"],
+    [e.elliptical, "elliptical"],
+    [e.stairClimber, "stair climber"],
+    [e.jumpRope, "jump rope"],
+  ];
+  const have = extras.filter(([on]) => on).map(([, label]) => label);
+  out.push(have.length > 0 ? `Also: ${have.join(", ")}` : "Nothing else");
+  return out;
+}

@@ -6,12 +6,14 @@ import { Choice, CurveMark, Icon, Seg } from "./common";
 import { EquipmentEditor, eqDraftFrom, toEquipment, type EqDraft } from "./EquipmentEditor";
 import { Lineup } from "./Lineup";
 import { previewProgram, previewProjection } from "../model/projection";
+import { equipmentSummary } from "../model/equipment";
 import { ProjectionCard } from "./ProjectionCard";
 import { InstallCard } from "./Install";
 import { PlanExplanation } from "./PlanExplanation";
 import { PrivacyLink } from "./Privacy";
 import { APP_NAME } from "../platform/channel";
-import { parseBackup } from "../model/backup";
+import { parseBackup, previewBackup } from "../model/backup";
+import { BackupPreviewList } from "./BackupPreview";
 import type { AppData, Location, Locations } from "../model/types";
 import { useStore } from "../store/useAppStore";
 
@@ -27,7 +29,8 @@ interface Draft {
   goal: Goal;
   days: number;
   minutes: number;
-  split: Split;
+  /** The split the user picked; null follows the recommendation for their experience and schedule. */
+  split: Split | null;
   /** Where the user trains. */
   where: Where;
   /** Equipment for each place; only the chosen places are saved. */
@@ -68,7 +71,7 @@ function draftFrom(profile?: Profile, equipment?: Equipment, locations?: Locatio
     goal: profile?.goal ?? "both",
     days: profile?.daysPerWeek ?? 4,
     minutes: profile?.minutesPerSession ?? 20,
-    split: profile?.split ?? "push_pull",
+    split: profile?.split ?? null,
     where: profile ? where : "home",
     home: eqDraftFrom(home, units, "home"),
     gym: eqDraftFrom(gym, units, "gym"),
@@ -84,9 +87,33 @@ function body(d: Draft): { age: number; weight: number; heightCm: number } | nul
   const age = num(d.age);
   const weight = num(d.weight);
   const heightCm = d.units === "lb" ? (num(d.heightFt) * 12 + (num(d.heightIn) || 0)) * 2.54 : num(d.heightCm);
-  const okWeight = d.units === "lb" ? weight >= 60 && weight <= 700 : weight >= 25 && weight <= 320;
-  if (!(age >= 14 && age <= 100) || !okWeight || !(heightCm > 100 && heightCm < 250)) return null;
-  return { age, weight, heightCm };
+  return bodyProblem(d) === null ? { age, weight, heightCm } : null;
+}
+
+/** What's wrong with the "About you" answers, in words, or null when they're all fine. */
+export function bodyProblem(d: Pick<Draft, "units" | "sex" | "age" | "weight" | "heightFt" | "heightIn" | "heightCm">): string | null {
+  const lb = d.units === "lb";
+  const filled = (s: string) => s.trim() !== "";
+  if (!d.sex || !filled(d.age) || !filled(d.weight) || (lb ? !filled(d.heightFt) : !filled(d.heightCm))) {
+    return "Fill in sex, age, height and weight to continue.";
+  }
+  const age = num(d.age);
+  if (!Number.isFinite(age)) return "Enter your age as a number.";
+  if (age < 14) return "RepCurve is for ages 14 and up.";
+  if (age > 100) return "Enter an age from 14 to 100.";
+  const weight = num(d.weight);
+  const okWeight = lb ? weight >= 60 && weight <= 700 : weight >= 25 && weight <= 320;
+  if (!okWeight) return lb ? "Enter a weight from 60 to 700 lb." : "Enter a weight from 25 to 320 kg.";
+  if (lb) {
+    const inches = filled(d.heightIn) ? num(d.heightIn) : 0;
+    if (!(inches >= 0 && inches < 12)) return "Inches go from 0 to 11.";
+    const cm = (num(d.heightFt) * 12 + inches) * 2.54;
+    if (!(cm > 100 && cm < 250)) return "Enter a height from 3 ft 4 in to 8 ft 2 in.";
+  } else {
+    const cm = num(d.heightCm);
+    if (!(cm > 100 && cm < 250)) return "Enter a height from 101 to 249 cm.";
+  }
+  return null;
 }
 
 function toProfile(d: Draft): Profile | null {
@@ -103,7 +130,7 @@ function toProfile(d: Draft): Profile | null {
     daysPerWeek: d.days,
     minutesPerSession: d.minutes,
     // The choice is kept; with too few lifting days the plan runs full body until there are more.
-    split: d.split,
+    split: d.split ?? recommendedSplit(d.history, liftingDays(d.days, d.goal)).split,
     injuries: d.injuries,
     units: d.units,
   };
@@ -135,9 +162,74 @@ const SPLIT_OPTIONS: { value: Split; label: string; hint: string }[] = [
  */
 const liftingDays = (days: number, goal: Goal): number => strengthDaysPerWeek(days, goal, { treadmill: true } as Equipment);
 
+/**
+ * The split to suggest. Full body for newer and returning lifters and for three or fewer lifting
+ * days: every muscle gets work each session and the weekly dose stays even. Regular lifters with
+ * four or more lifting days get upper/lower, which hits each muscle twice a week with more per day.
+ */
+export function recommendedSplit(history: TrainingHistory | undefined, lifting: number): { split: Split; why: string } {
+  if (history === "regular" && lifting >= 4) {
+    return { split: "upper_lower", why: "With four or more lifting days, upper and lower days give each muscle more work per session and still train it twice a week." };
+  }
+  return {
+    split: "full_body",
+    why: history === "regular"
+      ? "With three or fewer lifting days, full body trains every muscle each session, so the weekly work stays even."
+      : "Every session trains each muscle a little, so the work stays even from week to week and a missed day leaves nothing out.",
+  };
+}
+
 /** The draft's split, or full body when the schedule has too few lifting days for it. */
 const splitFor = (split: Split, days: number, goal: Goal): Split => (liftingDays(days, goal) < SPLIT_MIN_STRENGTH_DAYS[split] ? "full_body" : split);
 export const SPLIT_LABEL: Record<Split, string> = { push_pull: "Push / Pull", full_body: "Full body", upper_lower: "Upper / Lower", ppl: "Push / Pull / Legs" };
+
+/** The recommended split with its reason; the alternatives open under Change. */
+function SplitPicker(props: { draft: Draft; onPick: (split: Split) => void }): React.ReactElement {
+  const d = props.draft;
+  const [open, setOpen] = useState(false);
+  const lifting = liftingDays(d.days, d.goal);
+  const rec = recommendedSplit(d.history, lifting);
+  const chosen = d.split ?? rec.split;
+  const shown = splitFor(chosen, d.days, d.goal);
+  return (
+    <div className="field">
+      <span className="label">How your lifting days are split</span>
+      <div className="card tint stack" style={{ gap: 4 }}>
+        <div className="spread">
+          <b>{d.split === null || d.split === rec.split ? "Recommended" : "Your choice"}: {SPLIT_LABEL[shown]}</b>
+          <button type="button" className="btn ghost small" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "Done" : "Change"}
+          </button>
+        </div>
+        <span className="meta small">{shown === rec.split ? rec.why : SPLIT_OPTIONS.find((o) => o.value === shown)!.hint}</span>
+      </div>
+      {open ? (
+        <>
+          <span className="meta small">A split is how your lifting days divide up your body. Focused days let each muscle get more work at once; full body trains everything every time.</span>
+          <Choice
+            label="Split"
+            value={shown}
+            onChange={props.onPick}
+            options={SPLIT_OPTIONS.map((o) => {
+              const base = o.value === rec.split ? { ...o, label: `${o.label} (recommended)` } : o;
+              if (lifting >= SPLIT_MIN_STRENGTH_DAYS[o.value]) return base;
+              return {
+                ...base,
+                disabled: true,
+                hint: `Needs ${SPLIT_MIN_STRENGTH_DAYS[o.value]} or more lifting days a week; your schedule has ${lifting}${d.days > lifting ? " (the rest are cardio)" : ""}. With fewer, most muscles would go a week or more untrained.`,
+              };
+            })}
+          />
+        </>
+      ) : null}
+      <p className="meta small" role="status">
+        {shown !== chosen
+          ? `${SPLIT_LABEL[chosen]} needs ${SPLIT_MIN_STRENGTH_DAYS[chosen]} lifting days a week, so your plan runs full body for now. It switches back when your schedule has enough.`
+          : ""}
+      </p>
+    </div>
+  );
+}
 
 type Step = "welcome" | "you" | "experience" | "schedule" | "where" | "equipment" | "body" | "review";
 
@@ -234,28 +326,28 @@ export function Onboarding(props: {
           <div className="row-wrap" style={{ alignItems: "flex-end" }}>
             <div className="field" style={{ flex: "1 1 6rem" }}>
               <label htmlFor="age">Age</label>
-              <input id="age" className="input num" inputMode="numeric" value={d.age} onChange={(e) => up({ age: e.target.value })} placeholder="33" />
+              <input id="age" className="input num" inputMode="numeric" value={d.age} onChange={(e) => up({ age: e.target.value })} placeholder="e.g. 33" />
             </div>
             <div className="field" style={{ flex: "1 1 6rem" }}>
               <label htmlFor="weight">Weight ({d.units})</label>
-              <input id="weight" className="input num" inputMode="decimal" value={d.weight} onChange={(e) => up({ weight: e.target.value })} placeholder={d.units === "lb" ? "185" : "84"} />
+              <input id="weight" className="input num" inputMode="decimal" value={d.weight} onChange={(e) => up({ weight: e.target.value })} placeholder={d.units === "lb" ? "e.g. 185" : "e.g. 84"} />
             </div>
           </div>
           {d.units === "lb" ? (
             <div className="row-wrap" style={{ alignItems: "flex-end" }}>
               <div className="field" style={{ flex: "1 1 6rem" }}>
                 <label htmlFor="ft">Height (ft)</label>
-                <input id="ft" className="input num" inputMode="numeric" value={d.heightFt} onChange={(e) => up({ heightFt: e.target.value })} placeholder="5" />
+                <input id="ft" className="input num" inputMode="numeric" value={d.heightFt} onChange={(e) => up({ heightFt: e.target.value })} placeholder="e.g. 5" />
               </div>
               <div className="field" style={{ flex: "1 1 6rem" }}>
                 <label htmlFor="in">(in)</label>
-                <input id="in" className="input num" inputMode="numeric" value={d.heightIn} onChange={(e) => up({ heightIn: e.target.value })} placeholder="10" />
+                <input id="in" className="input num" inputMode="numeric" value={d.heightIn} onChange={(e) => up({ heightIn: e.target.value })} placeholder="e.g. 10" />
               </div>
             </div>
           ) : (
             <div className="field">
               <label htmlFor="cm">Height (cm)</label>
-              <input id="cm" className="input num" inputMode="numeric" value={d.heightCm} onChange={(e) => up({ heightCm: e.target.value })} placeholder="178" />
+              <input id="cm" className="input num" inputMode="numeric" value={d.heightCm} onChange={(e) => up({ heightCm: e.target.value })} placeholder="e.g. 178" />
             </div>
           )}
         </section>
@@ -313,29 +405,7 @@ export function Onboarding(props: {
             That's <b className="num">{d.days * d.minutes} minutes</b> a week.{" "}
             {d.days * d.minutes >= 60 ? "Enough to make steady progress for a long time as a newer lifter." : "Short, but still enough to get measurably stronger."}
           </p>
-          <div className="field">
-            <span className="label">How should your lifting days be split?</span>
-            <span className="meta small">A split is how your lifting days divide up your body. Focused days let each muscle get more work at once; full body trains everything every time.</span>
-            <Choice
-              label="Split"
-              value={splitFor(d.split, d.days, d.goal)}
-              onChange={(split) => up({ split })}
-              options={SPLIT_OPTIONS.map((o) => {
-                const lifting = liftingDays(d.days, d.goal);
-                if (lifting >= SPLIT_MIN_STRENGTH_DAYS[o.value]) return o;
-                return {
-                  ...o,
-                  disabled: true,
-                  hint: `Needs ${SPLIT_MIN_STRENGTH_DAYS[o.value]} or more lifting days a week; your schedule has ${lifting}${d.days > lifting ? " (the rest are cardio)" : ""}. With fewer, most muscles would go a week or more untrained.`,
-                };
-              })}
-            />
-            <p className="meta small" role="status">
-              {splitFor(d.split, d.days, d.goal) !== d.split
-                ? `${SPLIT_LABEL[d.split]} needs ${SPLIT_MIN_STRENGTH_DAYS[d.split]} lifting days a week, so your plan runs full body for now. It switches back when your schedule has enough.`
-                : ""}
-            </p>
-          </div>
+          <SplitPicker draft={d} onPick={(split) => up({ split })} />
         </section>
       ) : null}
 
@@ -409,9 +479,19 @@ export function Onboarding(props: {
         </section>
       ) : null}
 
-      {step === "review" && profile && equipment ? <Review profile={profile} equipment={equipment} logged={props.initial?.logged ?? 0} /> : null}
+      {step === "review" && profile && equipment ? (
+        <Review
+          profile={profile}
+          equipment={equipment}
+          logged={props.initial?.logged ?? 0}
+          onChangeEquipment={() => {
+            setI(steps.indexOf("equipment"));
+            window.scrollTo(0, 0);
+          }}
+        />
+      ) : null}
 
-      {youMissing ? <p className="meta small">Fill in sex, age, height and weight to continue.</p> : null}
+      {youMissing ? <p className="meta small" role="status">{bodyProblem(d) ?? "Fill in sex, age, height and weight to continue."}</p> : null}
 
       {step === "welcome" ? null : (
         <div className="footer-actions">
@@ -478,7 +558,7 @@ function Welcome(props: { onStart: () => void }): React.ReactElement {
             </div>
           </div>
         </div>
-        <p className="meta small">Pairs of exercises alternate, so one muscle rests while the other works. That's how a real workout fits in 20 minutes.</p>
+        <p className="meta small">Pairs of exercises alternate, so the main muscles of one mostly rest while you do the other. That's how a real workout fits in 20 minutes.</p>
       </div>
       <RestoreBackup />
       <footer className="row" style={{ justifyContent: "center" }}>
@@ -538,7 +618,7 @@ function RestoreBackup(): React.ReactElement {
       {pending ? (
         <div className="banner info">
           <b>Restore this backup?</b>
-          It has your profile and {pending.history.length} sessions.
+          <BackupPreviewList preview={previewBackup(pending, null)} />
           <div className="row" style={{ marginTop: 10 }}>
             <button type="button" className="btn" onClick={() => setPending(null)}>Cancel</button>
             <button
@@ -559,7 +639,7 @@ function RestoreBackup(): React.ReactElement {
   );
 }
 
-function Review(props: { profile: Profile; equipment: Equipment; logged: number }): React.ReactElement {
+function Review(props: { profile: Profile; equipment: Equipment; logged: number; onChangeEquipment: () => void }): React.ReactElement {
   const program = useMemo(() => previewProgram(props.profile, props.equipment, undefined, props.logged), [props.profile, props.equipment, props.logged]);
   const first = program.sessions.find((s) => s.kind === "strength");
   const projection = useMemo(() => previewProjection(props.profile, props.equipment, undefined, props.logged), [props.profile, props.equipment, props.logged]);
@@ -568,21 +648,33 @@ function Review(props: { profile: Profile; equipment: Equipment; logged: number 
       <header className="stack">
         <p className="eyebrow">Your plan</p>
         <h1 className="title">
-          {props.profile.daysPerWeek} days · {props.profile.minutesPerSession} minutes ·{" "}
-          {SPLIT_LABEL[effectiveSplit(props.profile, strengthDaysPerWeek(props.profile.daysPerWeek, props.profile.goal, props.equipment))]}
+          {/* Each part stays whole, so a line never starts with a stray "·". */}
+          <span style={{ whiteSpace: "nowrap" }}>{props.profile.daysPerWeek} days</span> ·{" "}
+          <span style={{ whiteSpace: "nowrap" }}>{props.profile.minutesPerSession} minutes ·</span>{" "}
+          <span style={{ whiteSpace: "nowrap" }}>{SPLIT_LABEL[effectiveSplit(props.profile, strengthDaysPerWeek(props.profile.daysPerWeek, props.profile.goal, props.equipment))]}</span>
         </h1>
       </header>
-      <ProjectionCard projection={projection} units={props.profile.units} compact />
-      <PlanExplanation lines={program.explanation} />
       {first ? (
         <div className="card stack">
           <div className="spread">
             <span className="h3">First session · {first.name}</span>
-            <span className="meta num">~{Math.round(first.estimatedMinutes)} min</span>
+            <span className="meta num">about {Math.round(first.estimatedMinutes)} min</span>
           </div>
           <Lineup plan={first} units={loadUnitsFor(props.profile, props.equipment)} />
         </div>
       ) : null}
+      {/* Defaults such as pairs, a chair and a mat are filled in for the user: show them before any plan uses them. */}
+      <section className="card stack" aria-label="Equipment the plan uses">
+        <div className="spread">
+          <span className="h3">Planned for this equipment</span>
+          <button type="button" className="btn ghost small" onClick={props.onChangeEquipment}>Change</button>
+        </div>
+        <ul className="meta small" style={{ margin: 0, paddingLeft: 18 }}>
+          {equipmentSummary(props.equipment).map((line) => <li key={line}>{line}</li>)}
+        </ul>
+      </section>
+      <PlanExplanation lines={program.explanation} />
+      <ProjectionCard projection={projection} units={props.profile.units} compact />
     </section>
   );
 }

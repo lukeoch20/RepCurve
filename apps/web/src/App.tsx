@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { loadUnitsFor } from "@repcurve/shared";
 import { CardioRunner } from "./ui/CardioRunner";
 import { Finished } from "./ui/Finished";
+import { MobilityFinished, MobilityRunner } from "./ui/MobilityRunner";
 import { Knows, KnowsOpener } from "./ui/Knows";
 import { Onboarding } from "./ui/Onboarding";
 import { Plan } from "./ui/Plan";
@@ -19,6 +20,8 @@ import { IS_TEST, storageKey } from "./platform/channel";
 import { StoreContext, useAppStore } from "./store/useAppStore";
 import { STORAGE_FULL } from "./store/persistence";
 import { BackupButton } from "./ui/Backup";
+import { useNativeTimerAlerts } from "./ui/nativeAlerts";
+import { Paywall, useAccess } from "./ui/Pro";
 
 type Tab = "today" | "plan" | "progress" | "settings";
 const TABS: { id: Tab; label: string }[] = [
@@ -38,7 +41,24 @@ function rememberedTab(): Tab {
 }
 
 export function App(): React.ReactElement {
-  const store = useAppStore();
+  const raw = useAppStore();
+  // App Store app: without RepCurve Pro, starting a workout opens the offer instead. Everything
+  // else (plan, history, settings, backups) stays open, and a workout under way always finishes.
+  const access = useAccess();
+  const [paywall, setPaywall] = useState(false);
+  const store = useMemo(
+    () =>
+      access === "open"
+        ? raw
+        : {
+            ...raw,
+            dispatch: (a: Parameters<typeof raw.dispatch>[0]) => {
+              if (a.type === "start" || a.type === "mobilityStart") setPaywall(true);
+              else raw.dispatch(a);
+            },
+          },
+    [raw, access],
+  );
   const [tab, setTab] = useState<Tab>(rememberedTab);
   const [editingSetup, setEditingSetup] = useState(false);
   // "What RepCurve knows", opened from Settings or Progress, over the tab it came from.
@@ -55,11 +75,12 @@ export function App(): React.ReactElement {
   }, [tab]);
 
   const { core, active, history } = store.data;
+  useNativeTimerAlerts(active, core?.settings.sound ?? true);
 
   let body: React.ReactElement;
   if (!store.ready) {
     body = (
-      <main className="app stack" style={{ paddingTop: 48, alignItems: "center" }}>
+      <main className="app stack" style={{ paddingTop: "calc(48px + env(safe-area-inset-top, 0px))", alignItems: "center" }}>
         <CurveMark size={48} />
         <p className="meta">Loading your training…</p>
       </main>
@@ -79,6 +100,10 @@ export function App(): React.ReactElement {
     body = <Finished record={store.finished} core={core} history={history} units={loadUnitsFor(core.profile, core.equipment)} />;
   } else if (active) {
     body = active.plan.kind === "cardio" ? <CardioRunner core={core} active={active} /> : <SessionRunner core={core} active={active} />;
+  } else if (store.mobility) {
+    body = <MobilityRunner core={core} session={store.mobility} />;
+  } else if (store.mobilityDone) {
+    body = <MobilityFinished core={core} entry={store.mobilityDone} />;
   } else {
     body = (
       <>
@@ -110,6 +135,7 @@ export function App(): React.ReactElement {
 
   return (
     <StoreContext.Provider value={store}>
+      <div className="status-shade" aria-hidden="true" />
       {IS_TEST ? (
         <div className="test-strip" role="note">
           <CurveMark size={16} />
@@ -136,10 +162,10 @@ export function App(): React.ReactElement {
       {store.storageWarning ? (
         <div className="banner stop storage-warning" role="alert">{store.storageWarning}</div>
       ) : null}
-      {update && updateOffered(active !== null) ? (
+      {update && updateOffered(active !== null || store.mobility !== null) ? (
         <div className="banner info storage-warning" role="status">
           <b>A new version of RepCurve is ready</b>
-          <button type="button" className="btn" onClick={() => applyUpdate(store.data.active !== null)}>Update now</button>
+          <button type="button" className="btn" onClick={() => applyUpdate(store.data.active !== null || store.mobility !== null)}>Update now</button>
         </div>
       ) : null}
       <TipsProvider>
@@ -154,6 +180,7 @@ export function App(): React.ReactElement {
         >
           {body}
         </ErrorBoundary>
+        {paywall && access !== "open" ? <Paywall reason="start" onClose={() => setPaywall(false)} /> : null}
       </TipsProvider>
     </StoreContext.Provider>
   );

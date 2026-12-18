@@ -4,6 +4,8 @@ import type { Core } from "../model/types";
 import { openCalendarFile } from "../platform/download";
 import { storageKey } from "../platform/channel";
 import { useStore } from "../store/useAppStore";
+import { scheduleReminders } from "../platform/native";
+import { IS_NATIVE } from "../platform/runtime";
 
 /** The app's own address, for the link in each reminder. */
 const appUrl = () => `${location.origin}${location.pathname}`;
@@ -24,6 +26,15 @@ export function ReminderSettings(props: { core: Core }): React.ReactElement {
 
   const add = async () => {
     const r: Reminders = { days, time };
+    if (IS_NATIVE) {
+      if (!(await scheduleReminders(r, props.core.profile.minutesPerSession))) {
+        setMsg("Notifications are off for RepCurve. Turn them on in the iPhone's Settings → RepCurve → Notifications, then try again.");
+        return;
+      }
+      dispatch({ type: "settings", settings: { reminders: r } });
+      setMsg(`You'll get a notification on ${r.days.map((d) => WEEKDAY_SHORT[d]).join(", ")} at ${r.time}.`);
+      return;
+    }
     const ics = remindersCalendar(r, props.core.profile.minutesPerSession, appUrl(), new Date());
     const result = await openCalendarFile("repcurve-reminders.ics", ics);
     if (result === "failed") {
@@ -42,7 +53,9 @@ export function ReminderSettings(props: { core: Core }): React.ReactElement {
     <section className="card stack">
       <h2 className="h3">Reminders</h2>
       <p className="meta small">
-        Your phone's calendar reminds you on your training days. Changed your mind? Delete the old RepCurve event in your calendar, then add the new days here.
+        {IS_NATIVE
+          ? "A notification on your training days, at the time you pick. Change the days here any time."
+          : "Your phone's calendar reminds you on your training days. Changed your mind? Delete the old RepCurve event in your calendar, then add the new days here."}
       </p>
       <div className="row-wrap" role="group" aria-label="Training days">
         {order.map((d) => (
@@ -56,12 +69,26 @@ export function ReminderSettings(props: { core: Core }): React.ReactElement {
         <input id="remind-time" className="input" type="time" value={time} onChange={(e) => e.target.value && setTime(e.target.value)} />
       </div>
       <button type="button" className="btn primary" disabled={days.length === 0} onClick={() => void add()}>
-        {saved ? "Add to my calendar again" : "Add to my calendar"}
+        {IS_NATIVE ? (saved ? "Update reminders" : "Turn on reminders") : saved ? "Add to my calendar again" : "Add to my calendar"}
       </button>
       {saved ? (
         <span className="meta small">
-          Added for {saved.days.map((d) => WEEKDAY_SHORT[d]).join(", ")} at {saved.time}.
+          {IS_NATIVE ? "On" : "Added"} for {saved.days.map((d) => WEEKDAY_SHORT[d]).join(", ")} at {saved.time}.
         </span>
+      ) : null}
+      {IS_NATIVE && saved ? (
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() =>
+            void scheduleReminders(null, 0).then(() => {
+              dispatch({ type: "settings", settings: {}, drop: ["reminders"] });
+              setMsg("Reminders are off.");
+            })
+          }
+        >
+          Turn off reminders
+        </button>
       ) : null}
       {msg ? <span className="meta small" role="status">{msg}</span> : null}
     </section>
@@ -97,6 +124,11 @@ export function ReminderPrompt(props: { core: Core }): React.ReactElement | null
     setHidden(true);
   };
   const add = async () => {
+    if (IS_NATIVE) {
+      if (!(await scheduleReminders(r, props.core.profile.minutesPerSession))) return setMsg("Notifications are off for RepCurve. You can turn them on in the iPhone's Settings.");
+      dispatch({ type: "settings", settings: { reminders: r } });
+      return setMsg(`Reminders are on: ${r.days.map((d) => WEEKDAY_SHORT[d]).join(", ")} at ${r.time}.`);
+    }
     const result = await openCalendarFile("repcurve-reminders.ics", remindersCalendar(r, props.core.profile.minutesPerSession, appUrl(), new Date()));
     if (result === "failed") return setMsg("Couldn't open your calendar from here. Settings → Reminders has other days and times.");
     dispatch({ type: "settings", settings: { reminders: r } });
@@ -105,9 +137,9 @@ export function ReminderPrompt(props: { core: Core }): React.ReactElement | null
   return (
     <div className="banner info">
       <b>Want a reminder on training days?</b>
-      Your phone's calendar can nudge you on {r.days.map((d) => WEEKDAY_SHORT[d]).join(", ")} at {r.time}. Other days and times are in Settings.
+      {IS_NATIVE ? "A notification" : "Your phone's calendar"} can nudge you on {r.days.map((d) => WEEKDAY_SHORT[d]).join(", ")} at {r.time}. Other days and times are in Settings.
       <div className="row-wrap" style={{ marginTop: 10 }}>
-        <button type="button" className="btn small" onClick={() => void add()}>Add to my calendar</button>
+        <button type="button" className="btn small" onClick={() => void add()}>{IS_NATIVE ? "Remind me" : "Add to my calendar"}</button>
         <button type="button" className="btn small ghost" onClick={hide}>Not now</button>
       </div>
     </div>
