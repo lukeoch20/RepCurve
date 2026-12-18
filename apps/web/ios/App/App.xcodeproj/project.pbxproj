@@ -20,6 +20,8 @@
 		A1C0FFEE0000000000000002 /* RestActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000012 /* RestActivityAttributes.swift */; };
 		A1C0FFEE0000000000000003 /* RepCurveHealthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000013 /* RepCurveHealthPlugin.swift */; };
 		A1C0FFEE0000000000000004 /* RestActivityPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000014 /* RestActivityPlugin.swift */; };
+		A1C0FFEE0000000000000005 /* RepCurveStorePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000015 /* RepCurveStorePlugin.swift */; };
+		A1C0FFEE0000000000000006 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000016 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -38,6 +40,8 @@
 		A1C0FFEE0000000000000012 /* RestActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RestActivityAttributes.swift; path = RestActivityAttributes.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000013 /* RepCurveHealthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RepCurveHealthPlugin.swift; path = Plugins/RepCurveHealthPlugin.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000014 /* RestActivityPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RestActivityPlugin.swift; path = Plugins/RestActivityPlugin.swift; sourceTree = "<group>"; };
+		A1C0FFEE0000000000000015 /* RepCurveStorePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RepCurveStorePlugin.swift; path = Plugins/RepCurveStorePlugin.swift; sourceTree = "<group>"; };
+		A1C0FFEE0000000000000016 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000021 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -78,6 +82,8 @@
 				A1C0FFEE0000000000000012 /* RestActivityAttributes.swift */,
 				A1C0FFEE0000000000000013 /* RepCurveHealthPlugin.swift */,
 				A1C0FFEE0000000000000014 /* RestActivityPlugin.swift */,
+				A1C0FFEE0000000000000015 /* RepCurveStorePlugin.swift */,
+				A1C0FFEE0000000000000016 /* PrivacyInfo.xcprivacy */,
 				A1C0FFEE0000000000000021 /* App.entitlements */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -162,6 +168,7 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				A1C0FFEE0000000000000006 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -178,6 +185,7 @@
 				A1C0FFEE0000000000000002 /* RestActivityAttributes.swift in Sources */,
 				A1C0FFEE0000000000000003 /* RepCurveHealthPlugin.swift in Sources */,
 				A1C0FFEE0000000000000004 /* RestActivityPlugin.swift in Sources */,
+				A1C0FFEE0000000000000005 /* RepCurveStorePlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

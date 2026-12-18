@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Sheet } from "./common";
+import { SUPPORT_URL } from "../platform/subscription";
 
 declare const __RUNTIME__: "pwa" | "artifact" | "ios";
 
@@ -46,6 +47,12 @@ function PrivacyNote(): React.ReactElement {
           <p className="prose">Only if you turn it on in Settings: each finished workout is saved to Apple Health (its type, start and end time, and estimated calories), and your latest body weight can be read from it. Nothing else is shared with Health, and nothing from Health leaves your phone.</p>
         </section>
       ) : null}
+      {native ? (
+        <section className="howto">
+          <h3 className="eyebrow">Subscription</h3>
+          <p className="prose">RepCurve Pro is bought and renewed through Apple. Apple handles the payment; RepCurve only asks the App Store, on your phone, whether your subscription is active. It never sees your name, Apple Account or payment details.</p>
+        </section>
+      ) : null}
       <section className="howto">
         <h3 className="eyebrow">Delete everything</h3>
         <p className="prose">Settings → Start over → Reset all data deletes your profile, injuries and training history, any copy saved to undo a restore, and the error log.</p>
@@ -59,7 +66,9 @@ function PrivacyNote(): React.ReactElement {
       </section>
       <section className="howto">
         <h3 className="eyebrow">Contact</h3>
-        <p className="prose">There's no contact address yet.</p>
+        <p className="prose">
+          Questions or problems: <a href={SUPPORT_URL} target="_blank" rel="noreferrer">RepCurve support</a>.
+        </p>
       </section>
     </>
   );

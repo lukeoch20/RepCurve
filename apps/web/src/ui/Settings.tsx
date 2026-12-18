@@ -1,4 +1,5 @@
 import { IS_NATIVE } from "../platform/runtime";
+import { ProSettings } from "./Pro";
 import { healthAvailable, healthBodyWeightKg, healthOn, setHealthOn } from "../platform/healthSync";
 import React, { useEffect, useRef, useState } from "react";
 import { parseBackup, previewBackup } from "../model/backup";
@@ -27,6 +28,7 @@ const JUMPS: readonly [string, string][] = [
   ["set-style", "Style"],
   ["set-you", "You"],
   ["set-reminders", "Reminders"],
+  ...(IS_NATIVE ? ([["set-pro", "Subscription"]] as [string, string][]) : []),
   ["set-data", "Your data"],
   ["set-privacy", "Privacy"],
 ];
@@ -179,6 +181,8 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
       <div className="jump-target" id="set-reminders"><ReminderSettings core={core} /></div>
 
       <HealthSettings core={core} />
+
+      <ProSettings />
 
       <section className="card stack jump-target" id="set-data">
         <h2 className="h3">Your data</h2>

@@ -18,6 +18,8 @@ What the `ios` build changes (all behind `IS_NATIVE` in `src/platform/runtime.ts
   follows the iPhone's Text Size, a rating prompt after the 3rd and 10th workout or a new record.
 - Apple Health (the app's own Swift plugin, `ios/App/App/Plugins/RepCurveHealthPlugin.swift`):
   off until turned on in Settings; then each finished workout is saved, and body weight can be read.
+- RepCurve Pro ($4.99/month, 2 weeks free) through StoreKit 2: starting a workout needs it; the
+  rest of the app stays open. See [app-store/subscription.md](app-store/subscription.md).
 - iPhone only, portrait only.
 
 ## Build and run (on the Mac)
@@ -60,10 +62,10 @@ image from the same mark as the web icons (`scripts/make-ios-assets.mjs`).
 
 ## Before submitting
 
-- App Store Connect needs a privacy policy URL and a support URL. The in-app privacy note
-  (Settings → Privacy) can be the policy's text; it still says "There's no contact address yet".
-- App Privacy: "Data Not Collected" (nothing leaves the phone; Health data stays in Health).
-- Age rating: onboarding only accepts ages 14 and up.
+- Follow [app-store/README.md](app-store/README.md): listing text, App Privacy answers, age
+  rating, screenshots, review notes, and the RepCurve Pro subscription setup.
+- The privacy manifest is `App/PrivacyInfo.xcprivacy`; the subscription plugin is
+  `App/Plugins/RepCurveStorePlugin.swift`, tested locally with `RepCurve.storekit`.
 - Check on a real phone: the share sheet for backups and the share card, a rest notification with
   the phone locked, reminders, the top of each screen around the Dynamic Island, and dark mode.
 
