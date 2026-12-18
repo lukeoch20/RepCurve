@@ -502,7 +502,7 @@ function Welcome(props: { onStart: () => void }): React.ReactElement {
             </div>
           </div>
         </div>
-        <p className="meta small">Pairs of exercises alternate, so one muscle rests while the other works. That's how a real workout fits in 20 minutes.</p>
+        <p className="meta small">Pairs of exercises alternate, so the main muscles of one mostly rest while you do the other. That's how a real workout fits in 20 minutes.</p>
       </div>
       <RestoreBackup />
       <footer className="row" style={{ justifyContent: "center" }}>
