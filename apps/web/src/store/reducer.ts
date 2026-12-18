@@ -86,7 +86,7 @@ export type Action =
   | { type: "setup"; profile: Profile; equipment: Equipment; locations?: Locations; now: number }
   /** Train somewhere else today: the plan follows that place's equipment. */
   | { type: "location"; at: Location }
-  | { type: "settings"; settings: Partial<Settings> }
+  | { type: "settings"; settings: Partial<Settings>; /** Optional settings to remove, such as reminders turned off. */ drop?: (keyof Settings)[] }
   | { type: "addActivity"; activity: ExtraActivity }
   | { type: "removeActivity"; at: number }
   /** "Still sore?" before the next session: `level` for the groups picked out of those asked about. */
@@ -197,7 +197,12 @@ export function reducer(s: AppState, a: Action): AppState {
       return { ...s, data: { ...s.data, core: { ...rescheduled(core, core.profile, here.equipment), locations: here.locations } } };
     }
     case "settings":
-      return core ? { ...s, data: { ...s.data, core: { ...core, settings: { ...core.settings, ...a.settings } } } } : s;
+      if (!core) return s;
+      {
+        const settings = { ...core.settings, ...a.settings };
+        for (const k of a.drop ?? []) delete settings[k];
+        return { ...s, data: { ...s.data, core: { ...core, settings } } };
+      }
     case "addActivity":
       return core ? { ...s, data: { ...s.data, core: addActivity(core, a.activity) } } : s;
     case "removeActivity":

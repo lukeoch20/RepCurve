@@ -115,7 +115,7 @@ export function MobilityRunner(props: { core: Core; session: ActiveMobility }): 
 
   if (!step || !item) {
     return (
-      <main className="app stack" style={{ paddingTop: 48, alignItems: "center" }}>
+      <main className="app stack" style={{ paddingTop: "calc(48px + env(safe-area-inset-top, 0px))", alignItems: "center" }}>
         <p className="meta">Saving your session…</p>
       </main>
     );

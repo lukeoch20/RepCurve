@@ -1,3 +1,6 @@
+import { nativeHaptic, type NativeHaptic } from "./native";
+import { IS_NATIVE } from "./runtime";
+
 /**
  * A little buzz when you finish a set, and a bigger one when you finish a session.
  *
@@ -26,9 +29,18 @@ function iosTick(): void {
   iosSwitch.click();
 }
 
-export type Haptic = "set" | "session";
+/**
+ * set and session buzz everywhere they can. The finer ones (a stepper's tick, rest over, a
+ * warning) only in the App Store app, where they're real haptics rather than a stand-in.
+ */
+export type Haptic = NativeHaptic;
 
 export function haptic(kind: Haptic): void {
+  if (IS_NATIVE) {
+    void nativeHaptic(kind);
+    return;
+  }
+  if (kind !== "set" && kind !== "session") return;
   try {
     if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
       navigator.vibrate(kind === "set" ? 30 : [40, 70, 40, 70, 120]);

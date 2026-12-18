@@ -20,6 +20,7 @@ import { IS_TEST, storageKey } from "./platform/channel";
 import { StoreContext, useAppStore } from "./store/useAppStore";
 import { STORAGE_FULL } from "./store/persistence";
 import { BackupButton } from "./ui/Backup";
+import { useNativeTimerAlerts } from "./ui/nativeAlerts";
 
 type Tab = "today" | "plan" | "progress" | "settings";
 const TABS: { id: Tab; label: string }[] = [
@@ -56,11 +57,12 @@ export function App(): React.ReactElement {
   }, [tab]);
 
   const { core, active, history } = store.data;
+  useNativeTimerAlerts(active, core?.settings.sound ?? true);
 
   let body: React.ReactElement;
   if (!store.ready) {
     body = (
-      <main className="app stack" style={{ paddingTop: 48, alignItems: "center" }}>
+      <main className="app stack" style={{ paddingTop: "calc(48px + env(safe-area-inset-top, 0px))", alignItems: "center" }}>
         <CurveMark size={48} />
         <p className="meta">Loading your training…</p>
       </main>
@@ -115,6 +117,7 @@ export function App(): React.ReactElement {
 
   return (
     <StoreContext.Provider value={store}>
+      <div className="status-shade" aria-hidden="true" />
       {IS_TEST ? (
         <div className="test-strip" role="note">
           <CurveMark size={16} />

@@ -86,8 +86,24 @@ const onScreen = (el: HTMLElement | undefined): el is HTMLElement => !!el && el.
 /** A sheet or dialog is open: tips wait until it closes. */
 const dialogOpen = () => document.querySelector(".sheet") !== null;
 
+/**
+ * At most this many tips in a row. The rest wait until the person has tapped something in the
+ * app, so a new user isn't met by a wall of tips before they can touch anything.
+ */
+export const TIPS_IN_A_ROW = 2;
+
 function TipsLayer(props: { state: TipsState; els: Map<TipId, HTMLElement>; version: number; onSeen: (id: TipId) => void; onSkipAll: () => void }): React.ReactElement | null {
   const { state, els } = props;
+  // Tips seen since the person last tapped the app itself (a tap on a tip doesn't count; a scroll isn't a tap).
+  const [inARow, setInARow] = useState(0);
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest(".tip-layer")) return;
+      setInARow(0);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, []);
   // Re-check now and then: anchors can appear or a sheet can close without a re-render here.
   const [tick, setTick] = useState(0);
   const pending = !state.off && TIPS.some((t) => !state.seen.includes(t.id));
@@ -98,16 +114,16 @@ function TipsLayer(props: { state: TipsState; els: Map<TipId, HTMLElement>; vers
   }, [pending]);
 
   const current = useMemo(() => {
-    if (!pending || dialogOpen()) return null;
+    if (!pending || dialogOpen() || inARow >= TIPS_IN_A_ROW) return null;
     const available = new Set([...els.entries()].filter(([, el]) => onScreen(el)).map(([id]) => id));
     return nextTip(available, new Set(state.seen), state.off);
     // `version` and `tick` re-run this when anchors change.
-  }, [pending, els, state, props.version, tick]);
+  }, [pending, els, state, props.version, tick, inARow]);
 
   const el = current ? els.get(current) : undefined;
   const rect = useAnchorRect(el, current);
   if (!current || !el || !rect) return null;
-  return createPortal(<TipCard id={current} rect={rect} onSeen={() => props.onSeen(current)} onSkipAll={props.onSkipAll} />, document.body);
+  return createPortal(<TipCard id={current} rect={rect} onSeen={() => { setInARow((n) => n + 1); props.onSeen(current); }} onSkipAll={props.onSkipAll} />, document.body);
 }
 
 /** Fixed to the screen (the timer, the tab bar): never scrolled to. */

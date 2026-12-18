@@ -84,9 +84,33 @@ function body(d: Draft): { age: number; weight: number; heightCm: number } | nul
   const age = num(d.age);
   const weight = num(d.weight);
   const heightCm = d.units === "lb" ? (num(d.heightFt) * 12 + (num(d.heightIn) || 0)) * 2.54 : num(d.heightCm);
-  const okWeight = d.units === "lb" ? weight >= 60 && weight <= 700 : weight >= 25 && weight <= 320;
-  if (!(age >= 14 && age <= 100) || !okWeight || !(heightCm > 100 && heightCm < 250)) return null;
-  return { age, weight, heightCm };
+  return bodyProblem(d) === null ? { age, weight, heightCm } : null;
+}
+
+/** What's wrong with the "About you" answers, in words, or null when they're all fine. */
+export function bodyProblem(d: Pick<Draft, "units" | "sex" | "age" | "weight" | "heightFt" | "heightIn" | "heightCm">): string | null {
+  const lb = d.units === "lb";
+  const filled = (s: string) => s.trim() !== "";
+  if (!d.sex || !filled(d.age) || !filled(d.weight) || (lb ? !filled(d.heightFt) : !filled(d.heightCm))) {
+    return "Fill in sex, age, height and weight to continue.";
+  }
+  const age = num(d.age);
+  if (!Number.isFinite(age)) return "Enter your age as a number.";
+  if (age < 14) return "RepCurve is for ages 14 and up.";
+  if (age > 100) return "Enter an age from 14 to 100.";
+  const weight = num(d.weight);
+  const okWeight = lb ? weight >= 60 && weight <= 700 : weight >= 25 && weight <= 320;
+  if (!okWeight) return lb ? "Enter a weight from 60 to 700 lb." : "Enter a weight from 25 to 320 kg.";
+  if (lb) {
+    const inches = filled(d.heightIn) ? num(d.heightIn) : 0;
+    if (!(inches >= 0 && inches < 12)) return "Inches go from 0 to 11.";
+    const cm = (num(d.heightFt) * 12 + inches) * 2.54;
+    if (!(cm > 100 && cm < 250)) return "Enter a height from 3 ft 4 in to 8 ft 2 in.";
+  } else {
+    const cm = num(d.heightCm);
+    if (!(cm > 100 && cm < 250)) return "Enter a height from 101 to 249 cm.";
+  }
+  return null;
 }
 
 function toProfile(d: Draft): Profile | null {
@@ -234,28 +258,28 @@ export function Onboarding(props: {
           <div className="row-wrap" style={{ alignItems: "flex-end" }}>
             <div className="field" style={{ flex: "1 1 6rem" }}>
               <label htmlFor="age">Age</label>
-              <input id="age" className="input num" inputMode="numeric" value={d.age} onChange={(e) => up({ age: e.target.value })} placeholder="33" />
+              <input id="age" className="input num" inputMode="numeric" value={d.age} onChange={(e) => up({ age: e.target.value })} placeholder="e.g. 33" />
             </div>
             <div className="field" style={{ flex: "1 1 6rem" }}>
               <label htmlFor="weight">Weight ({d.units})</label>
-              <input id="weight" className="input num" inputMode="decimal" value={d.weight} onChange={(e) => up({ weight: e.target.value })} placeholder={d.units === "lb" ? "185" : "84"} />
+              <input id="weight" className="input num" inputMode="decimal" value={d.weight} onChange={(e) => up({ weight: e.target.value })} placeholder={d.units === "lb" ? "e.g. 185" : "e.g. 84"} />
             </div>
           </div>
           {d.units === "lb" ? (
             <div className="row-wrap" style={{ alignItems: "flex-end" }}>
               <div className="field" style={{ flex: "1 1 6rem" }}>
                 <label htmlFor="ft">Height (ft)</label>
-                <input id="ft" className="input num" inputMode="numeric" value={d.heightFt} onChange={(e) => up({ heightFt: e.target.value })} placeholder="5" />
+                <input id="ft" className="input num" inputMode="numeric" value={d.heightFt} onChange={(e) => up({ heightFt: e.target.value })} placeholder="e.g. 5" />
               </div>
               <div className="field" style={{ flex: "1 1 6rem" }}>
                 <label htmlFor="in">(in)</label>
-                <input id="in" className="input num" inputMode="numeric" value={d.heightIn} onChange={(e) => up({ heightIn: e.target.value })} placeholder="10" />
+                <input id="in" className="input num" inputMode="numeric" value={d.heightIn} onChange={(e) => up({ heightIn: e.target.value })} placeholder="e.g. 10" />
               </div>
             </div>
           ) : (
             <div className="field">
               <label htmlFor="cm">Height (cm)</label>
-              <input id="cm" className="input num" inputMode="numeric" value={d.heightCm} onChange={(e) => up({ heightCm: e.target.value })} placeholder="178" />
+              <input id="cm" className="input num" inputMode="numeric" value={d.heightCm} onChange={(e) => up({ heightCm: e.target.value })} placeholder="e.g. 178" />
             </div>
           )}
         </section>
@@ -411,7 +435,7 @@ export function Onboarding(props: {
 
       {step === "review" && profile && equipment ? <Review profile={profile} equipment={equipment} logged={props.initial?.logged ?? 0} /> : null}
 
-      {youMissing ? <p className="meta small">Fill in sex, age, height and weight to continue.</p> : null}
+      {youMissing ? <p className="meta small" role="status">{bodyProblem(d) ?? "Fill in sex, age, height and weight to continue."}</p> : null}
 
       {step === "welcome" ? null : (
         <div className="footer-actions">
@@ -568,8 +592,10 @@ function Review(props: { profile: Profile; equipment: Equipment; logged: number 
       <header className="stack">
         <p className="eyebrow">Your plan</p>
         <h1 className="title">
-          {props.profile.daysPerWeek} days · {props.profile.minutesPerSession} minutes ·{" "}
-          {SPLIT_LABEL[effectiveSplit(props.profile, strengthDaysPerWeek(props.profile.daysPerWeek, props.profile.goal, props.equipment))]}
+          {/* Each part stays whole, so a line never starts with a stray "·". */}
+          <span style={{ whiteSpace: "nowrap" }}>{props.profile.daysPerWeek} days</span> ·{" "}
+          <span style={{ whiteSpace: "nowrap" }}>{props.profile.minutesPerSession} minutes ·</span>{" "}
+          <span style={{ whiteSpace: "nowrap" }}>{SPLIT_LABEL[effectiveSplit(props.profile, strengthDaysPerWeek(props.profile.daysPerWeek, props.profile.goal, props.equipment))]}</span>
         </h1>
       </header>
       <ProjectionCard projection={projection} units={props.profile.units} compact />

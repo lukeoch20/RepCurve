@@ -1,7 +1,9 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { applyStyle, loadStyle } from "./platform/style";
+import { applyStyle, loadStyle, styleChosen } from "./platform/style";
+import { followTextSize, hideSplash } from "./platform/native";
+import { IS_NATIVE } from "./platform/runtime";
 import { setUpdateReady } from "./platform/update";
 import "./fonts.css";
 import "./styles.css";
@@ -11,10 +13,19 @@ import "./pixel.css";
 import "./gold.css";
 import "./diamond.css";
 
-declare const __RUNTIME__: "pwa" | "artifact";
+declare const __RUNTIME__: "pwa" | "artifact" | "ios";
 
 // The chosen look goes on before the first render, so the app never flashes another.
 applyStyle(loadStyle());
+// Until a look is picked, follow the phone when it switches between light and dark.
+// (A look that matches the phone also needs the status bar redrawn, so it's put on again too.)
+window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
+  if (!styleChosen() || loadStyle() === "classic") applyStyle(loadStyle());
+});
+if (IS_NATIVE) {
+  void followTextSize();
+  void hideSplash();
+}
 
 createRoot(document.getElementById("root")!).render(<App />);
 

@@ -1,5 +1,6 @@
-import { insideClaude, useCapability } from "./runtime";
+import { IS_NATIVE, insideClaude, useCapability } from "./runtime";
 import { isIOS } from "./install";
+import { shareFile as nativeShare } from "./native";
 
 /**
  * Give the user a text file: through claude.ai's downloads inside claude.ai; on a phone, through
@@ -21,6 +22,10 @@ export async function saveTextFile(filename: string, text: string): Promise<"sav
       return (e as { code?: string })?.code === "declined" ? "declined" : "failed";
     }
   }
+  if (IS_NATIVE) {
+    const r = await nativeShare(filename, text, "RepCurve backup");
+    return r === "shared" ? "saved" : r === "cancelled" ? "declined" : "failed";
+  }
   const shared = await shareFile(filename, text);
   if (shared !== "unavailable") return shared;
   try {
@@ -38,6 +43,7 @@ export async function saveTextFile(filename: string, text: string): Promise<"sav
 
 /** Whether this browser's share sheet takes a file like this one. */
 export function canShareFile(file: File): boolean {
+  if (IS_NATIVE) return true;
   try {
     return typeof navigator.share === "function" && !!navigator.canShare?.({ files: [file] });
   } catch {
@@ -50,6 +56,10 @@ export function canShareFile(file: File): boolean {
  * as a browser download. Call it straight from a tap, as the share sheet needs one.
  */
 export async function shareOrSaveFile(file: File, title: string): Promise<"saved" | "downloaded" | "declined" | "failed"> {
+  if (IS_NATIVE) {
+    const r = await nativeShare(file.name, file, title);
+    return r === "shared" ? "saved" : r === "cancelled" ? "declined" : "failed";
+  }
   if (canShareFile(file)) {
     try {
       await navigator.share({ files: [file], title });

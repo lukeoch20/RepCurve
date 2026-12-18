@@ -4,6 +4,7 @@ import type { AppData } from "../model/types";
 import { markBackedUp } from "../platform/backupReminder";
 import { backupFilename, saveTextFile } from "../platform/download";
 import { useStore } from "../store/useAppStore";
+import { IS_NATIVE } from "../platform/runtime";
 
 export type BackupOutcome = { tone: "good" | "stop"; text: string; fallback?: string };
 
@@ -13,7 +14,7 @@ export async function backUp(data: AppData, now = Date.now()): Promise<BackupOut
   switch (await saveTextFile(backupFilename(new Date(now)), text)) {
     case "saved":
       markBackedUp(now);
-      return { tone: "good", text: "Backup saved." };
+      return { tone: "good", text: IS_NATIVE ? "Backup saved. Keep it in Files or iCloud Drive to restore it on any iPhone." : "Backup saved." };
     case "downloaded":
       markBackedUp(now);
       return { tone: "good", text: "Backup downloaded. It's in your Downloads folder (Files → Downloads on an iPhone)." };

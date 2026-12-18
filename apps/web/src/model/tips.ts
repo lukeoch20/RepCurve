@@ -21,22 +21,10 @@ export const TIPS = [
     body: "Tips like this one point out how lifting and the app work, the first time you meet each thing. Tap Got it to move on, or Skip all tips if you know your way around.",
   },
   {
-    id: "today.week",
-    kind: "app",
-    title: "Your week",
-    body: "These are this week's sessions, in order. They aren't tied to days of the week: if you miss a day, the next session simply waits for you.",
-  },
-  {
     id: "today.split",
     kind: "lifting",
     title: "Your split",
     body: "Your lifting days take turns: a push day, then a pull day, and so on, each focused on a few muscles. Change your split any time in Settings, under Edit profile, schedule and equipment.",
-  },
-  {
-    id: "today.benchmark",
-    kind: "lifting",
-    title: "You don't need to know your strength",
-    body: "The first time you do an exercise, its first set is a test: as many good reps as you can, stopping with about two left. RepCurve picks your working weight from that.",
   },
   {
     id: "today.superset",
@@ -61,6 +49,12 @@ export const TIPS = [
     kind: "app",
     title: "Short on time, or have extra?",
     body: "Change today's length from 10 to 40 minutes. Less time drops exercises; more time adds them. Your usual length stays as it is.",
+  },
+  {
+    id: "today.week",
+    kind: "app",
+    title: "Your week",
+    body: "These are this week's sessions, in order. They aren't tied to days of the week: if you miss a day, the next session simply waits for you.",
   },
 
   // During a strength session

@@ -7,3 +7,4 @@ apps/web/dist-artifact/
 apps/web/artifact/
 apps/web/test-results/
 apps/web/playwright-report/
+apps/web/dist-ios/
