@@ -6,6 +6,7 @@ import { Choice, CurveMark, Icon, Seg } from "./common";
 import { EquipmentEditor, eqDraftFrom, toEquipment, type EqDraft } from "./EquipmentEditor";
 import { Lineup } from "./Lineup";
 import { previewProgram, previewProjection } from "../model/projection";
+import { equipmentSummary } from "../model/equipment";
 import { ProjectionCard } from "./ProjectionCard";
 import { InstallCard } from "./Install";
 import { PlanExplanation } from "./PlanExplanation";
@@ -433,7 +434,17 @@ export function Onboarding(props: {
         </section>
       ) : null}
 
-      {step === "review" && profile && equipment ? <Review profile={profile} equipment={equipment} logged={props.initial?.logged ?? 0} /> : null}
+      {step === "review" && profile && equipment ? (
+        <Review
+          profile={profile}
+          equipment={equipment}
+          logged={props.initial?.logged ?? 0}
+          onChangeEquipment={() => {
+            setI(steps.indexOf("equipment"));
+            window.scrollTo(0, 0);
+          }}
+        />
+      ) : null}
 
       {youMissing ? <p className="meta small" role="status">{bodyProblem(d) ?? "Fill in sex, age, height and weight to continue."}</p> : null}
 
@@ -583,7 +594,7 @@ function RestoreBackup(): React.ReactElement {
   );
 }
 
-function Review(props: { profile: Profile; equipment: Equipment; logged: number }): React.ReactElement {
+function Review(props: { profile: Profile; equipment: Equipment; logged: number; onChangeEquipment: () => void }): React.ReactElement {
   const program = useMemo(() => previewProgram(props.profile, props.equipment, undefined, props.logged), [props.profile, props.equipment, props.logged]);
   const first = program.sessions.find((s) => s.kind === "strength");
   const projection = useMemo(() => previewProjection(props.profile, props.equipment, undefined, props.logged), [props.profile, props.equipment, props.logged]);
@@ -598,17 +609,27 @@ function Review(props: { profile: Profile; equipment: Equipment; logged: number 
           <span style={{ whiteSpace: "nowrap" }}>{SPLIT_LABEL[effectiveSplit(props.profile, strengthDaysPerWeek(props.profile.daysPerWeek, props.profile.goal, props.equipment))]}</span>
         </h1>
       </header>
-      <ProjectionCard projection={projection} units={props.profile.units} compact />
-      <PlanExplanation lines={program.explanation} />
       {first ? (
         <div className="card stack">
           <div className="spread">
             <span className="h3">First session · {first.name}</span>
-            <span className="meta num">~{Math.round(first.estimatedMinutes)} min</span>
+            <span className="meta num">about {Math.round(first.estimatedMinutes)} min</span>
           </div>
           <Lineup plan={first} units={loadUnitsFor(props.profile, props.equipment)} />
         </div>
       ) : null}
+      {/* Defaults such as pairs, a chair and a mat are filled in for the user: show them before any plan uses them. */}
+      <section className="card stack" aria-label="Equipment the plan uses">
+        <div className="spread">
+          <span className="h3">Planned for this equipment</span>
+          <button type="button" className="btn ghost small" onClick={props.onChangeEquipment}>Change</button>
+        </div>
+        <ul className="meta small" style={{ margin: 0, paddingLeft: 18 }}>
+          {equipmentSummary(props.equipment).map((line) => <li key={line}>{line}</li>)}
+        </ul>
+      </section>
+      <PlanExplanation lines={program.explanation} />
+      <ProjectionCard projection={projection} units={props.profile.units} compact />
     </section>
   );
 }
