@@ -251,13 +251,26 @@ interface RestActivityPlugin {
   end(): Promise<void>;
 }
 
+const registered = new Map<string, unknown>();
+
 async function local<T>(name: string): Promise<T | null> {
   if (!NATIVE) return null;
   return quietly(async () => {
     const { registerPlugin, Capacitor } = await import("@capacitor/core");
     if (!Capacitor.isPluginAvailable(name)) return null;
-    return registerPlugin<T>(name);
+    // Register once: Capacitor refuses a second registerPlugin for the same name.
+    if (!registered.has(name)) registered.set(name, notThenable(registerPlugin<object>(name)));
+    return registered.get(name) as T;
   });
+}
+
+/**
+ * Capacitor's plugin object answers every property with a native method, `then` included, so
+ * returning it from an async function makes `await` call a native "then" that doesn't exist and
+ * the promise never settles. Hiding `then` makes it a plain value to `await`.
+ */
+export function notThenable<T extends object>(plugin: T): T {
+  return new Proxy(plugin, { get: (target, prop, receiver) => (prop === "then" ? undefined : Reflect.get(target, prop, receiver)) });
 }
 
 export async function health(): Promise<RepCurveHealthPlugin | null> {
@@ -272,4 +285,44 @@ export async function restActivity(alert: (TimerAlert & { startedAt: number; kin
     if (!alert || alert.at <= Date.now()) await p.end();
     else await p.show({ title: alert.title, next: alert.body, endsAt: alert.at, startedAt: alert.startedAt, kind: alert.kind });
   });
+}
+
+// ---- RepCurve Pro (StoreKit 2, the app's own Swift plugin) -----------------------------------
+
+export interface StoreProduct {
+  found: boolean;
+  id?: string;
+  displayName?: string;
+  /** Localized by the App Store, e.g. "$4.99" or "4,99 €". */
+  displayPrice?: string;
+  periodUnit?: "day" | "week" | "month" | "year";
+  periodValue?: number;
+  /** Whether this Apple Account can still have the free trial (one per account, ever). */
+  trialEligible?: boolean;
+  trialDays?: number;
+}
+
+export interface StoreStatus {
+  active: boolean;
+  productId?: string;
+  /** "trial": the free weeks; "code": an offer code; "paid": a normal paid month. */
+  offer?: "trial" | "code" | "paid";
+  /** When the current period ends, in ms. */
+  expiresAt?: number;
+  willRenew?: boolean;
+}
+
+export interface RepCurveStorePlugin {
+  product(): Promise<StoreProduct>;
+  status(): Promise<StoreStatus>;
+  purchase(): Promise<{ outcome: "purchased" | "pending" | "cancelled" | "failed" | "unavailable"; status?: StoreStatus }>;
+  restore(): Promise<StoreStatus>;
+  redeemCode(): Promise<void>;
+  manage(): Promise<{ shown: boolean }>;
+  addListener(event: "statusChanged", fn: (s: StoreStatus) => void): Promise<{ remove: () => Promise<void> }>;
+}
+
+/** The subscription plugin, in the App Store app only. */
+export async function storeKit(): Promise<RepCurveStorePlugin | null> {
+  return local<RepCurveStorePlugin>("RepCurveStore");
 }

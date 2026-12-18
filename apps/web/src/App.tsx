@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { loadUnitsFor } from "@repcurve/shared";
 import { CardioRunner } from "./ui/CardioRunner";
 import { Finished } from "./ui/Finished";
@@ -21,6 +21,7 @@ import { StoreContext, useAppStore } from "./store/useAppStore";
 import { STORAGE_FULL } from "./store/persistence";
 import { BackupButton } from "./ui/Backup";
 import { useNativeTimerAlerts } from "./ui/nativeAlerts";
+import { Paywall, useAccess } from "./ui/Pro";
 
 type Tab = "today" | "plan" | "progress" | "settings";
 const TABS: { id: Tab; label: string }[] = [
@@ -40,7 +41,24 @@ function rememberedTab(): Tab {
 }
 
 export function App(): React.ReactElement {
-  const store = useAppStore();
+  const raw = useAppStore();
+  // App Store app: without RepCurve Pro, starting a workout opens the offer instead. Everything
+  // else (plan, history, settings, backups) stays open, and a workout under way always finishes.
+  const access = useAccess();
+  const [paywall, setPaywall] = useState(false);
+  const store = useMemo(
+    () =>
+      access === "open"
+        ? raw
+        : {
+            ...raw,
+            dispatch: (a: Parameters<typeof raw.dispatch>[0]) => {
+              if (a.type === "start" || a.type === "mobilityStart") setPaywall(true);
+              else raw.dispatch(a);
+            },
+          },
+    [raw, access],
+  );
   const [tab, setTab] = useState<Tab>(rememberedTab);
   const [editingSetup, setEditingSetup] = useState(false);
   // "What RepCurve knows", opened from Settings or Progress, over the tab it came from.
@@ -162,6 +180,7 @@ export function App(): React.ReactElement {
         >
           {body}
         </ErrorBoundary>
+        {paywall && access !== "open" ? <Paywall reason="start" onClose={() => setPaywall(false)} /> : null}
       </TipsProvider>
     </StoreContext.Provider>
   );
