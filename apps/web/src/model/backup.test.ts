@@ -1,6 +1,6 @@
 import type { Equipment, Profile } from "@repcurve/shared";
 import { describe, expect, it } from "vitest";
-import { exportBackup, parseBackup } from "./backup";
+import { exportBackup, parseBackup, previewBackup } from "./backup";
 import { fullGym } from "./equipment";
 import { migrateData } from "./migrate";
 import { currentProgram, newCore, timeChoices, todayPlan, weekSessions } from "./plan";
@@ -248,4 +248,49 @@ describe("L1: backups with values the app doesn't know", () => {
       }
     }
   }, 120_000);
+});
+
+describe("restore preview (RC-06)", () => {
+  const profile: Profile = {
+    sex: "male", age: 33, heightCm: 178, bodyweightKg: 84, trainingHistory: "never", goal: "both",
+    daysPerWeek: 4, minutesPerSession: 20, injuries: [], units: "lb",
+  };
+  const equipment: Equipment = {
+    dumbbells: { kind: "fixed", weights: [10, 15, 20], unit: "lb", pairs: true },
+    treadmill: true, mat: true, abRoller: true, pullupBar: false, bench: false, bands: [],
+  };
+  const T0 = Date.UTC(2026, 0, 5);
+  const rec = (i: number): SessionRecord => ({
+    id: `s${i}`, index: i, kind: "strength", name: "Push day", week: 1, startedAt: T0 + i * 86_400_000, finishedAt: T0 + i * 86_400_000,
+    activeMinutes: 20, plan: {} as SessionRecord["plan"], changes: [], cardio: null, deload: false, comeback: false, skipped: false, sets: [],
+  });
+  const data = (n: number): AppData => ({ core: { ...newCore(profile, equipment, T0), nextIndex: n }, active: null, history: Array.from({ length: n }, (_, i) => rec(i)) });
+  const roundTrip = (d: AppData) => {
+    const r = parseBackup(exportBackup(d, T0));
+    if (!r.ok) throw new Error(r.error);
+    return r.data;
+  };
+
+  it("describes counts, units, equipment and the next session", () => {
+    const p = previewBackup(roundTrip(data(3)), null);
+    expect(p.lines.join(" ")).toMatch(/^3 sessions, .* to .*\. 4 days × 20 min a week, body in pounds\. Dumbbells: 10, 15, 20 lb\. Next up: session 4\.$/);
+    expect(p.onlyHere).toBe(0);
+    expect(p.same).toBe(false);
+  });
+
+  it("spots a backup that matches what's here", () => {
+    const here = roundTrip(data(3));
+    expect(previewBackup(roundTrip(data(3)), here).same).toBe(true);
+  });
+
+  it("counts sessions an older backup would replace", () => {
+    const p = previewBackup(roundTrip(data(2)), roundTrip(data(5)));
+    expect(p).toMatchObject({ onlyHere: 3, inBoth: 2, same: false });
+  });
+
+  it("previews a backup from before the schedule was recorded", () => {
+    const { schedule: _, ...old } = data(2).core!;
+    const p = previewBackup(roundTrip({ core: old, active: null, history: data(2).history }), null);
+    expect(p.lines[0]).toMatch(/^2 sessions/);
+  });
 });

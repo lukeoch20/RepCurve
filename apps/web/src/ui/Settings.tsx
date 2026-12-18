@@ -1,7 +1,8 @@
 import { IS_NATIVE } from "../platform/runtime";
 import { healthAvailable, healthBodyWeightKg, healthOn, setHealthOn } from "../platform/healthSync";
 import React, { useEffect, useRef, useState } from "react";
-import { parseBackup } from "../model/backup";
+import { parseBackup, previewBackup } from "../model/backup";
+import { BackupPreviewList } from "./BackupPreview";
 import { clock } from "../model/format";
 import { routesText } from "../model/looks";
 import { EMPTY_DATA, REST_CHOICES, TRANSITION_CHOICES, type AppData, type Core, type SessionRecord } from "../model/types";
@@ -191,6 +192,7 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
             e.target.value = "";
           }} />
         </div>
+        <p className="meta small">A backup is plain text with your body details, any areas you've flagged as sore and every session. Keep it to yourself: save it to your own files rather than sending it to anyone.</p>
         {backupText ? (
           <div className="stack">
             <p className="meta small">Copy this backup and keep it somewhere safe.</p>
@@ -230,7 +232,8 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         {pendingImport ? (
           <div className="banner adjust">
             <b>Replace everything with this backup?</b>
-            It has {pendingImport.history.length} sessions. What's here now will be replaced, and kept on this device so you can undo it.
+            <BackupPreviewList preview={previewBackup(pendingImport, data)} />
+            <p className="small" style={{ margin: "6px 0 0" }}>What's here now will be replaced, and kept on this device so you can undo it.</p>
             <div className="row" style={{ marginTop: 10 }}>
               <button type="button" className="btn" onClick={() => setPendingImport(null)}>Cancel</button>
               <button type="button" className="btn danger solid" onClick={() => {

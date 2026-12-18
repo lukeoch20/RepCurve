@@ -12,7 +12,8 @@ import { InstallCard } from "./Install";
 import { PlanExplanation } from "./PlanExplanation";
 import { PrivacyLink } from "./Privacy";
 import { APP_NAME } from "../platform/channel";
-import { parseBackup } from "../model/backup";
+import { parseBackup, previewBackup } from "../model/backup";
+import { BackupPreviewList } from "./BackupPreview";
 import type { AppData, Location, Locations } from "../model/types";
 import { useStore } from "../store/useAppStore";
 
@@ -573,7 +574,7 @@ function RestoreBackup(): React.ReactElement {
       {pending ? (
         <div className="banner info">
           <b>Restore this backup?</b>
-          It has your profile and {pending.history.length} sessions.
+          <BackupPreviewList preview={previewBackup(pending, null)} />
           <div className="row" style={{ marginTop: 10 }}>
             <button type="button" className="btn" onClick={() => setPending(null)}>Cancel</button>
             <button
