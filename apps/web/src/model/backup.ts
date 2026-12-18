@@ -77,6 +77,17 @@ export function previewBackup(incoming: AppData, current: AppData | null): Backu
   const there = new Set(incoming.history.map((r) => r.id));
   const inBoth = [...there].filter((id) => here.has(id)).length;
   const onlyHere = [...here].filter((id) => !there.has(id)).length;
-  const same = !!current?.core && JSON.stringify({ ...current, active: null }) === JSON.stringify({ ...incoming, active: null });
+  // Compared as restoring would leave them: both through migration, keys in a fixed order.
+  const norm = (d: AppData) => stable(migrateData(JSON.parse(JSON.stringify({ ...d, active: null }))));
+  const same = !!current?.core && norm(current) === norm(incoming);
   return { lines, onlyHere, inBoth, same };
+}
+
+/** JSON with object keys sorted, so equal data gives equal text. */
+function stable(x: unknown): string {
+  if (Array.isArray(x)) return `[${x.map(stable).join(",")}]`;
+  if (x && typeof x === "object") {
+    return `{${Object.keys(x).sort().filter((k) => (x as Record<string, unknown>)[k] !== undefined).map((k) => `${JSON.stringify(k)}:${stable((x as Record<string, unknown>)[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(x);
 }

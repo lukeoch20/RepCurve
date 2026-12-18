@@ -416,9 +416,12 @@ function ExerciseBlock(props: {
         const ref: SetRef = { slot: p.slot, exerciseId: p.exerciseId, setIndex, group, round: setIndex, position, label: tag };
         const planned = done ? null : prefill(active, p.slot, setIndex);
         const benchmark = !done && p.benchmarkSet && setIndex === 0;
-        const label = done
-          ? `Set ${setIndex + 1}: ${done.loadKg !== null ? `${loadNumber(done.loadKg, units)} ${units}, ` : ""}${done.reps}${unit === "s" ? " seconds" : " reps"}, ${effortLabel(done.rir)}${done.painFlag ? ", pain" : ""}`
-          : `Set ${setIndex + 1}: ${benchmark ? "benchmark" : isUp ? "up next" : "to do"}`;
+        // The spoken name starts with the row's visible text, in order (so voice control can
+        // match what's on screen), then says what state the set is in.
+        const cells = done
+          ? [loadCell(done.loadKg), String(done.reps), effortLabel(done.rir)]
+          : [loadCell(planned!.loadKg), benchmark ? "Max" : String(planned!.reps), benchmark ? "2 left" : effortLabel(planned!.rir)];
+        const label = `Set ${setIndex + 1}: ${cells.join(" ")}, ${done ? (done.painFlag ? "done, pain" : "done") : benchmark ? "benchmark" : isUp ? "up next" : "to do"}`;
         if (!done && isSkippedSet(active, p.slot, setIndex)) {
           const shown = editing === setIndex;
           return (
@@ -466,9 +469,10 @@ function ExerciseBlock(props: {
               aria-label={label}
               disabled={skipped}
             >
-              <span className="n">{setIndex + 1}</span>
-              <span className={`cell${done ? "" : " plan"}`}>{loadCell(done ? done.loadKg : planned!.loadKg)}</span>
-              <span className={`cell${done ? "" : " plan"}`}>{done ? done.reps : benchmark ? "Max" : planned!.reps}</span>
+              {/* Spaces between the cells (not drawn in the grid) keep the row's text readable as words. */}
+              <span className="n">{setIndex + 1}</span>{" "}
+              <span className={`cell${done ? "" : " plan"}`}>{loadCell(done ? done.loadKg : planned!.loadKg)}</span>{" "}
+              <span className={`cell${done ? "" : " plan"}`}>{done ? done.reps : benchmark ? "Max" : planned!.reps}</span>{" "}
               <span className={`cell${done ? "" : " plan"}`}>{done ? effortLabel(done.rir) : benchmark ? "2 left" : effortLabel(planned!.rir)}</span>
               <span className="tick" aria-hidden="true">
                 {done ? done.painFlag ? "!" : <Icon name="check" size={20} strokeWidth={2.4} /> : null}
@@ -644,7 +648,7 @@ function SetEditor(props: {
         )}
       </div>
       {props.onSkip ? (
-        <button type="button" className="btn small ghost" style={{ alignSelf: "flex-start" }} onClick={props.onSkip} aria-label={`Skip set ${setIndex + 1}`}>
+        <button type="button" className="btn small ghost" style={{ alignSelf: "flex-start" }} onClick={props.onSkip} aria-label={`Skip this set (set ${setIndex + 1})`}>
           Skip this set
         </button>
       ) : null}
@@ -812,10 +816,10 @@ function TimerDock(props: { core: Core; active: ActiveSession; now: number }): R
       <div className="sr-only" role="alert" aria-atomic="true">{announce}</div>
       <div className={`dock${over ? " go" : ""}`} role="timer" aria-live="off" onPointerDown={unlockAudio}>
         <div className="dock-inner" ref={t.kind === "transition" ? switchTip : restTip}>
-          <button type="button" className="ring" onClick={() => setChooser(true)} aria-label={`Rest timer ${clock(remaining)}. Tap to change the rest length.`}>
+          <button type="button" className="ring" onClick={() => setChooser(true)} aria-label={`${over ? "GO" : clock(remaining)} ${over ? "Rest over" : t.kind === "transition" ? "Switch" : "Rest"} timer. Tap to change the ${t.kind === "transition" ? "switch time" : "rest length"}.`}>
             <TimerRing fraction={over ? 1 : remaining / Math.max(1, t.durationSec * 1000)} size={104} />
             <span className="face">
-              <span className="t">{over ? "GO" : clock(remaining)}</span>
+              <span className="t">{over ? "GO" : clock(remaining)}</span>{" "}
               <span className="l">{over ? "Rest over" : t.kind === "transition" ? "Switch" : "Rest"}</span>
             </span>
           </button>
