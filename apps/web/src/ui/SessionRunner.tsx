@@ -97,7 +97,7 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
               </p>
               <h1 className="h2" style={{ marginTop: 4 }}>{active.plan.name}</h1>
               <p className="meta small num">
-                ~{Math.round(active.plan.estimatedMinutes)} min · {plural(exerciseCount(active.plan), "exercise")}
+                about {Math.round(active.plan.estimatedMinutes)} min · {plural(exerciseCount(active.plan), "exercise")}
               </p>
             </div>
             <div style={{ textAlign: "right" }}>

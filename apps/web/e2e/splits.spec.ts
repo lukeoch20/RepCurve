@@ -11,11 +11,17 @@ async function setUp(page: Page, split?: string) {
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: /New to it/ }).click();
   await page.getByRole("button", { name: "Next" }).click();
-  // Schedule: the split choice explains itself, with push/pull picked to start.
-  const choice = page.getByRole("group", { name: "Split" });
-  await expect(choice.getByRole("button", { name: /^Push \/ Pull Push day/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(choice).toContainText("Upper day: chest, back, shoulders and arms");
-  if (split) await choice.getByRole("button", { name: new RegExp(`^${split}`) }).click();
+  // Schedule: a new lifter is recommended full body, with a reason; the others open under Change.
+  await expect(page.getByText("Recommended: Full body")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Split" })).toHaveCount(0);
+  if (split) {
+    await page.getByRole("button", { name: "Change" }).click();
+    const choice = page.getByRole("group", { name: "Split" });
+    await expect(choice.getByRole("button", { name: /^Full body \(recommended\)/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(choice).toContainText("Upper day: chest, back, shoulders and arms");
+    await choice.getByRole("button", { name: new RegExp(`^${split}`) }).click();
+    await expect(page.getByText(`Your choice: ${split.replace(/\\/g, "")}`)).toBeVisible();
+  }
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Next" }).click();
   const weights = page.getByRole("group", { name: "Dumbbell weights" });
@@ -25,20 +31,23 @@ async function setUp(page: Page, split?: string) {
   await page.getByRole("button", { name: "Start training" }).click();
 }
 
-test("push/pull is the default split", async ({ page }) => {
+test("full body is the default split for a new lifter", async ({ page }) => {
   await setUp(page);
+  await expect(page.getByRole("heading", { name: "Full body A" })).toBeVisible();
+});
+
+test("push/pull and upper/lower can be chosen instead, and changed later", async ({ page }) => {
+  await setUp(page, "Push / Pull");
   await expect(page.getByRole("heading", { name: "Push day" })).toBeVisible();
   await page.getByRole("button", { name: "Plan" }).click();
   await expect(page.getByText("Pull day").first()).toBeVisible();
-});
-
-test("full body and upper/lower can be chosen instead, and changed later", async ({ page }) => {
-  await setUp(page, "Full body");
-  await expect(page.getByRole("heading", { name: "Full body A" })).toBeVisible();
 
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Edit profile, schedule and equipment" }).click();
   for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next" }).click();
+  // An explicit choice is kept when editing.
+  await expect(page.getByText("Your choice: Push / Pull")).toBeVisible();
+  await page.getByRole("button", { name: "Change" }).click();
   await page.getByRole("group", { name: "Split" }).getByRole("button", { name: /^Upper \/ Lower/ }).click();
   for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Save changes" }).click();
@@ -57,6 +66,7 @@ test("push/pull/legs needs three lifting days, and says so", async ({ page }) =>
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: /New to it/ }).click();
   await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Change" }).click();
   const choice = page.getByRole("group", { name: "Split" });
   const ppl = choice.getByRole("button", { name: /^Push \/ Pull \/ Legs/ });
   // Four days with the default goal is three lifting days: push/pull/legs can be chosen.

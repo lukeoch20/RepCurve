@@ -29,7 +29,8 @@ interface Draft {
   goal: Goal;
   days: number;
   minutes: number;
-  split: Split;
+  /** The split the user picked; null follows the recommendation for their experience and schedule. */
+  split: Split | null;
   /** Where the user trains. */
   where: Where;
   /** Equipment for each place; only the chosen places are saved. */
@@ -70,7 +71,7 @@ function draftFrom(profile?: Profile, equipment?: Equipment, locations?: Locatio
     goal: profile?.goal ?? "both",
     days: profile?.daysPerWeek ?? 4,
     minutes: profile?.minutesPerSession ?? 20,
-    split: profile?.split ?? "push_pull",
+    split: profile?.split ?? null,
     where: profile ? where : "home",
     home: eqDraftFrom(home, units, "home"),
     gym: eqDraftFrom(gym, units, "gym"),
@@ -129,7 +130,7 @@ function toProfile(d: Draft): Profile | null {
     daysPerWeek: d.days,
     minutesPerSession: d.minutes,
     // The choice is kept; with too few lifting days the plan runs full body until there are more.
-    split: d.split,
+    split: d.split ?? recommendedSplit(d.history, liftingDays(d.days, d.goal)).split,
     injuries: d.injuries,
     units: d.units,
   };
@@ -161,9 +162,74 @@ const SPLIT_OPTIONS: { value: Split; label: string; hint: string }[] = [
  */
 const liftingDays = (days: number, goal: Goal): number => strengthDaysPerWeek(days, goal, { treadmill: true } as Equipment);
 
+/**
+ * The split to suggest. Full body for newer and returning lifters and for three or fewer lifting
+ * days: every muscle gets work each session and the weekly dose stays even. Regular lifters with
+ * four or more lifting days get upper/lower, which hits each muscle twice a week with more per day.
+ */
+export function recommendedSplit(history: TrainingHistory | undefined, lifting: number): { split: Split; why: string } {
+  if (history === "regular" && lifting >= 4) {
+    return { split: "upper_lower", why: "With four or more lifting days, upper and lower days give each muscle more work per session and still train it twice a week." };
+  }
+  return {
+    split: "full_body",
+    why: history === "regular"
+      ? "With three or fewer lifting days, full body trains every muscle each session, so the weekly work stays even."
+      : "Every session trains each muscle a little, so the work stays even from week to week and a missed day leaves nothing out.",
+  };
+}
+
 /** The draft's split, or full body when the schedule has too few lifting days for it. */
 const splitFor = (split: Split, days: number, goal: Goal): Split => (liftingDays(days, goal) < SPLIT_MIN_STRENGTH_DAYS[split] ? "full_body" : split);
 export const SPLIT_LABEL: Record<Split, string> = { push_pull: "Push / Pull", full_body: "Full body", upper_lower: "Upper / Lower", ppl: "Push / Pull / Legs" };
+
+/** The recommended split with its reason; the alternatives open under Change. */
+function SplitPicker(props: { draft: Draft; onPick: (split: Split) => void }): React.ReactElement {
+  const d = props.draft;
+  const [open, setOpen] = useState(false);
+  const lifting = liftingDays(d.days, d.goal);
+  const rec = recommendedSplit(d.history, lifting);
+  const chosen = d.split ?? rec.split;
+  const shown = splitFor(chosen, d.days, d.goal);
+  return (
+    <div className="field">
+      <span className="label">How your lifting days are split</span>
+      <div className="card tint stack" style={{ gap: 4 }}>
+        <div className="spread">
+          <b>{d.split === null || d.split === rec.split ? "Recommended" : "Your choice"}: {SPLIT_LABEL[shown]}</b>
+          <button type="button" className="btn ghost small" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "Done" : "Change"}
+          </button>
+        </div>
+        <span className="meta small">{shown === rec.split ? rec.why : SPLIT_OPTIONS.find((o) => o.value === shown)!.hint}</span>
+      </div>
+      {open ? (
+        <>
+          <span className="meta small">A split is how your lifting days divide up your body. Focused days let each muscle get more work at once; full body trains everything every time.</span>
+          <Choice
+            label="Split"
+            value={shown}
+            onChange={props.onPick}
+            options={SPLIT_OPTIONS.map((o) => {
+              const base = o.value === rec.split ? { ...o, label: `${o.label} (recommended)` } : o;
+              if (lifting >= SPLIT_MIN_STRENGTH_DAYS[o.value]) return base;
+              return {
+                ...base,
+                disabled: true,
+                hint: `Needs ${SPLIT_MIN_STRENGTH_DAYS[o.value]} or more lifting days a week; your schedule has ${lifting}${d.days > lifting ? " (the rest are cardio)" : ""}. With fewer, most muscles would go a week or more untrained.`,
+              };
+            })}
+          />
+        </>
+      ) : null}
+      <p className="meta small" role="status">
+        {shown !== chosen
+          ? `${SPLIT_LABEL[chosen]} needs ${SPLIT_MIN_STRENGTH_DAYS[chosen]} lifting days a week, so your plan runs full body for now. It switches back when your schedule has enough.`
+          : ""}
+      </p>
+    </div>
+  );
+}
 
 type Step = "welcome" | "you" | "experience" | "schedule" | "where" | "equipment" | "body" | "review";
 
@@ -339,29 +405,7 @@ export function Onboarding(props: {
             That's <b className="num">{d.days * d.minutes} minutes</b> a week.{" "}
             {d.days * d.minutes >= 60 ? "Enough to make steady progress for a long time as a newer lifter." : "Short, but still enough to get measurably stronger."}
           </p>
-          <div className="field">
-            <span className="label">How should your lifting days be split?</span>
-            <span className="meta small">A split is how your lifting days divide up your body. Focused days let each muscle get more work at once; full body trains everything every time.</span>
-            <Choice
-              label="Split"
-              value={splitFor(d.split, d.days, d.goal)}
-              onChange={(split) => up({ split })}
-              options={SPLIT_OPTIONS.map((o) => {
-                const lifting = liftingDays(d.days, d.goal);
-                if (lifting >= SPLIT_MIN_STRENGTH_DAYS[o.value]) return o;
-                return {
-                  ...o,
-                  disabled: true,
-                  hint: `Needs ${SPLIT_MIN_STRENGTH_DAYS[o.value]} or more lifting days a week; your schedule has ${lifting}${d.days > lifting ? " (the rest are cardio)" : ""}. With fewer, most muscles would go a week or more untrained.`,
-                };
-              })}
-            />
-            <p className="meta small" role="status">
-              {splitFor(d.split, d.days, d.goal) !== d.split
-                ? `${SPLIT_LABEL[d.split]} needs ${SPLIT_MIN_STRENGTH_DAYS[d.split]} lifting days a week, so your plan runs full body for now. It switches back when your schedule has enough.`
-                : ""}
-            </p>
-          </div>
+          <SplitPicker draft={d} onPick={(split) => up({ split })} />
         </section>
       ) : null}
 
