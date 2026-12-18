@@ -82,6 +82,11 @@ export interface Core {
   regenerated?: Regenerated;
   /** Mobility: the block in progress, finished sessions and choices. Missing means none yet. */
   mobility?: MobilityState;
+  /**
+   * Days per week planned over time, so a schedule change doesn't rewrite past adherence.
+   * Missing on setups from before changes were recorded (see scheduleOf).
+   */
+  schedule?: { from: number; daysPerWeek: number }[];
 }
 
 /** A regenerated session: the plan for one upcoming session, leaving out these exercises. */

@@ -170,7 +170,8 @@ svg { flex: none; }
 /* forms */
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label, .label { font-weight: 600; font-size: 0.88rem; }
-.input { min-height: var(--tap); border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--card); padding: 0 12px; width: 100%; }
+/* An input sets its own ink to match its own surface: inside a coloured card header (Bluebird, Forge, Pixel) it would otherwise inherit the header's light text onto its light field. */
+.input { min-height: var(--tap); border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 12px; width: 100%; }
 .input.num { text-align: center; font-variant-numeric: tabular-nums; }
 select.input { appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 textarea.input { padding: 10px 12px; min-height: 120px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 16px; }

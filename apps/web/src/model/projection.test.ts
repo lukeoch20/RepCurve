@@ -1,6 +1,8 @@
 import type { Equipment, Profile } from "@repcurve/shared";
 import { describe, expect, it } from "vitest";
-import { newCore } from "./plan";
+import { newCore, rescheduled } from "./plan";
+import { weeklyAdherence } from "./progress";
+import { daysPerWeekAt, scheduleOf } from "./schedule";
 import { adherence, liftObservations, previewProjection, userProjection } from "./projection";
 import type { SessionRecord } from "./types";
 
@@ -49,5 +51,32 @@ describe("projection glue", () => {
     const core = newCore(profile, equipment, T0);
     const p = userProjection(core, [rec(0, 0, 10, 10)], T0 + 2 * DAY);
     expect(p.points).toHaveLength(5);
+  });
+
+  it("keeps past adherence when days per week change (RC-04)", () => {
+    // Eight sessions over the four weeks since the first one, on a two-day plan: 100%.
+    const core = newCore({ ...profile, daysPerWeek: 2 }, equipment, T0);
+    const eight = Array.from({ length: 8 }, (_, i) => rec(i, i * 3.5, 10, 10));
+    const now = T0 + 28 * DAY;
+    expect(adherence(core, eight, now)).toBeCloseTo(1);
+    for (const days of [4, 6]) {
+      // Changing the plan now changes only what's planned from now on.
+      const changed = rescheduled(core, { ...core.profile, daysPerWeek: days }, equipment, now);
+      expect(adherence(changed, eight, now)).toBeCloseTo(1);
+      // A week later on the new plan, with nothing done, only that week counts against it.
+      expect(adherence(changed, eight, now + 7 * DAY)).toBeCloseTo(8 / (8 + days));
+      const weeks = weeklyAdherence(eight, (t) => daysPerWeekAt(scheduleOf(changed), t), now - DAY);
+      expect(weeks.every((w) => w.planned === 2)).toBe(true);
+    }
+  });
+
+  it("treats a setup without a recorded schedule as unchanged since the start", () => {
+    const { schedule: _, ...legacy } = newCore(profile, equipment, T0);
+    expect(scheduleOf(legacy)).toEqual([{ from: T0, daysPerWeek: 4 }]);
+  });
+
+  it("reports no measured adherence without history", () => {
+    const core = newCore(profile, equipment, T0);
+    expect(userProjection(core, [], T0 + 30 * DAY).dose.measuredAdherence).toBeNull();
   });
 });

@@ -183,7 +183,7 @@ export function reducer(s: AppState, a: Action): AppState {
       const locations = a.locations ?? core?.locations;
       const here = locations ? atLocation(locations, locations.at) : null;
       const equipment = here && a.locations ? here.equipment : a.equipment;
-      const nextCore = core ? rescheduled(core, a.profile, equipment) : newCore(a.profile, equipment, a.now);
+      const nextCore = core ? rescheduled(core, a.profile, equipment, a.now) : newCore(a.profile, equipment, a.now);
       if (locations) {
         // The place being trained at keeps the equipment just saved.
         nextCore.locations = { ...locations, [locations.at]: equipment };

@@ -8,6 +8,7 @@ import { userProjection, weeksSince } from "../model/projection";
 import type { Core, SessionRecord } from "../model/types";
 import { Seg } from "./common";
 import { ProjectionCard } from "./ProjectionCard";
+import { daysPerWeekAt, scheduleOf } from "../model/schedule";
 import { ActivityCard } from "./ActivityCard";
 import { ShareBars, TrendChart } from "./charts";
 import { useTip } from "./tips";
@@ -100,7 +101,8 @@ export function Progress(props: { core: Core; history: SessionRecord[] }): React
 
       <Adherence history={history} core={core} range={range} now={now} />
 
-      {lift && lift.metric === "e1rm" ? (
+      {/* A per-lift scenario needs a few sessions of that lift first; with less it's all assumption. */}
+      {lift && lift.metric === "e1rm" && lift.points.length >= 3 ? (
         <Forecast lift={lift} core={core} history={history} now={now} units={units} projection={projection} />
       ) : null}
 
@@ -168,7 +170,8 @@ function StrengthTrend(props: { lifts: LiftSeries[]; lift: LiftSeries; onLift: (
 }
 
 function Adherence(props: { history: SessionRecord[]; core: Core; range: Range; now: number }): React.ReactElement | null {
-  const weeks = weeklyAdherence(props.history, props.core.profile.daysPerWeek, props.now);
+  const schedule = scheduleOf(props.core);
+  const weeks = weeklyAdherence(props.history, (t) => daysPerWeekAt(schedule, t), props.now);
   const shown = inRange(weeks, props.range, props.now);
   if (shown.length === 0) return null;
   const done = shown.reduce((n, w) => n + Math.min(w.done, w.planned), 0);
@@ -178,7 +181,11 @@ function Adherence(props: { history: SessionRecord[]; core: Core; range: Range; 
       <div className="card-head">
         <div>
           <h2 className="h3">Adherence</h2>
-          <p className="meta small">Sessions done out of {props.core.profile.daysPerWeek} a week</p>
+          <p className="meta small">
+            {new Set(shown.map((w) => w.planned)).size > 1
+              ? "Sessions done out of each week's plan at the time"
+              : `Sessions done out of ${shown[0]!.planned} a week`}
+          </p>
         </div>
         <span className="hero-num" style={{ fontSize: "1.6rem" }}>{Math.round((done / Math.max(1, planned)) * 100)}%</span>
       </div>
@@ -206,9 +213,9 @@ function Forecast(props: { lift: LiftSeries; core: Core; history: SessionRecord[
   const highEnd = Math.round(v(at(12).mid));
   return (
     <section className="card">
-      <h2 className="h3">Your 8–12 week forecast</h2>
+      <h2 className="h3">Where this lift could be in 8–12 weeks</h2>
       <p className="meta small" style={{ marginBottom: 10 }}>
-        {lift.name}, if it follows your projected strength curve from your training, consistency and recent sessions.
+        {lift.name}: a scenario, not a promise. It extends your recent sessions along the typical strength curve for your training and consistency.
       </p>
       <p style={{ margin: "0 0 8px" }}>
         <b className="num">{Math.round(v(current))} {units}</b> <span className="meta">now</span>
@@ -233,7 +240,7 @@ function Forecast(props: { lift: LiftSeries; core: Core; history: SessionRecord[
         ]}
         unit={units}
       />
-      <p className="meta small" style={{ marginTop: 8 }}>Dashed line: most likely. Shaded: the range for about 8 in 10 people like you.</p>
+      <p className="meta small" style={{ marginTop: 8 }}>Dashed line: typical result. Shaded: the range for about 8 in 10 people like you.</p>
     </section>
   );
 }

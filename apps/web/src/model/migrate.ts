@@ -238,6 +238,7 @@ export function migrateCore(c: unknown): Core | null {
   delete core.activities;
   delete core.locations;
   delete core.positionOffset;
+  delete core.schedule;
   if (Array.isArray(c["activities"])) {
     core.activities = (c["activities"] as unknown[]).filter(
       (a): a is NonNullable<Core["activities"]>[number] => isObj(a) && isNum(a["at"]) && isNum(a["minutes"]) && a["minutes"] > 0 && typeof a["name"] === "string",
@@ -255,7 +256,18 @@ export function migrateCore(c: unknown): Core | null {
     soreCheck: migrateSoreCheck(c["soreCheck"]),
     regenerated: migrateRegenerated(c["regenerated"]),
     mobility: migrateMobility(c["mobility"]),
+    schedule: migrateSchedule(c["schedule"]),
   });
+}
+
+/** Days-per-week history: valid entries, oldest first. Missing when none survive. */
+function migrateSchedule(x: unknown): Core["schedule"] {
+  if (!Array.isArray(x)) return undefined;
+  const out = (x as unknown[])
+    .filter((e): e is { from: number; daysPerWeek: number } => isObj(e) && isNum(e["from"]) && isNum(e["daysPerWeek"]))
+    .map((e) => ({ from: e.from, daysPerWeek: Math.max(1, Math.min(6, Math.round(e.daysPerWeek))) }))
+    .sort((a, b) => a.from - b.from);
+  return out.length > 0 ? out : undefined;
 }
 
 /** A regenerated session: kept when it names a session and only exercises the library knows. */
