@@ -484,7 +484,7 @@ export function MobilityToday(props: {
                 ? `This week's ${status.perWeek} are done. Another is fine if you feel like it, but it's extra.`
                 : props.trainedToday
                   ? "Today's workout is done, so this is a good time for it."
-                  : `Your workout comes first. Do this after it or on a day off: with today's ${props.workout.name.toLowerCase()} it comes to about ${Math.round(props.workout.minutes) + minutes} minutes.`}
+                  : `Your workout comes first. Do this after it or on a day off: with today's ${props.workout.name.charAt(0).toLowerCase() + props.workout.name.slice(1)} it comes to about ${Math.round(props.workout.minutes) + minutes} minutes.`}
           </p>
           {status.levelNote ? <p className="meta small" role="status">{status.levelNote}</p> : null}
           {props.fit && !props.trainedToday && !status.doneToday && status.thisWeek < status.perWeek ? (

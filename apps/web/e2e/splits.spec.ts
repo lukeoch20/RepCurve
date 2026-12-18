@@ -19,8 +19,8 @@ async function setUp(page: Page, split?: string) {
     const choice = page.getByRole("group", { name: "Split" });
     await expect(choice.getByRole("button", { name: /^Full body \(recommended\)/ })).toHaveAttribute("aria-pressed", "true");
     await expect(choice).toContainText("Upper day: chest, back, shoulders and arms");
-    await choice.getByRole("button", { name: new RegExp(`^${split}`) }).click();
-    await expect(page.getByText(`Your choice: ${split.replace(/\\/g, "")}`)).toBeVisible();
+    await choice.getByRole("button", { name: new RegExp(`^${split} (Push|Upper) day`) }).click();
+    await expect(page.getByText(`Your choice: ${split}`)).toBeVisible();
   }
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Next" }).click();

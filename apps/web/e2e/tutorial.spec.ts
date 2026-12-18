@@ -18,7 +18,7 @@ async function gotIt(page: Page, title: string) {
 }
 
 test("the first workout walks a newcomer through lifting basics and the app, one tip at a time", async ({ page }) => {
-  await onboard(page);
+  await onboard(page, "/", "Push / Pull");
 
   // Today, in tutorial order, two at a time: the rest wait until the app itself is tapped.
   const tapApp = () => page.locator("h1").first().click();
@@ -61,7 +61,7 @@ test("the first workout walks a newcomer through lifting basics and the app, one
 });
 
 test("tips can be skipped, turned back on, and replayed from Settings", async ({ page }) => {
-  await onboard(page);
+  await onboard(page, "/", "Push / Pull");
   await expectTip(page, "Welcome to RepCurve");
   await tip(page).getByRole("button", { name: "Skip all tips" }).click();
   await expect(tip(page)).toHaveCount(0);
@@ -77,7 +77,7 @@ test("tips can be skipped, turned back on, and replayed from Settings", async ({
 });
 
 test("a tip can be closed with Escape, and focus starts on Got it", async ({ page }) => {
-  await onboard(page);
+  await onboard(page, "/", "Push / Pull");
   await expectTip(page, "Welcome to RepCurve");
   await expect(tip(page).getByRole("button", { name: "Got it" })).toBeFocused();
   await page.keyboard.press("Escape");
