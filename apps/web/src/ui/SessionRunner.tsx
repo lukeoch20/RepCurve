@@ -92,7 +92,7 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
           <div className="spread" style={{ alignItems: "flex-start" }}>
             <div className="grow">
               <p className="eyebrow">
-                Session {active.index + 1} · week {active.plan.week}
+                Week {active.plan.week} · session {active.index + 1}
                 {active.plan.deload ? " · deload" : active.plan.comeback ? " · welcome back" : ""}
               </p>
               <h1 className="h2" style={{ marginTop: 4 }}>{active.plan.name}</h1>
@@ -580,6 +580,8 @@ function SetEditor(props: {
 
   return (
     <div className="editor" ref={ref}>
+      {/* The exercise's own header can be scrolled out of view: say what this set is. */}
+      <p className="editor-now">{p.name} · set {setIndex + 1}</p>
       <div className="editor-steppers" ref={setTip}>
         {p.loadKg !== null && loadKg !== null ? (
           <div className="stepper" role="group" aria-label="Weight">

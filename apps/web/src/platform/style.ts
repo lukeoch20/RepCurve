@@ -66,7 +66,22 @@ export function loadStyle(): StyleId {
   } catch {
     // unreadable: use the default
   }
-  return DEFAULT_STYLE;
+  return defaultStyle();
+}
+
+/** Whether the person has picked a look; until they do, the default follows the phone's light or dark setting. */
+export function styleChosen(): boolean {
+  try {
+    return isStyle(localStorage.getItem(KEY));
+  } catch {
+    return false;
+  }
+}
+
+/** The default look in the version that matches the phone: Bluebird dark when the phone is in dark mode. */
+export function defaultStyle(): StyleId {
+  const dark = typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches === true;
+  return dark ? "bluebird-dark" : DEFAULT_STYLE;
 }
 
 export function saveStyle(id: StyleId): void {

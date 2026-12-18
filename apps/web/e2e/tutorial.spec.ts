@@ -20,15 +20,21 @@ async function gotIt(page: Page, title: string) {
 test("the first workout walks a newcomer through lifting basics and the app, one tip at a time", async ({ page }) => {
   await onboard(page);
 
-  // Today, in tutorial order.
+  // Today, in tutorial order, two at a time: the rest wait until the app itself is tapped.
+  const tapApp = () => page.locator("h1").first().click();
   await gotIt(page, "Welcome to RepCurve");
-  await gotIt(page, "Your week");
   await gotIt(page, "Your split");
-  await gotIt(page, "You don't need to know your strength");
+  await page.waitForTimeout(900);
+  await expect(tip(page)).toHaveCount(0);
+  await tapApp();
   await gotIt(page, "Supersets: exercises in pairs");
   await gotIt(page, "Sets and reps");
+  await tapApp();
   await gotIt(page, "Not sure how to do one?");
   await gotIt(page, "Short on time, or have extra?");
+  await tapApp();
+  await gotIt(page, "Your week");
+  await page.waitForTimeout(900);
   await expect(tip(page)).toHaveCount(0);
 
   // Tips are labelled as lifting basics or app features.
@@ -36,8 +42,10 @@ test("the first workout walks a newcomer through lifting basics and the app, one
   await expect(tip(page)).toContainText("Lifting basics");
   await gotIt(page, "Warm up first");
   await gotIt(page, "Log what you actually did");
+  await page.locator(".runner-head").click({ position: { x: 5, y: 5 } });
   await gotIt(page, "Reps left in the tank");
   await gotIt(page, "Done moves you along");
+  await page.waitForTimeout(900);
   await expect(tip(page)).toHaveCount(0);
 
   // The superset switch is explained the moment it happens.
@@ -73,5 +81,5 @@ test("a tip can be closed with Escape, and focus starts on Got it", async ({ pag
   await expectTip(page, "Welcome to RepCurve");
   await expect(tip(page).getByRole("button", { name: "Got it" })).toBeFocused();
   await page.keyboard.press("Escape");
-  await expectTip(page, "Your week");
+  await expectTip(page, "Your split");
 });

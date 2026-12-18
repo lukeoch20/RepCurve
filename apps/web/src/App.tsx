@@ -60,7 +60,7 @@ export function App(): React.ReactElement {
   let body: React.ReactElement;
   if (!store.ready) {
     body = (
-      <main className="app stack" style={{ paddingTop: 48, alignItems: "center" }}>
+      <main className="app stack" style={{ paddingTop: "calc(48px + env(safe-area-inset-top, 0px))", alignItems: "center" }}>
         <CurveMark size={48} />
         <p className="meta">Loading your training…</p>
       </main>
@@ -115,6 +115,7 @@ export function App(): React.ReactElement {
 
   return (
     <StoreContext.Provider value={store}>
+      <div className="status-shade" aria-hidden="true" />
       {IS_TEST ? (
         <div className="test-strip" role="note">
           <CurveMark size={16} />

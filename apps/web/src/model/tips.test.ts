@@ -6,7 +6,7 @@ const all = new Set<TipId>(TIPS.map((t) => t.id));
 describe("tutorial tips", () => {
   it("come in tutorial order, skipping ones already seen", () => {
     expect(nextTip(all, new Set(), false)).toBe("today.welcome");
-    expect(nextTip(all, new Set(["today.welcome"]), false)).toBe("today.week");
+    expect(nextTip(all, new Set(["today.welcome"]), false)).toBe("today.split");
   });
 
   it("only show for something on screen", () => {

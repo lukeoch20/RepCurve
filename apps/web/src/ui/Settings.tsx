@@ -19,6 +19,15 @@ import { ErrorLogSettings } from "./ErrorLog";
 import { Lock, LookPreview, useLooks } from "./Looks";
 import { KnowsLink } from "./Knows";
 
+const JUMPS: readonly [string, string][] = [
+  ["set-workout", "Workout"],
+  ["set-style", "Style"],
+  ["set-you", "You"],
+  ["set-reminders", "Reminders"],
+  ["set-data", "Your data"],
+  ["set-privacy", "Privacy"],
+];
+
 export function Settings(props: { core: Core; onEditSetup: () => void }): React.ReactElement {
   const { core } = props;
   const store = useStore();
@@ -100,9 +109,18 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         <h1 className="title">Make it yours</h1>
       </header>
 
+      {/* A long page: jump straight to a section. */}
+      <nav className="row-wrap jump" aria-label="Settings sections">
+        {JUMPS.map(([id, label]) => (
+          <button key={id} type="button" className="chip" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+            {label}
+          </button>
+        ))}
+      </nav>
+
       {msg ? <div className={`banner ${msg.tone}`} role="status">{msg.text}</div> : null}
 
-      <section className="card stack">
+      <section className="card stack jump-target" id="set-workout">
         <h2 className="h3">Rest timer</h2>
         <div className="field">
           <span className="label">Rest after each round</span>
@@ -133,11 +151,11 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         </div>
       </section>
 
-      <StyleSettings history={data.history} core={core} />
+      <div className="jump-target" id="set-style"><StyleSettings history={data.history} core={core} /></div>
 
       <TipsSettings />
 
-      <section className="card stack">
+      <section className="card stack jump-target" id="set-you">
         <h2 className="h3">You and your equipment</h2>
         <div className="field">
           <span className="label">Body units</span>
@@ -155,9 +173,9 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
 
       <InstallCard />
 
-      <ReminderSettings core={core} />
+      <div className="jump-target" id="set-reminders"><ReminderSettings core={core} /></div>
 
-      <section className="card stack">
+      <section className="card stack jump-target" id="set-data">
         <h2 className="h3">Your data</h2>
         <p className="meta">{where}</p>
         <div className="row-wrap">
@@ -222,7 +240,7 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         ) : null}
       </section>
 
-      <PrivacySettings />
+      <div className="jump-target" id="set-privacy"><PrivacySettings /></div>
       <ErrorLogSettings />
 
       <section className="card stack">
