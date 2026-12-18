@@ -1,3 +1,5 @@
+import { notificationsAllowed } from "../platform/native";
+import { IS_NATIVE } from "../platform/runtime";
 import React, { useMemo, useState } from "react";
 import { mobilityMinutes } from "@repcurve/engine";
 import { loadUnitsFor } from "@repcurve/shared";
@@ -168,6 +170,8 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
           className="btn primary big"
           onClick={() => {
             unlockAudio();
+            // App Store app: ask once for notifications, so a rest can call you back to a locked phone.
+            if (IS_NATIVE) void notificationsAllowed(true);
             dispatch({ type: "start", now: Date.now(), minutes });
           }}
         >

@@ -1,3 +1,4 @@
+import { nativeStatusBar } from "./native";
 import { storageKey } from "./channel";
 
 /**
@@ -275,6 +276,8 @@ export function applyStyle(id: StyleId, doc: Document = document): void {
     delete root.dataset["style"];
     delete root.dataset["theme"];
   }
+  const phoneDark = typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches === true;
+  void nativeStatusBar(look ? look.theme === "dark" : phoneDark);
   for (const meta of doc.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
     meta.content = look ? look.bg : CLASSIC_BG[meta.media.includes("dark") ? "dark" : "light"];
   }

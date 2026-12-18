@@ -11,6 +11,9 @@ import type { Core, SessionRecord } from "../model/types";
 import { useStore } from "../store/useAppStore";
 import { useTip } from "./tips";
 import { PIXEL_ICONS } from "./pixelIcons";
+import { askForRating } from "../platform/native";
+import { saveToHealth } from "../platform/healthSync";
+import { IS_NATIVE } from "../platform/runtime";
 
 const UP = new Set(["load_up", "ladder_up", "widen_range"]);
 const DOWN = new Set(["load_down", "ladder_down", "pain"]);
@@ -49,6 +52,14 @@ export function Finished(props: { record: SessionRecord; core: Core; history: Se
   React.useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
+  // App Store app: the workout goes to Apple Health (when turned on), and after a few
+  // workouts or a new record, iOS may ask for a rating (it decides whether and how often).
+  React.useEffect(() => {
+    if (!IS_NATIVE) return;
+    void saveToHealth(r, c.calories);
+    if (c.count === 3 || c.count === 10 || (c.count > 3 && c.records.length > 0)) void askForRating();
+    // Once per finished session.
+  }, [r.id]);
   return (
     <main className="app stack-lg" style={{ paddingBottom: 40 }}>
       <Confetti />

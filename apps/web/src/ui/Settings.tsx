@@ -1,3 +1,5 @@
+import { IS_NATIVE } from "../platform/runtime";
+import { healthAvailable, healthBodyWeightKg, healthOn, setHealthOn } from "../platform/healthSync";
 import React, { useEffect, useRef, useState } from "react";
 import { parseBackup } from "../model/backup";
 import { clock } from "../model/format";
@@ -144,9 +146,9 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         </div>
         <p className="meta small">Sessions are planned around these, so longer rests mean fewer rounds in the same time.</p>
         <div>
-          <Toggle id="sound" label="Beep when rest is over" checked={s.sound} onChange={(sound) => dispatch({ type: "settings", settings: { sound } })} />
-          <Toggle id="awake" label="Keep the screen on during workouts" hint="Where your phone allows it" checked={s.keepAwake} onChange={(keepAwake) => dispatch({ type: "settings", settings: { keepAwake } })} />
-          <Toggle id="haptics" label="Vibrate when you finish a set" hint="On iPhone, a light tap (iOS 18 or newer)" checked={s.haptics} onChange={(haptics) => dispatch({ type: "settings", settings: { haptics } })} />
+          <Toggle id="sound" label="Beep when rest is over" {...(IS_NATIVE ? { hint: "With your phone locked, a notification sounds instead" } : {})} checked={s.sound} onChange={(sound) => dispatch({ type: "settings", settings: { sound } })} />
+          <Toggle id="awake" label="Keep the screen on during workouts" {...(IS_NATIVE ? {} : { hint: "Where your phone allows it" })} checked={s.keepAwake} onChange={(keepAwake) => dispatch({ type: "settings", settings: { keepAwake } })} />
+          <Toggle id="haptics" label={IS_NATIVE ? "Haptics" : "Vibrate when you finish a set"} hint={IS_NATIVE ? "A tap for each set, a tick on each notch, a buzz when rest is over" : "On iPhone, a light tap (iOS 18 or newer)"} checked={s.haptics} onChange={(haptics) => dispatch({ type: "settings", settings: { haptics } })} />
           <PatsToggle />
         </div>
       </section>
@@ -174,6 +176,8 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
       <InstallCard />
 
       <div className="jump-target" id="set-reminders"><ReminderSettings core={core} /></div>
+
+      <HealthSettings core={core} />
 
       <section className="card stack jump-target" id="set-data">
         <h2 className="h3">Your data</h2>
@@ -338,6 +342,51 @@ function StyleSettings(props: { history: SessionRecord[]; core: Core }): React.R
           );
         })}
       </div>
+    </section>
+  );
+}
+
+/** Apple Health, in the App Store app: save each workout there, and read body weight from it. */
+function HealthSettings(props: { core: Core }): React.ReactElement | null {
+  const { dispatch } = useStore();
+  const [available, setAvailable] = useState(false);
+  const [on, setOn] = useState(healthOn);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    if (IS_NATIVE) void healthAvailable().then(setAvailable);
+  }, []);
+  if (!IS_NATIVE || !available) return null;
+  return (
+    <section className="card stack jump-target" id="set-health">
+      <h2 className="h3">Apple Health</h2>
+      <Toggle
+        id="health"
+        label="Save workouts to Apple Health"
+        hint="Each finished workout, with its time and estimated calories"
+        checked={on}
+        onChange={(v) =>
+          void setHealthOn(v).then((now) => {
+            setOn(now);
+            setMsg(v && !now ? "Health didn't allow it. You can allow RepCurve in the Health app → Profile → Apps." : null);
+          })
+        }
+      />
+      {on ? (
+        <button
+          type="button"
+          className="btn"
+          onClick={() =>
+            void healthBodyWeightKg().then((kg) => {
+              if (kg === null) return setMsg("No body weight in Apple Health yet.");
+              dispatch({ type: "setup", profile: { ...props.core.profile, bodyweightKg: kg }, equipment: props.core.equipment, ...(props.core.locations ? { locations: props.core.locations } : {}), now: Date.now() });
+              setMsg(`Body weight updated from Health: ${props.core.profile.units === "lb" ? `${Math.round(kg / 0.45359237)} lb` : `${Math.round(kg * 10) / 10} kg`}.`);
+            })
+          }
+        >
+          Use my weight from Health
+        </button>
+      ) : null}
+      {msg ? <span className="meta small" role="status">{msg}</span> : null}
     </section>
   );
 }

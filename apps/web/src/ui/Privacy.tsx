@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { Sheet } from "./common";
 
-declare const __RUNTIME__: "pwa" | "artifact";
+declare const __RUNTIME__: "pwa" | "artifact" | "ios";
 
 /** The claude.ai page keeps data in the person's Claude account; the installable app keeps it on the device. */
 const inClaude = (typeof __RUNTIME__ === "undefined" ? "artifact" : __RUNTIME__) === "artifact";
+/** The App Store app: no browser, and Apple Health when the person turns it on. */
+const native = typeof __RUNTIME__ !== "undefined" && __RUNTIME__ === "ios";
 
 /** What RepCurve keeps, where, and how to delete it. Plain facts only. */
 function PrivacyNote(): React.ReactElement {
@@ -38,13 +40,21 @@ function PrivacyNote(): React.ReactElement {
         <h3 className="eyebrow">Backups</h3>
         <p className="prose">A backup is a plain file (or text you copy) with all of the above in it. You choose where it goes, and anyone who has it can read it.</p>
       </section>
+      {native ? (
+        <section className="howto">
+          <h3 className="eyebrow">Apple Health</h3>
+          <p className="prose">Only if you turn it on in Settings: each finished workout is saved to Apple Health (its type, start and end time, and estimated calories), and your latest body weight can be read from it. Nothing else is shared with Health, and nothing from Health leaves your phone.</p>
+        </section>
+      ) : null}
       <section className="howto">
         <h3 className="eyebrow">Delete everything</h3>
         <p className="prose">Settings → Start over → Reset all data deletes your profile, injuries and training history, any copy saved to undo a restore, and the error log.</p>
         <p className="prose">
           {inClaude
             ? "This browser also keeps small preferences, like your style and which looks you have unlocked. Clearing this site's data in your browser deletes those."
-            : "This device also keeps small preferences, like your style and which looks you have unlocked. Removing the app, or clearing this site's data in your browser, deletes those too."}
+            : native
+              ? "This phone also keeps small preferences, like your style and which looks you have unlocked. Deleting the app deletes those too."
+              : "This device also keeps small preferences, like your style and which looks you have unlocked. Removing the app, or clearing this site's data in your browser, deletes those too."}
         </p>
       </section>
       <section className="howto">

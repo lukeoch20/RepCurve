@@ -553,6 +553,10 @@ function SetEditor(props: {
   const units = loadUnitsFor(core.profile, core.equipment);
   const isTime = p.loadType === "time";
   const step = isTime ? 5 : 1;
+  // A light tick for each notch of a stepper or the effort scale (App Store app only).
+  const tick = () => {
+    if (core.settings.haptics) haptic("tick");
+  };
 
   useEffect(() => {
     ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -585,12 +589,12 @@ function SetEditor(props: {
       <div className="editor-steppers" ref={setTip}>
         {p.loadKg !== null && loadKg !== null ? (
           <div className="stepper" role="group" aria-label="Weight">
-            <button type="button" aria-label="Lighter" onClick={() => stepLoad(-1)} disabled={loadIdx === 0}>−</button>
+            <button type="button" aria-label="Lighter" onClick={() => { tick(); stepLoad(-1); }} disabled={loadIdx === 0}>−</button>
             <div className="value">
               <b>{loadNumber(loadKg, units)}</b>
               <span>{units}{p.loadType === "dumbbell_pair" ? " each" : p.loadType === "barbell" ? " total" : ""}</span>
             </div>
-            <button type="button" aria-label="Heavier" onClick={() => stepLoad(1)} disabled={loadIdx === owned.length - 1}>+</button>
+            <button type="button" aria-label="Heavier" onClick={() => { tick(); stepLoad(1); }} disabled={loadIdx === owned.length - 1}>+</button>
           </div>
         ) : (
           <div className="stepper fixed">
@@ -600,12 +604,12 @@ function SetEditor(props: {
           </div>
         )}
         <div className="stepper" role="group" aria-label={isTime ? "Seconds" : "Reps"}>
-          <button type="button" aria-label={isTime ? "Fewer seconds" : "Fewer reps"} onClick={() => setReps((r) => Math.max(0, r - step))}>−</button>
+          <button type="button" aria-label={isTime ? "Fewer seconds" : "Fewer reps"} onClick={() => { tick(); setReps((r) => Math.max(0, r - step)); }}>−</button>
           <div className="value">
             <b>{reps}</b>
             <span>{isTime ? "seconds" : p.unilateral ? "reps / side" : "reps"}</span>
           </div>
-          <button type="button" aria-label={isTime ? "More seconds" : "More reps"} onClick={() => setReps((r) => Math.min(isTime ? 300 : 60, r + step))}>+</button>
+          <button type="button" aria-label={isTime ? "More seconds" : "More reps"} onClick={() => { tick(); setReps((r) => Math.min(isTime ? 300 : 60, r + step)); }}>+</button>
         </div>
       </div>
       {p.loadType === "barbell" && loadKg !== null ? (
@@ -613,7 +617,7 @@ function SetEditor(props: {
       ) : null}
       <div className="effort stack" style={{ gap: 6 }} ref={effortTip}>
         <span className="label">How many more could you have done?</span>
-        <Seg label="Effort" value={rir} onChange={setRir} options={EFFORT_OPTIONS.map((o) => ({ value: o.rir, label: o.label }))} />
+        <Seg label="Effort" value={rir} onChange={(v) => { tick(); setRir(v); }} options={EFFORT_OPTIONS.map((o) => ({ value: o.rir, label: o.label }))} />
         <span className="effort-hint">{isBenchmark ? "For the benchmark, stop when you have about 2 left." : effortHint}</span>
       </div>
       {props.existing ? (
@@ -634,7 +638,7 @@ function SetEditor(props: {
             Delete
           </button>
         ) : (
-          <button ref={hurtTip} type="button" className="btn danger" onClick={() => props.onSave({ loadKg, reps, rir, painFlag: true })} title="Log the set and flag pain">
+          <button ref={hurtTip} type="button" className="btn danger" onClick={() => { if (core.settings.haptics) haptic("warning"); props.onSave({ loadKg, reps, rir, painFlag: true }); }} title="Log the set and flag pain">
             It hurt
           </button>
         )}
@@ -798,6 +802,7 @@ function TimerDock(props: { core: Core; active: ActiveSession; now: number }): R
     if (over && alerted.current !== t.endsAt) {
       alerted.current = t.endsAt;
       if (props.core.settings.sound) beep("go");
+      if (props.core.settings.haptics) haptic("rest");
       setAnnounce(`${t.kind === "transition" ? "Switch now" : "Rest over"}. Next: ${t.next.replace(" · ", ", ")}`);
     } else if (!over) setAnnounce("");
   }, [over, t.endsAt, t.kind, t.next, props.core.settings.sound]);

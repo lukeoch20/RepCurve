@@ -20,6 +20,7 @@ import { IS_TEST, storageKey } from "./platform/channel";
 import { StoreContext, useAppStore } from "./store/useAppStore";
 import { STORAGE_FULL } from "./store/persistence";
 import { BackupButton } from "./ui/Backup";
+import { useNativeTimerAlerts } from "./ui/nativeAlerts";
 
 type Tab = "today" | "plan" | "progress" | "settings";
 const TABS: { id: Tab; label: string }[] = [
@@ -56,6 +57,7 @@ export function App(): React.ReactElement {
   }, [tab]);
 
   const { core, active, history } = store.data;
+  useNativeTimerAlerts(active, core?.settings.sound ?? true);
 
   let body: React.ReactElement;
   if (!store.ready) {
