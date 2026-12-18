@@ -294,3 +294,40 @@ describe("restore preview (RC-06)", () => {
     expect(p.lines[0]).toMatch(/^2 sessions/);
   });
 });
+
+describe("import snapshots (safety net)", () => {
+  // A minimal backup in the oldest shape still accepted: no settings, state, schedule or
+  // locations, and a session with only the fields early versions wrote.
+  const old = {
+    format: "repcurve-backup",
+    version: 1,
+    exportedAt: "2026-01-01T00:00:00.000Z",
+    core: {
+      profile: { sex: "male", age: 33, heightCm: 178, bodyweightKg: 84, trainingHistory: "never", goal: "both", daysPerWeek: 4, minutesPerSession: 20, injuries: [], units: "lb" },
+      equipment: { dumbbells: { kind: "fixed", weights: [10, 15, 20], unit: "lb", pairs: true }, treadmill: true, mat: true, abRoller: false, pullupBar: false, bench: true, bands: [] },
+      startedAt: "2026-01-01T00:00:00.000Z",
+      nextIndex: 1,
+    },
+    active: null,
+    history: [
+      {
+        id: "a1", index: 0, kind: "strength", name: "Push day", week: 1, startedAt: 1767225600000, finishedAt: 1767226800000,
+        activeMinutes: 20, plan: {}, changes: [], cardio: null, deload: false, comeback: false, skipped: false,
+        sets: [{ exerciseId: "goblet_squat", slot: "A.squat", setIndex: 0, loadKg: 9.07, reps: 10, rir: 2, at: 0 }],
+      },
+    ],
+  };
+
+  it("migrates the oldest accepted backup the same way", () => {
+    const r = parseBackup(JSON.stringify(old));
+    expect(r.ok).toBe(true);
+    expect(r.ok ? r.data : null).toMatchSnapshot();
+  });
+
+  it("round-trips today's format unchanged", () => {
+    const r = parseBackup(JSON.stringify(old));
+    if (!r.ok) throw new Error(r.error);
+    const again = parseBackup(exportBackup(r.data, 0));
+    expect(again.ok && again.data).toEqual(r.data);
+  });
+});

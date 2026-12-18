@@ -171,7 +171,8 @@ function migrateProgress(id: string, p: unknown): TrainingState["exercises"][str
 
 function migrateState(s: unknown): TrainingState {
   const base = initialTrainingState();
-  if (!isObj(s)) return base;
+  // The same shape whether or not a state was saved, so migrating twice changes nothing.
+  if (!isObj(s)) return { ...base, sessionsSinceDeload: 0 };
   const substitutions: Record<string, string> = {};
   if (isObj(s["substitutions"])) {
     for (const [from, to] of Object.entries(s["substitutions"])) if (known(from) && known(to) && from !== to) substitutions[from] = to;
