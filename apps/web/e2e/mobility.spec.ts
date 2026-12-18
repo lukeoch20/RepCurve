@@ -49,7 +49,7 @@ async function restore(page: Page, core: { injuries?: string[]; mobility?: unkno
 
 test("the hips block starts under Plan, each hold starts on a tap, and the session counts", async ({ page }) => {
   await page.clock.install({ time: MONDAY });
-  await onboard(page);
+  await onboard(page, "/", "Push / Pull");
   // Today has a way in; Plan lists the routines.
   await expect(page.getByRole("button", { name: /Stretch and loosen up/ })).toBeVisible();
   await page.getByRole("button", { name: "Plan" }).click();

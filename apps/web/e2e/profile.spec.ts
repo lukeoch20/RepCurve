@@ -70,7 +70,7 @@ test("What RepCurve knows: what hurt, what was swapped and working weights, each
 test("Still sore: asked before a session that works the same muscles, and very sore means a set fewer", async ({ page }) => {
   // Soreness takes hours to come on, so the next session is the next morning.
   await page.clock.install({ time: new Date("2026-10-05T07:00:00") });
-  await onboard(page);
+  await onboard(page, "/", "Push / Pull");
   // No session yet: nothing to ask.
   await expect(page.getByRole("heading", { name: /Still sore/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Start session" }).click();

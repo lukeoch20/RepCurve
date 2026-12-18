@@ -80,7 +80,7 @@ test("an hour-long plan: 60 minutes can be picked, and the plan's summary comes 
   await page.getByRole("button", { name: "Next" }).click();
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("60 minutes");
-  const minutes = Number((await page.getByText(/^~\d+ min$/).textContent())!.match(/\d+/)![0]);
+  const minutes = Number((await page.getByText(/^about \d+ min$/).textContent())!.match(/\d+/)![0]);
   expect(minutes).toBeLessThanOrEqual(63);
   const more = page.getByRole("button", { name: "How this plan works" });
   await expect(more).toHaveAttribute("aria-expanded", "false");

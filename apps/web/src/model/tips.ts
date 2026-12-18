@@ -30,7 +30,7 @@ export const TIPS = [
     id: "today.superset",
     kind: "lifting",
     title: "Supersets: exercises in pairs",
-    body: "A1 and A2 are a pair. Do a set of A1, switch straight to A2, then rest and go back to A1 for the next set. One muscle rests while the other works, so a full workout fits in less time.",
+    body: "A1 and A2 are a pair. Do a set of A1, switch straight to A2, then rest and go back to A1 for the next set. The main muscles in one mostly rest during the other, so a full workout fits in less time.",
   },
   {
     id: "today.dose",

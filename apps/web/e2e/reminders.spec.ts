@@ -15,8 +15,10 @@ test("reminders: pick training days and add them to the calendar as one repeatin
   await page.getByLabel("Reminder time").fill("18:30");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Add to my calendar" }).click()]);
   // The tests run as an iPhone, where the calendar file is opened (Safari then offers Add All).
-  expect(download.suggestedFilename()).toMatch(/\.ics$/);
+  // Chromium names the file; WebKit opens it unnamed, so the check is on what's inside.
+  if (download.suggestedFilename()) expect(download.suggestedFilename()).toMatch(/\.ics$/);
   const ics = await (await download.createReadStream()).toArray().then((chunks) => Buffer.concat(chunks).toString("utf8"));
+  expect(ics).toMatch(/^BEGIN:VCALENDAR/);
   expect(ics).toContain("RRULE:FREQ=WEEKLY;BYDAY=MO,WE,SA");
   expect(ics).toMatch(/DTSTART:\d{8}T183000/);
   await expect(page.getByText("Added for Mon, Wed, Sat at 18:30.")).toBeVisible();

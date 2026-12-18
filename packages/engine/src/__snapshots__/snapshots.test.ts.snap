@@ -1,0 +1,476 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`snapshot: 'adjustable_close' > plans the first two weeks the same way 1`] = `
+{
+  "sessions": [
+    "w1 strength Full body A: goblet_squat 2x10@9.07, incline_push_up 2x10, db_rdl 2x10@9.07, one_arm_db_row 2x8@9.07, + dead_bug 2",
+    "w1 strength Full body B: db_reverse_lunge 2x8@4.54, db_floor_press 2x10@5.67, hamstring_walkout 2x8, one_arm_db_row 2x8@9.07, + reverse_crunch 2",
+    "w1 cardio Incline walk",
+    "w1 strength Full body C: goblet_squat 2x10@9.07, one_arm_db_row 2x8@9.07, db_rdl 2x10@9.07, incline_push_up 2x10, + side_plank 2",
+    "w2 strength Full body A: goblet_squat 3x10@9.07, incline_push_up 3x10, db_rdl 3x10@9.07, one_arm_db_row 3x8@9.07, + dead_bug 2",
+    "w2 strength Full body B: db_reverse_lunge 3x8@4.54, db_floor_press 3x10@5.67, hamstring_walkout 3x8, one_arm_db_row 3x8@9.07, + reverse_crunch 2",
+    "w2 cardio Intervals",
+    "w2 strength Full body C: goblet_squat 3x10@9.07, one_arm_db_row 3x8@9.07, db_rdl 3x10@9.07, incline_push_up 3x10, + side_plank 2",
+  ],
+  "template": [
+    "strength",
+    "strength",
+    "cardio",
+    "strength",
+  ],
+  "weeklyVolume": {
+    "back": 9,
+    "biceps": 4.5,
+    "calves": 0,
+    "chest": 9,
+    "core": 6,
+    "glutes": 15,
+    "hamstrings": 9,
+    "quads": 9,
+    "shoulders": 9,
+    "triceps": 4.5,
+  },
+}
+`;
+
+exports[`snapshot: 'adjustable_close' > progresses the same way over 16 simulated weeks 1`] = `
+{
+  "actions": {
+    "add_rep": 188,
+    "calibrated": 8,
+    "hold": 21,
+    "ladder_up": 2,
+    "load_up": 10,
+    "maxed_out": 1,
+    "widen_range": 10,
+  },
+  "finalLoads": {
+    "db_floor_press": "15@9.07",
+    "db_rdl": "15@13.61",
+    "db_reverse_lunge": "11@7.94",
+    "dead_bug": "15",
+    "goblet_squat": "15@13.61",
+    "hamstring_walkout": "30",
+    "incline_push_up": "10",
+    "lying_leg_raise": "27",
+    "one_arm_db_row": "12@13.61",
+    "plank": "64",
+    "push_up": "23",
+    "reverse_crunch": "15",
+    "side_plank": "60",
+  },
+}
+`;
+
+exports[`snapshot: 'bodyweight_2day' > plans the first two weeks the same way 1`] = `
+{
+  "sessions": [
+    "w1 strength Full body A: bodyweight_squat 3x10, push_up 3x10, single_leg_glute_bridge 2x8, pike_push_up 2x10",
+    "w1 strength Full body B: supported_split_squat 2x8, push_up 2x10, hamstring_walkout 2x8, single_leg_glute_bridge 2x8",
+    "w2 strength Full body A: bodyweight_squat 3x10, push_up 3x10, single_leg_glute_bridge 2x8, pike_push_up 2x10",
+    "w2 strength Full body B: supported_split_squat 2x8, push_up 2x10, hamstring_walkout 2x8, single_leg_glute_bridge 2x8",
+  ],
+  "template": [
+    "strength",
+    "strength",
+  ],
+  "weeklyVolume": {
+    "back": 0,
+    "biceps": 0,
+    "calves": 0,
+    "chest": 5,
+    "core": 0,
+    "glutes": 9,
+    "hamstrings": 4,
+    "quads": 5,
+    "shoulders": 4.5,
+    "triceps": 3.5,
+  },
+}
+`;
+
+exports[`snapshot: 'bodyweight_2day' > progresses the same way over 16 simulated weeks 1`] = `
+{
+  "actions": {
+    "add_rep": 38,
+    "calibrated": 6,
+    "hold": 67,
+    "maxed_out": 5,
+    "widen_range": 12,
+  },
+  "finalLoads": {
+    "bodyweight_squat": "30",
+    "hamstring_walkout": "30",
+    "pike_push_up": "30",
+    "push_up": "25",
+    "single_leg_glute_bridge": "12",
+    "supported_split_squat": "12",
+  },
+}
+`;
+
+exports[`snapshot: 'fitness_5day' > plans the first two weeks the same way 1`] = `
+{
+  "sessions": [
+    "w1 strength Full body A: goblet_squat 2x10@9.07, incline_push_up 2x10, db_rdl 2x10@9.07, one_arm_db_row 2x8@9.07, + dead_bug 2",
+    "w1 cardio Incline walk",
+    "w1 strength Full body B: db_reverse_lunge 2x8@9.07, db_floor_press 2x10@9.07, hamstring_walkout 2x8, one_arm_db_row 2x8@9.07, + reverse_crunch 2",
+    "w1 cardio Incline walk",
+    "w1 strength Full body C: goblet_squat 2x10@9.07, one_arm_db_row 2x8@9.07, db_rdl 2x10@9.07, incline_push_up 2x10, + side_plank 2",
+    "w2 strength Full body A: goblet_squat 3x10@9.07, incline_push_up 3x10, db_rdl 3x10@9.07, one_arm_db_row 3x8@9.07, + dead_bug 2",
+    "w2 cardio Incline walk",
+    "w2 strength Full body B: db_reverse_lunge 3x8@9.07, db_floor_press 3x10@9.07, hamstring_walkout 3x8, one_arm_db_row 3x8@9.07, + reverse_crunch 2",
+    "w2 cardio Intervals",
+    "w2 strength Full body C: goblet_squat 3x10@9.07, one_arm_db_row 3x8@9.07, db_rdl 3x10@9.07, incline_push_up 3x10, + side_plank 2",
+  ],
+  "template": [
+    "strength",
+    "cardio",
+    "strength",
+    "cardio",
+    "strength",
+  ],
+  "weeklyVolume": {
+    "back": 9,
+    "biceps": 4.5,
+    "calves": 0,
+    "chest": 9,
+    "core": 6,
+    "glutes": 15,
+    "hamstrings": 9,
+    "quads": 9,
+    "shoulders": 9,
+    "triceps": 4.5,
+  },
+}
+`;
+
+exports[`snapshot: 'fitness_5day' > progresses the same way over 16 simulated weeks 1`] = `
+{
+  "actions": {
+    "add_rep": 76,
+    "calibrated": 8,
+    "hold": 129,
+    "ladder_up": 2,
+    "maxed_out": 6,
+    "widen_range": 19,
+  },
+  "finalLoads": {
+    "db_floor_press": "30@9.07",
+    "db_rdl": "30@9.07",
+    "db_reverse_lunge": "12@9.07",
+    "dead_bug": "15",
+    "goblet_squat": "30@9.07",
+    "hamstring_walkout": "30",
+    "incline_push_up": "10",
+    "lying_leg_raise": "27",
+    "one_arm_db_row": "12@9.07",
+    "plank": "64",
+    "push_up": "23",
+    "reverse_crunch": "15",
+    "side_plank": "60",
+  },
+}
+`;
+
+exports[`snapshot: 'knee_pain_3day' > plans the first two weeks the same way 1`] = `
+{
+  "sessions": [
+    "w1 strength Full body A: goblet_squat 3x10@10, push_up 3x10, db_hip_thrust 3x10@12, one_arm_db_row 3x8@8, + plank 2",
+    "w1 cardio Incline walk",
+    "w1 strength Full body B: goblet_squat 3x10@10, db_floor_press 3x10@6, hamstring_walkout 3x8, one_arm_db_row 3x8@8, + reverse_crunch 2",
+    "w2 strength Full body A: goblet_squat 3x10@10, push_up 3x10, db_hip_thrust 3x10@12, one_arm_db_row 3x8@8, + plank 2",
+    "w2 cardio Intervals",
+    "w2 strength Full body B: goblet_squat 3x10@10, db_floor_press 3x10@6, hamstring_walkout 3x8, one_arm_db_row 3x8@8, + reverse_crunch 2",
+  ],
+  "template": [
+    "strength",
+    "cardio",
+    "strength",
+  ],
+  "weeklyVolume": {
+    "back": 6,
+    "biceps": 3,
+    "calves": 0,
+    "chest": 6,
+    "core": 4,
+    "glutes": 9,
+    "hamstrings": 4.5,
+    "quads": 6,
+    "shoulders": 6,
+    "triceps": 3,
+  },
+}
+`;
+
+exports[`snapshot: 'knee_pain_3day' > progresses the same way over 16 simulated weeks 1`] = `
+{
+  "actions": {
+    "add_rep": 82,
+    "calibrated": 6,
+    "hold": 50,
+    "load_up": 2,
+    "maxed_out": 3,
+    "widen_range": 17,
+  },
+  "finalLoads": {
+    "db_floor_press": "13@10",
+    "db_hip_thrust": "30@12",
+    "goblet_squat": "24@12",
+    "hamstring_walkout": "30",
+    "one_arm_db_row": "12@12",
+    "plank": "73",
+    "push_up": "23",
+    "reverse_crunch": "30",
+  },
+}
+`;
+
+exports[`snapshot: 'no_bar_30min' > plans the first two weeks the same way 1`] = `
+{
+  "sessions": [
+    "w1 strength Full body A: goblet_squat 3x10@15.88, push_up 3x10, db_rdl 3x10@15.88, one_arm_db_row 3x8@15.88, db_overhead_press 2x10@6.8, db_curl 2x12@4.54, db_overhead_triceps_extension 2x12@9.07, db_floor_press 2x10@11.34, + plank 2",
+    "w1 strength Full body B: db_reverse_lunge 3x8@9.07, db_floor_press 3x10@11.34, hamstring_walkout 3x8, one_arm_db_row 3x8@15.88, db_overhead_triceps_extension 3x12@9.07, db_calf_raise 3x12@15.88, + lying_leg_raise 2",
+    "w1 strength Full body C: goblet_squat 3x10@15.88, one_arm_db_row 3x8@15.88, db_rdl 3x10@15.88, push_up 3x10, db_curl 3x12@4.54, hamstring_walkout 3x8, + side_plank 2",
+    "w2 strength Full body A: goblet_squat 3x10@15.88, push_up 3x10, db_rdl 3x10@15.88, one_arm_db_row 3x8@15.88, db_overhead_press 2x10@6.8, db_curl 2x12@4.54, db_overhead_triceps_extension 2x12@9.07, db_floor_press 2x10@11.34, + plank 2",
+    "w2 strength Full body B: db_reverse_lunge 3x8@9.07, db_floor_press 3x10@11.34, hamstring_walkout 3x8, one_arm_db_row 3x8@15.88, db_overhead_triceps_extension 3x12@9.07, db_calf_raise 3x12@15.88, + lying_leg_raise 2",
+    "w2 strength Full body C: goblet_squat 3x10@15.88, one_arm_db_row 3x8@15.88, db_rdl 3x10@15.88, push_up 3x10, db_curl 3x12@4.54, hamstring_walkout 3x8, + side_plank 2",
+  ],
+  "template": [
+    "strength",
+    "strength",
+    "strength",
+  ],
+  "weeklyVolume": {
+    "back": 9,
+    "biceps": 9.5,
+    "calves": 3,
+    "chest": 11,
+    "core": 6,
+    "glutes": 15,
+    "hamstrings": 12,
+    "quads": 9,
+    "shoulders": 12,
+    "triceps": 11.5,
+  },
+}
+`;
+
+exports[`snapshot: 'no_bar_30min' > progresses the same way over 16 simulated weeks 1`] = `
+{
+  "actions": {
+    "add_rep": 212,
+    "calibrated": 11,
+    "hold": 110,
+    "load_up": 6,
+    "maxed_out": 3,
+    "widen_range": 26,
+  },
+  "finalLoads": {
+    "db_calf_raise": "26@18.14",
+    "db_curl": "30@4.54",
+    "db_floor_press": "13@18.14",
+    "db_overhead_press": "15@11.34",
+    "db_overhead_triceps_extension": "16@13.61",
+    "db_rdl": "27@18.14",
+    "db_reverse_lunge": "9@15.88",
+    "goblet_squat": "27@18.14",
+    "hamstring_walkout": "30",
+    "lying_leg_raise": "30",
+    "one_arm_db_row": "12@18.14",
+    "plank": "73",
+    "push_up": "23",
+    "side_plank": "60",
+  },
+}
+`;
+
+exports[`snapshot: 'reference' > plans the first two weeks the same way 1`] = `
+{
+  "sessions": [
+    "w1 strength Full body A: goblet_squat 2x10@13.61, incline_push_up 2x10, db_rdl 2x10@13.61, one_arm_db_row 2x8@13.61, + dead_bug 2",
+    "w1 strength Full body B: db_reverse_lunge 2x8@9.07, db_floor_press 2x10@11.34, hamstring_walkout 2x8, one_arm_db_row 2x8@13.61, + reverse_crunch 2",
+    "w1 cardio Incline walk",
+    "w1 strength Full body C: goblet_squat 2x10@13.61, one_arm_db_row 2x8@13.61, db_rdl 2x10@13.61, incline_push_up 2x10, + side_plank 2",
+    "w2 strength Full body A: goblet_squat 3x10@13.61, incline_push_up 3x10, db_rdl 3x10@13.61, one_arm_db_row 3x8@13.61, + dead_bug 2",
+    "w2 strength Full body B: db_reverse_lunge 3x8@9.07, db_floor_press 3x10@11.34, hamstring_walkout 3x8, one_arm_db_row 3x8@13.61, + reverse_crunch 2",
+    "w2 cardio Intervals",
+    "w2 strength Full body C: goblet_squat 3x10@13.61, one_arm_db_row 3x8@13.61, db_rdl 3x10@13.61, incline_push_up 3x10, + side_plank 2",
+  ],
+  "template": [
+    "strength",
+    "strength",
+    "cardio",
+    "strength",
+  ],
+  "weeklyVolume": {
+    "back": 9,
+    "biceps": 4.5,
+    "calves": 0,
+    "chest": 9,
+    "core": 6,
+    "glutes": 15,
+    "hamstrings": 9,
+    "quads": 9,
+    "shoulders": 9,
+    "triceps": 4.5,
+  },
+}
+`;
+
+exports[`snapshot: 'reference' > progresses the same way over 16 simulated weeks 1`] = `
+{
+  "actions": {
+    "add_rep": 89,
+    "calibrated": 8,
+    "hold": 115,
+    "ladder_up": 2,
+    "load_up": 1,
+    "maxed_out": 5,
+    "widen_range": 20,
+  },
+  "finalLoads": {
+    "db_floor_press": "27@13.61",
+    "db_rdl": "30@13.61",
+    "db_reverse_lunge": "12@13.61",
+    "dead_bug": "15",
+    "goblet_squat": "30@13.61",
+    "hamstring_walkout": "30",
+    "incline_push_up": "10",
+    "lying_leg_raise": "27",
+    "one_arm_db_row": "12@13.61",
+    "plank": "64",
+    "push_up": "23",
+    "reverse_crunch": "15",
+    "side_plank": "60",
+  },
+}
+`;
+
+exports[`snapshot: 'regular_6day' > plans the first two weeks the same way 1`] = `
+{
+  "sessions": [
+    "w1 strength Full body A: goblet_squat 4x8@23.81, push_up 4x10, db_rdl 3x8@23.81, one_arm_db_row 3x8@23.81, db_overhead_press 4x8@12.47, chin_up 4x5, + plank 2",
+    "w1 cardio Incline walk",
+    "w1 strength Full body B: db_reverse_lunge 3x8@14.74, db_floor_press 3x8@18.14, hamstring_walkout 3x8, one_arm_db_row 3x8@23.81, db_overhead_press 4x8@12.47, chin_up 4x5, + lying_leg_raise 2",
+    "w1 strength Full body C: goblet_squat 3x8@23.81, one_arm_db_row 3x8@23.81, db_rdl 4x8@23.81, push_up 4x10, db_lateral_raise 3x12@5.67, db_curl 3x12@9.07, + side_plank 2",
+    "w1 cardio Intervals",
+    "w1 strength Full body A: goblet_squat 3x8@23.81, db_floor_press 3x8@18.14, db_rdl 3x8@23.81, one_arm_db_row 3x8@23.81, push_up 2x10, db_overhead_press 2x8@12.47, hamstring_walkout 2x8, db_calf_raise 2x12@23.81, + bird_dog 2",
+    "w2 strength Full body A: goblet_squat 4x8@23.81, push_up 4x10, db_rdl 3x8@23.81, one_arm_db_row 3x8@23.81, db_overhead_press 4x8@12.47, chin_up 4x5, + plank 2",
+    "w2 cardio Incline walk",
+    "w2 strength Full body B: db_reverse_lunge 3x8@14.74, db_floor_press 3x8@18.14, hamstring_walkout 3x8, one_arm_db_row 3x8@23.81, db_overhead_press 4x8@12.47, chin_up 4x5, + lying_leg_raise 2",
+    "w2 strength Full body C: goblet_squat 3x8@23.81, one_arm_db_row 3x8@23.81, db_rdl 4x8@23.81, push_up 4x10, db_lateral_raise 3x12@5.67, db_curl 3x12@9.07, + side_plank 2",
+    "w2 cardio Intervals",
+    "w2 strength Full body A: goblet_squat 3x8@23.81, db_floor_press 3x8@18.14, db_rdl 3x8@23.81, one_arm_db_row 3x8@23.81, push_up 2x10, db_overhead_press 2x8@12.47, hamstring_walkout 2x8, db_calf_raise 2x12@23.81, + bird_dog 2",
+  ],
+  "template": [
+    "strength",
+    "cardio",
+    "strength",
+    "strength",
+    "cardio",
+    "strength",
+  ],
+  "weeklyVolume": {
+    "back": 20,
+    "biceps": 13,
+    "calves": 2,
+    "chest": 16,
+    "core": 8,
+    "glutes": 24,
+    "hamstrings": 15,
+    "quads": 13,
+    "shoulders": 27,
+    "triceps": 13,
+  },
+}
+`;
+
+exports[`snapshot: 'regular_6day' > progresses the same way over 16 simulated weeks 1`] = `
+{
+  "actions": {
+    "add_rep": 304,
+    "calibrated": 15,
+    "deload": 30,
+    "hold": 83,
+    "load_up": 17,
+    "maxed_out": 2,
+    "stall_noted": 10,
+    "widen_range": 19,
+  },
+  "finalLoads": {
+    "bird_dog": "25",
+    "chin_up": "3",
+    "db_bent_over_row": "10@20.41",
+    "db_calf_raise": "20@21.55",
+    "db_curl": "19@9.07",
+    "db_floor_press": "12@19.28",
+    "db_front_squat": "10@20.41",
+    "db_lateral_raise": "19@5.67",
+    "db_overhead_press": "11@13.61",
+    "db_rdl": "16@23.81",
+    "db_reverse_lunge": "12@15.88",
+    "goblet_squat": "16@23.81",
+    "hamstring_walkout": "30",
+    "lying_leg_raise": "27",
+    "one_arm_db_row": "12@23.81",
+    "plank": "70",
+    "pull_up": "3",
+    "push_up": "23",
+    "side_plank": "58",
+  },
+}
+`;
+
+exports[`snapshot: 'short_12min' > plans the first two weeks the same way 1`] = `
+{
+  "sessions": [
+    "w1 strength Full body A: goblet_squat 2x10@7.5, incline_push_up 2x10, db_rdl 1x10@7.5, one_arm_db_row 1x8@7.5",
+    "w1 strength Full body B: db_reverse_lunge 1x8@5, db_floor_press 1x10@5, hamstring_walkout 1x8, one_arm_db_row 1x8@7.5",
+    "w1 strength Full body C: goblet_squat 2x10@7.5, one_arm_db_row 2x8@7.5, db_rdl 1x10@7.5, incline_push_up 1x10",
+    "w2 strength Full body A: goblet_squat 3x10@7.5, incline_push_up 3x10, db_rdl 2x10@7.5, one_arm_db_row 2x8@7.5",
+    "w2 strength Full body B: db_reverse_lunge 2x8@5, db_floor_press 2x10@5, hamstring_walkout 2x8, one_arm_db_row 2x8@7.5",
+    "w2 strength Full body C: goblet_squat 3x10@7.5, one_arm_db_row 3x8@7.5, db_rdl 2x10@7.5, incline_push_up 2x10",
+  ],
+  "template": [
+    "strength",
+    "strength",
+    "strength",
+  ],
+  "weeklyVolume": {
+    "back": 7,
+    "biceps": 3.5,
+    "calves": 0,
+    "chest": 7,
+    "core": 0,
+    "glutes": 12,
+    "hamstrings": 6,
+    "quads": 8,
+    "shoulders": 7,
+    "triceps": 3.5,
+  },
+}
+`;
+
+exports[`snapshot: 'short_12min' > progresses the same way over 16 simulated weeks 1`] = `
+{
+  "actions": {
+    "add_rep": 93,
+    "calibrated": 8,
+    "hold": 72,
+    "load_up": 1,
+    "maxed_out": 3,
+    "widen_range": 15,
+  },
+  "finalLoads": {
+    "db_floor_press": "17@7.5",
+    "db_rdl": "24@10",
+    "db_reverse_lunge": "12@5",
+    "goblet_squat": "24@10",
+    "hamstring_walkout": "30",
+    "incline_push_up": "10",
+    "one_arm_db_row": "12@10",
+    "push_up": "25",
+  },
+}
+`;

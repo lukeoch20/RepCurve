@@ -10,6 +10,7 @@ import {
   type Program,
   type SessionPlan,
 } from "@repcurve/engine";
+import { withScheduleChange } from "./schedule";
 import { findExercise } from "@repcurve/exercises";
 import type { Equipment, Profile } from "@repcurve/shared";
 import { withProfile } from "./profile";
@@ -46,6 +47,7 @@ export function newCore(profile: Profile, equipment: Equipment, now: number, set
     state: initialTrainingState(),
     startedAt: new Date(now).toISOString(),
     nextIndex: 0,
+    schedule: [{ from: now, daysPerWeek: profile.daysPerWeek }],
   };
 }
 
@@ -66,10 +68,12 @@ export function positionOf(core: Pick<Core, "positionOffset">, index: number): n
  * Keep the user in the same week when days per week change: the next session becomes the
  * same day of the current week in the new schedule (or its last day).
  */
-export function rescheduled(core: Core, profile: Profile, equipment: Equipment): Core {
+export function rescheduled(core: Core, profile: Profile, equipment: Equipment, now?: number): Core {
   const before = contextFor(core).template.length;
   const after = contextFor({ profile, equipment }).template.length;
-  const next = { ...core, profile, equipment };
+  const next: Core = { ...core, profile, equipment };
+  // A change of days per week applies from now on; earlier weeks keep the plan they had.
+  if (now !== undefined && profile.daysPerWeek !== core.profile.daysPerWeek) next.schedule = withScheduleChange(core, profile.daysPerWeek, now);
   if (before === after) return next;
   const position = positionOf(core, core.nextIndex);
   const week = Math.floor(position / before);

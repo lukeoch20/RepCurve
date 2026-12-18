@@ -43,3 +43,27 @@ jobs:
           name: playwright-traces
           path: apps/web/test-results
           retention-days: 7
+
+  webkit:
+    # The engine behind iOS Safari and the iPhone app's web view, across the whole e2e suite,
+    # including the lifecycle tests (lock, interruption, force-quit, offline) and accessibility
+    # checks that stand in for manual iPhone testing.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:web
+      - run: pnpm build:artifact
+      - run: pnpm --filter @repcurve/web exec playwright install --with-deps webkit
+      - run: pnpm --filter @repcurve/web e2e:webkit
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces-webkit
+          path: apps/web/test-results
+          retention-days: 7

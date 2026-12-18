@@ -24,7 +24,7 @@ export function WeekStrip(props: { slots: WeekSlot[] }): React.ReactElement {
 
 export function sessionSummary(plan: SessionPlan): string {
   if (plan.kind === "cardio") return `${cardioLabel(plan.cardio)} · ${plan.cardio?.totalMinutes ?? plan.budgetMinutes} min`;
-  return `${plural(exerciseCount(plan), "exercise")} · ~${Math.round(plan.estimatedMinutes)} min`;
+  return `${plural(exerciseCount(plan), "exercise")} · about ${Math.round(plan.estimatedMinutes)} min`;
 }
 
 /** Each kind of day has its own emblem. */

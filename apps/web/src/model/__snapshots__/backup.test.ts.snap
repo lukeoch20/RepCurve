@@ -1,0 +1,88 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`import snapshots (safety net) > migrates the oldest accepted backup the same way 1`] = `
+{
+  "active": null,
+  "core": {
+    "equipment": {
+      "abRoller": false,
+      "bands": [],
+      "bench": true,
+      "dumbbells": {
+        "kind": "fixed",
+        "pairs": true,
+        "unit": "lb",
+        "weights": [
+          10,
+          15,
+          20,
+        ],
+      },
+      "mat": true,
+      "pullupBar": false,
+      "treadmill": true,
+    },
+    "nextIndex": 1,
+    "profile": {
+      "age": 33,
+      "bodyweightKg": 84,
+      "daysPerWeek": 4,
+      "goal": "both",
+      "heightCm": 178,
+      "injuries": [],
+      "minutesPerSession": 20,
+      "sex": "male",
+      "split": "push_pull",
+      "trainingHistory": "never",
+      "units": "lb",
+    },
+    "settings": {
+      "haptics": true,
+      "keepAwake": true,
+      "restSec": 60,
+      "sound": true,
+      "transitionSec": 20,
+    },
+    "startedAt": "2026-01-01T00:00:00.000Z",
+    "state": {
+      "deloadRemaining": 0,
+      "exercises": {},
+      "sessionsSinceDeload": 0,
+      "strain": [],
+      "strengthSessionsLogged": 0,
+      "substitutions": {},
+      "version": 1,
+    },
+    "version": 4,
+  },
+  "history": [
+    {
+      "activeMinutes": 20,
+      "cardio": null,
+      "changes": [],
+      "comeback": false,
+      "deload": false,
+      "finishedAt": 1767226800000,
+      "id": "a1",
+      "index": 0,
+      "kind": "strength",
+      "name": "Push day",
+      "plan": {},
+      "sets": [
+        {
+          "at": 0,
+          "exerciseId": "goblet_squat",
+          "loadKg": 9.07,
+          "reps": 10,
+          "rir": 2,
+          "setIndex": 0,
+          "slot": "A.squat",
+        },
+      ],
+      "skipped": false,
+      "startedAt": 1767225600000,
+      "week": 1,
+    },
+  ],
+}
+`;

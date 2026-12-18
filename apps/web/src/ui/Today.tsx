@@ -84,7 +84,7 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
           <h1 className="title" ref={splitTip}>{plan.name}</h1>
           <p className="meta num">
             {plan.kind === "strength"
-              ? `~${Math.round(plan.estimatedMinutes)} min · ${plural(exerciseCount(plan), "exercise")}${plan.finisher ? " incl. core finisher" : ""}`
+              ? `about ${Math.round(plan.estimatedMinutes)} min · ${plural(exerciseCount(plan), "exercise")}${plan.finisher ? " incl. core finisher" : ""}`
               : `${plan.cardio?.totalMinutes ?? plan.budgetMinutes} min · ${cardioLabel(plan.cardio).toLowerCase()}`}
           </p>
         </div>
