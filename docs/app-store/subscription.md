@@ -1,4 +1,9 @@
-# RepCurve Pro: subscription setup
+# RepCurve Pro: subscription setup (switched off for launch)
+
+> **Not used for 1.0.** On 20 Dec 2026 Luke decided to launch free, as an individual, in the
+> United States only. The subscription code stays in the repo, switched off, so it can return later. To turn it
+> back on you'd need the Paid Applications agreement, banking and tax forms, EU trader details if
+> the EU is added, and the steps below. Everything below describes that later setup.
 
 **What Luke decided (18 Dec 2026):** $4.99 a month, a 2-week free trial for anyone new, and a way
 to give it to friends for free.

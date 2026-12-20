@@ -14,10 +14,9 @@ way that you or a third party can access it beyond what's needed to service the 
 | Apple Health workouts and body weight (opt-in) | Written to / read from Health on the phone only | No |
 | Error log | No. The person can copy it by hand into a message they write. | No |
 | Backups | Only when the person exports one, to a place they choose | No (user-initiated, not accessible to the developer) |
-| Subscription | StoreKit talks to Apple; the app only reads entitlement status on the phone | No (Apple processes purchases; the developer receives no personal data) |
 | Notifications | Scheduled locally | No |
 
-No third-party SDKs that collect data (no analytics, ads, crash reporters or RevenueCat).
+No third-party SDKs that collect data (no analytics, ads or crash reporters). No purchases.
 Tracking: **No**. Tracking domains: none. These match `ios/App/App/PrivacyInfo.xcprivacy`.
 
 **Privacy Policy URL:** https://lukeoch20.github.io/RepCurve/privacy.html
