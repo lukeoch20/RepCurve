@@ -134,9 +134,10 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Archive
-        # Archived with an ad-hoc signature that carries the entitlements (HealthKit), not a
-        # development signature: that would need a registered iPhone, and the team has none.
-        # The export step below re-signs it for the App Store with Xcode cloud signing.
+        # Archived unsigned: a development signature would need a registered iPhone (the team has
+        # none), and Xcode refuses ad-hoc signing for iOS. The app then gets an ad-hoc signature
+        # that carries its entitlements (HealthKit), and the export step re-signs it for the
+        # App Store with Xcode cloud signing, keeping those entitlements.
         working-directory: ${{ env.WORKSPACE_DIR }}
         run: |
           set -o pipefail
@@ -146,14 +147,15 @@ jobs:
             -archivePath "$RUNNER_TEMP/RepCurve.xcarchive" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             DEVELOPMENT_TEAM="$TEAM_ID_CLEAN" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY=- \
-            PROVISIONING_PROFILE_SPECIFIER= \
-            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             | tee "$RUNNER_TEMP/archive.log" | xcbeautify --renderer github-actions
+          app="$RUNNER_TEMP/RepCurve.xcarchive/Products/Applications/App.app"
+          find "$app" -depth \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' \) -print0 \
+            | xargs -0 -I{} codesign --force --sign - --timestamp=none {}
+          codesign --force --sign - --timestamp=none --entitlements App/App.entitlements "$app"
           echo "Entitlements in the archive:"
-          codesign -d --entitlements - --xml "$RUNNER_TEMP/RepCurve.xcarchive/Products/Applications/App.app" 2>/dev/null | plutil -p - || true
+          codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -p -
 
       - name: Export for App Store Connect
         working-directory: ${{ env.WORKSPACE_DIR }}
