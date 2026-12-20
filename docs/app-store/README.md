@@ -5,7 +5,7 @@ has been submitted to Apple. Work through it top to bottom on the Mac.
 
 | Step | Where | File |
 | --- | --- | --- |
-| 1. Create the app record (bundle id `com.repcurve.app`, primary language English (U.S.)) | App Store Connect → Apps → + | – |
+| 1. Create the app record: name `RepCurve: Fitness`, bundle id `com.repcurve.app`, primary language English (U.S.) | App Store Connect → Apps → + | – |
 | 2. Create the subscription, 2-week trial and friends' offer codes | Monetization → Subscriptions | [subscription.md](subscription.md) |
 | 3. Paste name, subtitle, description, keywords, URLs | App Information, version page | [listing.md](listing.md) |
 | 4. Answer App Privacy | App Privacy | [privacy-answers.md](privacy-answers.md) |

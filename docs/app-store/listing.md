@@ -2,7 +2,9 @@
 
 Character limits are App Store Connect's. Counts are for the text as written.
 
-**Name** (30): `RepCurve: Smart Workout Plan` (28)
+**Name** (30): `RepCurve: Fitness` (17). Plain "RepCurve" was already taken in App Store Connect
+(20 Dec 2026). The name under the icon on the Home Screen stays `RepCurve` (CFBundleDisplayName
+in `ios/App/App/Info.plist`); Apple allows a shorter home-screen name that matches the store name's start.
 
 **Subtitle** (30): `Strength training that adapts` (29)
 
@@ -14,7 +16,7 @@ Character limits are App Store Connect's. Counts are for the text as written.
 
 > Two weeks free. A plan built around your body, goal, time and equipment, with every weight and rep picked for you and adjusted after each session.
 
-**Keywords** (100, comma separated, no spaces, don't repeat words from the name):
+**Keywords** (100, comma separated, no spaces, don't repeat words from the name, so no "fitness"):
 
 `gym,lifting,strength,weights,dumbbell,home workout,planner,progressive overload,beginner,log,tracker`
 
