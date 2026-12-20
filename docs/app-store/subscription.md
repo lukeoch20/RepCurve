@@ -1,7 +1,7 @@
 # RepCurve Pro: subscription setup (switched off for launch)
 
-> **Not used for 1.0.** On 20 Dec 2026 Luke decided to launch free, as an individual, outside the
-> EU. The subscription code stays in the repo, switched off, so it can return later. To turn it
+> **Not used for 1.0.** On 20 Dec 2026 Luke decided to launch free, as an individual, in the
+> United States only. The subscription code stays in the repo, switched off, so it can return later. To turn it
 > back on you'd need the Paid Applications agreement, banking and tax forms, EU trader details if
 > the EU is added, and the steps below. Everything below describes that later setup.
 
