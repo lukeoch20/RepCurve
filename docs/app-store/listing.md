@@ -10,11 +10,13 @@ in `ios/App/App/Info.plist`), which is fine as long as it stays close to the sto
 
 **Category:** Health & Fitness. Secondary: none.
 
-**Price:** Free download with an in-app subscription (RepCurve Pro, $4.99/month, 2 weeks free).
+**Price:** Free. No in-app purchases, no subscription, no ads.
+
+**Availability:** all countries and regions except the European Union (see [availability.md](availability.md)).
 
 **Promotional text** (170, can change without a new build):
 
-> Two weeks free. A plan built around your body, goal, time and equipment, with every weight and rep picked for you and adjusted after each session.
+> Free, with no account and no ads. A strength plan built around your body, goal, time and equipment, adjusted after every session.
 
 **Keywords** (100, comma separated, no spaces, don't repeat words from the name, so no "fitness"):
 
@@ -24,7 +26,9 @@ in `ios/App/App/Info.plist`), which is fine as long as it stays close to the sto
 
 **Description** (4000):
 
-> RepCurve builds a strength plan around you, then coaches you through every set.
+> General fitness guidance only, not medical advice. Check with a doctor before starting a new exercise program, especially with an injury or health condition, and stop any exercise that causes pain.
+>
+> RepCurve builds a strength plan around you, then coaches you through every set. Free, with no account and no ads.
 >
 > Tell it your age, experience, goal, how many days and minutes you have, and what equipment you can use, at home or at the gym. RepCurve picks each exercise, weight and rep target, and adjusts the next session from how this one felt.
 >
@@ -50,13 +54,8 @@ in `ios/App/App/Info.plist`), which is fine as long as it stays close to the sto
 > PRIVATE BY DESIGN
 > No account, no ads, no tracking. Your training stays on your phone. Export a backup any time.
 >
-> REPCURVE PRO
-> RepCurve is free to download and set up. Starting workouts needs RepCurve Pro: $4.99 a month (US; local prices elsewhere) after a 2-week free trial for new subscribers. Payment is charged to your Apple Account when you confirm. The subscription renews automatically unless you turn it off at least 24 hours before the end of the current period, and your account is charged for renewal within 24 hours before the period ends. Manage or cancel in Settings → your name → Subscriptions. Without Pro you can still see your plan, history and progress, and export your data.
->
 > Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 > Privacy Policy: https://lukeoch20.github.io/RepCurve/privacy.html
->
-> RepCurve gives general fitness guidance, not medical advice. Check with a doctor before starting a new program.
 
 Check before pasting: the description's feature claims match the build. The Lock Screen countdown
 needs the RestTimerWidget target from `docs/ios.md`; drop that phrase if it isn't added.
