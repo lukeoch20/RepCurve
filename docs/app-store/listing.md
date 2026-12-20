@@ -4,7 +4,7 @@ Character limits are App Store Connect's. Counts are for the text as written.
 
 **Name** (30): `RepCurve: Fitness` (17). Plain "RepCurve" was already taken in App Store Connect
 (20 Dec 2026). The name under the icon on the Home Screen stays `RepCurve` (CFBundleDisplayName
-in `ios/App/App/Info.plist`); Apple allows a shorter home-screen name that matches the store name's start.
+in `ios/App/App/Info.plist`), which is fine as long as it stays close to the store name.
 
 **Subtitle** (30): `Strength training that adapts` (29)
 
