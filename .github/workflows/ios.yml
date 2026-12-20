@@ -109,16 +109,23 @@ jobs:
           mkdir -p "$dir"
           key="$dir/AuthKey_${key_id}.p8"
           # The secret is the raw .p8 text. Strip Windows line endings; accept base64 too, just in case.
-          if printf '%s' "$ASC_KEY_P8" | grep -q "BEGIN PRIVATE KEY"; then
-            printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$key"
+          raw="$RUNNER_TEMP/raw.p8"
+          if printf '%s' "$ASC_KEY_P8" | grep -q "BEGIN"; then
+            printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' > "$raw"
           else
-            printf '%s' "$ASC_KEY_P8" | tr -d '\r\n ' | base64 --decode > "$key"
+            printf '%s' "$ASC_KEY_P8" | tr -d '\r\n ' | base64 --decode > "$raw"
           fi
-          chmod 600 "$key"
-          if ! openssl pkey -in "$key" -noout 2>/dev/null; then
+          # Shape only, never the key itself: the header line and how many lines it has.
+          echo "Key file: $(head -1 "$raw" | cut -c1-40), $(wc -l < "$raw" | tr -d ' ') lines"
+          # Rewrite it as the exact PKCS#8 PEM Apple issues, which is what xcodebuild's parser expects.
+          if ! openssl pkcs8 -topk8 -nocrypt -in "$raw" -out "$key" 2>/dev/null; then
+            rm -f "$raw"
             echo "::error::ASC_KEY_P8 is not a readable private key. Paste the whole .p8 file, including the BEGIN and END lines."
             exit 1
           fi
+          rm -f "$raw"
+          chmod 600 "$key"
+          echo "Normalized key: $(head -1 "$key"), $(wc -l < "$key" | tr -d ' ') lines"
           {
             echo "ASC_KEY_PATH=$key"
             echo "ASC_KEY_ID_CLEAN=$key_id"
