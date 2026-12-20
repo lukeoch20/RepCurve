@@ -1,6 +1,7 @@
 /**
  * RepCurve Pro in the App Store app: the paywall sheet, the Settings section, and the hook that
- * says whether a workout can start. Elsewhere (web app, claude.ai page) none of it shows.
+ * says whether a workout can start. Elsewhere (web app, claude.ai page) none of it shows, and
+ * while SUBSCRIPTION_ENABLED is false (the free launch) it doesn't show in the app either.
  */
 import React, { useEffect, useState } from "react";
 import { CurveMark, Sheet } from "./common";
@@ -9,6 +10,7 @@ import { storeKit, type StoreProduct, type StoreStatus } from "../platform/nativ
 import { IS_NATIVE } from "../platform/runtime";
 import {
   PRIVACY_URL,
+  SUBSCRIPTION_ENABLED,
   TERMS_URL,
   decideAccess,
   offerWords,
@@ -23,16 +25,16 @@ import {
 /** The person's subscription status as StoreKit last reported it, or null before it answers. */
 export function useProStatus(): StoreStatus | null {
   const [status, setStatus] = useState<StoreStatus | null>(null);
-  useEffect(() => (IS_NATIVE ? onStatus(setStatus) : undefined), []);
+  useEffect(() => (IS_NATIVE && SUBSCRIPTION_ENABLED ? onStatus(setStatus) : undefined), []);
   return status;
 }
 
 /** Whether new workouts can start: always "open" outside the App Store app. */
 export function useAccess(): Access {
   const status = useProStatus();
-  const [plugin, setPlugin] = useState<boolean | null>(IS_NATIVE ? null : false);
+  const [plugin, setPlugin] = useState<boolean | null>(IS_NATIVE && SUBSCRIPTION_ENABLED ? null : false);
   useEffect(() => {
-    if (IS_NATIVE) void storeAvailable().then(setPlugin);
+    if (IS_NATIVE && SUBSCRIPTION_ENABLED) void storeAvailable().then(setPlugin);
   }, []);
   return decideAccess({ native: IS_NATIVE, pluginAvailable: plugin, status, cached: readCache(), now: Date.now() });
 }
@@ -161,9 +163,9 @@ export function ProSettings(): React.ReactElement | null {
   const [msg, setMsg] = useState<string | null>(null);
   const [offer, setOffer] = useState(false);
   useEffect(() => {
-    if (IS_NATIVE) void storeAvailable().then(setAvailable);
+    if (IS_NATIVE && SUBSCRIPTION_ENABLED) void storeAvailable().then(setAvailable);
   }, []);
-  if (!IS_NATIVE || !available) return null;
+  if (!IS_NATIVE || !SUBSCRIPTION_ENABLED || !available) return null;
   const manage = async () => {
     const p = await storeKit();
     const r = p ? await p.manage().catch(() => ({ shown: false })) : { shown: false };

@@ -1,5 +1,6 @@
 import { IS_NATIVE } from "../platform/runtime";
 import { ProSettings } from "./Pro";
+import { SUBSCRIPTION_ENABLED } from "../platform/subscription";
 import { healthAvailable, healthBodyWeightKg, healthOn, setHealthOn } from "../platform/healthSync";
 import React, { useEffect, useRef, useState } from "react";
 import { parseBackup, previewBackup } from "../model/backup";
@@ -22,13 +23,14 @@ import { PrivacySettings } from "./Privacy";
 import { ErrorLogSettings } from "./ErrorLog";
 import { Lock, LookPreview, useLooks } from "./Looks";
 import { KnowsLink } from "./Knows";
+import { Disclaimer } from "./Disclaimer";
 
 const JUMPS: readonly [string, string][] = [
   ["set-workout", "Workout"],
   ["set-style", "Style"],
   ["set-you", "You"],
   ["set-reminders", "Reminders"],
-  ...(IS_NATIVE ? ([["set-pro", "Subscription"]] as [string, string][]) : []),
+  ...(IS_NATIVE && SUBSCRIPTION_ENABLED ? ([["set-pro", "Subscription"]] as [string, string][]) : []),
   ["set-data", "Your data"],
   ["set-privacy", "Privacy"],
 ];
@@ -124,6 +126,8 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
       </nav>
 
       {msg ? <div className={`banner ${msg.tone}`} role="status">{msg.text}</div> : null}
+
+      <Disclaimer id="set-safety" />
 
       <section className="card stack jump-target" id="set-workout">
         <h2 className="h3">Rest timer</h2>
@@ -283,7 +287,6 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         )}
       </section>
 
-      <p className="meta small">RepCurve gives general fitness guidance, not medical advice. Stop any exercise that causes sharp or lasting pain.</p>
     </div>
   );
 }
