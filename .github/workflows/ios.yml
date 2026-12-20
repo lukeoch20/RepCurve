@@ -1,0 +1,204 @@
+name: iOS release
+
+# Builds the iPhone app on a GitHub-hosted Mac, with no Mac or Xcode needed on anyone's desk.
+#
+#   simulator   Compiles the app for the iPhone simulator, unsigned. Runs on pull requests that
+#               touch the app, so Swift errors show up before merging. Uses no secrets.
+#   testflight  Builds, signs (Xcode cloud signing through the App Store Connect API key) and
+#               uploads to TestFlight. Runs only on pushes to main and on manual runs (Actions >
+#               iOS release > Run workflow), never on pull requests, so code from outside the
+#               repository can never reach the signing secrets.
+#
+# Secrets (Settings > Secrets and variables > Actions): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the
+# whole .p8 text, BEGIN/END lines included), APPLE_TEAM_ID. The key must be a Team key with the
+# Admin role, which cloud signing needs.
+on:
+  push:
+    # TEMPORARY for the first cloud build: the bring-up branch. Removed before this merges.
+    branches: [main, claude/project-thread-dyi63y]
+    paths-ignore: ["docs/**", "**/*.md"]
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  XCODE_VERSION: "26"
+  WORKSPACE_DIR: apps/web/ios/App
+
+jobs:
+  simulator:
+    if: github.event_name == 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: ${{ env.XCODE_VERSION }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the ios web assets and sync the Xcode project
+        run: pnpm build:ios
+      - name: Compile for the iPhone simulator
+        working-directory: ${{ env.WORKSPACE_DIR }}
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee "$RUNNER_TEMP/build.log" | xcbeautify --renderer github-actions
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: simulator-build-log
+          path: ${{ runner.temp }}/build.log
+          retention-days: 7
+
+  testflight:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 60
+    concurrency:
+      group: ios-testflight
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: ${{ env.XCODE_VERSION }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - name: Build the ios web assets and sync the Xcode project
+        run: pnpm build:ios
+
+      - name: Check the signing secrets and install the API key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=""
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          key_id="$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')"
+          dir="$HOME/.appstoreconnect/private_keys"
+          mkdir -p "$dir"
+          key="$dir/AuthKey_${key_id}.p8"
+          # The secret is the raw .p8 text. Strip Windows line endings; accept base64 too, just in case.
+          if printf '%s' "$ASC_KEY_P8" | grep -q "BEGIN PRIVATE KEY"; then
+            printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$key"
+          else
+            printf '%s' "$ASC_KEY_P8" | tr -d '\r\n ' | base64 --decode > "$key"
+          fi
+          chmod 600 "$key"
+          if ! openssl pkey -in "$key" -noout 2>/dev/null; then
+            echo "::error::ASC_KEY_P8 is not a readable private key. Paste the whole .p8 file, including the BEGIN and END lines."
+            exit 1
+          fi
+          {
+            echo "ASC_KEY_PATH=$key"
+            echo "ASC_KEY_ID_CLEAN=$key_id"
+            echo "ASC_ISSUER_ID_CLEAN=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')"
+            echo "TEAM_ID_CLEAN=$(printf '%s' "$APPLE_TEAM_ID" | tr -d '[:space:]')"
+          } >> "$GITHUB_ENV"
+
+      - name: Archive (signed by cloud signing)
+        working-directory: ${{ env.WORKSPACE_DIR }}
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/RepCurve.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID_CLEAN" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID_CLEAN" \
+            DEVELOPMENT_TEAM="$TEAM_ID_CLEAN" \
+            CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            | tee "$RUNNER_TEMP/archive.log" | xcbeautify --renderer github-actions
+
+      - name: Export for App Store Connect
+        working-directory: ${{ env.WORKSPACE_DIR }}
+        run: |
+          set -o pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${TEAM_ID_CLEAN}</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/RepCurve.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID_CLEAN" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID_CLEAN" \
+            | tee "$RUNNER_TEMP/export.log" | xcbeautify --renderer github-actions
+          ls -la "$RUNNER_TEMP/export"
+
+      - name: List the privacy manifests in the build
+        run: |
+          app="$RUNNER_TEMP/RepCurve.xcarchive/Products/Applications/App.app"
+          {
+            echo "### Privacy manifests in build $GITHUB_RUN_NUMBER"
+            echo
+            find "$app" -name 'PrivacyInfo.xcprivacy' | sed "s|$app/|- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload to TestFlight
+        run: |
+          ipa="$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)"
+          xcrun altool --upload-app --type ios --file "$ipa" \
+            --apiKey "$ASC_KEY_ID_CLEAN" --apiIssuer "$ASC_ISSUER_ID_CLEAN"
+          echo "Uploaded build $GITHUB_RUN_NUMBER to App Store Connect. It shows in TestFlight after processing (5 to 30 minutes)." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: testflight-logs
+          path: |
+            ${{ runner.temp }}/*.log
+            ~/Library/Logs/gym
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Remove the API key
+        if: always()
+        run: rm -rf "$HOME/.appstoreconnect"
