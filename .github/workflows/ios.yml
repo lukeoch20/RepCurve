@@ -133,7 +133,10 @@ jobs:
             echo "TEAM_ID_CLEAN=$(printf '%s' "$APPLE_TEAM_ID" | tr -d '[:space:]')"
           } >> "$GITHUB_ENV"
 
-      - name: Archive (signed by cloud signing)
+      - name: Archive
+        # Archived with an ad-hoc signature that carries the entitlements (HealthKit), not a
+        # development signature: that would need a registered iPhone, and the team has none.
+        # The export step below re-signs it for the App Store with Xcode cloud signing.
         working-directory: ${{ env.WORKSPACE_DIR }}
         run: |
           set -o pipefail
@@ -142,14 +145,15 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/RepCurve.xcarchive" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID_CLEAN" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID_CLEAN" \
             DEVELOPMENT_TEAM="$TEAM_ID_CLEAN" \
-            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY=- \
+            PROVISIONING_PROFILE_SPECIFIER= \
+            CODE_SIGNING_REQUIRED=NO \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             | tee "$RUNNER_TEMP/archive.log" | xcbeautify --renderer github-actions
+          echo "Entitlements in the archive:"
+          codesign -d --entitlements - --xml "$RUNNER_TEMP/RepCurve.xcarchive/Products/Applications/App.app" 2>/dev/null | plutil -p - || true
 
       - name: Export for App Store Connect
         working-directory: ${{ env.WORKSPACE_DIR }}
@@ -179,6 +183,16 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID_CLEAN" \
             | tee "$RUNNER_TEMP/export.log" | xcbeautify --renderer github-actions
           ls -la "$RUNNER_TEMP/export"
+          cd "$RUNNER_TEMP" && rm -rf ipa-check && mkdir ipa-check && cd ipa-check
+          unzip -q "$RUNNER_TEMP"/export/*.ipa
+          app="Payload/App.app"
+          echo "Signed by: $(codesign -dvv "$app" 2>&1 | grep '^Authority' | head -1)"
+          codesign -d --entitlements - --xml "$app" 2>/dev/null > ent.plist
+          plutil -p ent.plist
+          if ! grep -q "com.apple.developer.healthkit" ent.plist; then
+            echo "::error::The signed app lost its HealthKit entitlement."
+            exit 1
+          fi
 
       - name: List the privacy manifests in the build
         run: |
