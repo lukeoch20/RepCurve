@@ -4,13 +4,13 @@ Everything App Store Connect asks for, ready to paste, for RepCurve 1.0 on iPhon
 has been submitted to Apple. Work through it top to bottom on the Mac.
 
 **Launch decisions (Luke, 20 Dec 2026):** the app is **free** with no subscription, published as
-an individual (no company), **not available in the European Union**, and the "not medical advice"
+an individual (no company), **available in the United States only**, and the "not medical advice"
 disclaimer is front and center: the first lines of the description, and in the app itself.
 
 | Step | Where | File |
 | --- | --- | --- |
 | 1. Create the app record: name `RepCurve: Fitness`, bundle id `com.repcurve.app`, primary language English (U.S.) | App Store Connect → Apps → + | – |
-| 2. Price: Free. Availability: every country except the 27 EU countries | Pricing and Availability | [availability.md](availability.md) |
+| 2. Price: Free. Availability: United States only | Pricing and Availability | [availability.md](availability.md) |
 | 3. Paste name, subtitle, description, keywords, URLs | App Information, version page | [listing.md](listing.md) |
 | 4. Answer App Privacy | App Privacy | [privacy-answers.md](privacy-answers.md) |
 | 5. Answer the age rating questions | App Information → Age Rating | [age-rating.md](age-rating.md) |

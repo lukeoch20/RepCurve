@@ -12,7 +12,7 @@ in `ios/App/App/Info.plist`), which is fine as long as it stays close to the sto
 
 **Price:** Free. No in-app purchases, no subscription, no ads.
 
-**Availability:** all countries and regions except the European Union (see [availability.md](availability.md)).
+**Availability:** United States only (see [availability.md](availability.md)).
 
 **Promotional text** (170, can change without a new build):
 

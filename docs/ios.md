@@ -63,7 +63,7 @@ image from the same mark as the web icons (`scripts/make-ios-assets.mjs`).
 ## Before submitting
 
 - Follow [app-store/README.md](app-store/README.md): listing text, App Privacy answers, age
-  rating, screenshots, review notes, and free pricing with the EU left out.
+  rating, screenshots, review notes, and free pricing in the United States only.
 - The privacy manifest is `App/PrivacyInfo.xcprivacy`; the subscription plugin is
   `App/Plugins/RepCurveStorePlugin.swift`, tested locally with `RepCurve.storekit`.
 - Check on a real phone: the share sheet for backups and the share card, a rest notification with
