@@ -10,12 +10,11 @@ name: iOS release
 #               repository can never reach the signing secrets.
 #
 # Secrets (Settings > Secrets and variables > Actions): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the
-# whole .p8 text, BEGIN/END lines included), APPLE_TEAM_ID. The key must be a Team key with the
+# .p8 text, with or without its BEGIN/END lines), APPLE_TEAM_ID. The key must be a Team key with the
 # Admin role, which cloud signing needs.
 on:
   push:
-    # TEMPORARY for the first cloud build: the bring-up branch. Removed before this merges.
-    branches: [main, claude/project-thread-dyi63y]
+    branches: [main]
     paths-ignore: ["docs/**", "**/*.md"]
   pull_request:
     paths:
