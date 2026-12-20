@@ -8,6 +8,7 @@ import { Lineup } from "./Lineup";
 import { previewProgram, previewProjection } from "../model/projection";
 import { equipmentSummary } from "../model/equipment";
 import { ProjectionCard } from "./ProjectionCard";
+import { Disclaimer } from "./Disclaimer";
 import { InstallCard } from "./Install";
 import { PlanExplanation } from "./PlanExplanation";
 import { PrivacyLink } from "./Privacy";
@@ -523,6 +524,7 @@ function Welcome(props: { onStart: () => void }): React.ReactElement {
           Workouts that fit your time and your equipment, and get harder as you do. RepCurve picks every weight and rep for you, and adjusts each session from how the last one felt.
         </p>
       </header>
+      <Disclaimer note="By setting up a plan, you confirm you've read this." />
       <div className="footer-actions">
         <button type="button" className="btn primary" onClick={props.onStart}>
           Set up my plan

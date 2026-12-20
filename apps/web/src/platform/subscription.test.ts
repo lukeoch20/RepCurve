@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { decideAccess, offerWords, priceWords, statusWords, trialWords } from "./subscription";
+import { SUBSCRIPTION_ENABLED, decideAccess, offerWords, priceWords, statusWords, trialWords } from "./subscription";
 
 const NOW = Date.UTC(2027, 0, 10);
 const DAY = 86_400_000;
 
 describe("decideAccess", () => {
-  const base = { native: true, pluginAvailable: true, status: null, cached: null, now: NOW };
+  const base = { enabled: true, native: true, pluginAvailable: true, status: null, cached: null, now: NOW };
+
+  it("is open everywhere while the subscription is switched off (the free launch)", () => {
+    expect(SUBSCRIPTION_ENABLED).toBe(false);
+    const { enabled: _, ...withDefault } = base;
+    expect(decideAccess({ ...withDefault, status: { active: false } })).toBe("open");
+    expect(decideAccess({ ...base, enabled: false, status: { active: false } })).toBe("open");
+  });
 
   it("keeps every build but the App Store app free", () => {
     expect(decideAccess({ ...base, native: false, status: { active: false } })).toBe("open");

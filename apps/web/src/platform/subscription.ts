@@ -13,6 +13,13 @@ import { storageKey } from "./channel";
 import { storeKit, type StoreProduct, type StoreStatus } from "./native";
 import { IS_NATIVE } from "./runtime";
 
+/**
+ * Off for launch (Luke, 20 Dec 2026): the App Store app ships free, so nothing is ever locked
+ * and no subscription screens show. Everything below stays so it can be switched back on later;
+ * turning it on again also needs the Paid Apps agreement, banking, tax and the EU trader steps.
+ */
+export const SUBSCRIPTION_ENABLED = false;
+
 export const PRODUCT_ID = "com.repcurve.app.pro.monthly";
 /** Shown before StoreKit answers, and if it can't: the US price and trial the product is set up with. */
 export const FALLBACK_PRICE = "$4.99";
@@ -34,6 +41,7 @@ export interface CachedStatus {
 
 /**
  * Whether the person can start a workout.
+ * - While the subscription is switched off, everything is open everywhere.
  * - Every build but the App Store app is free.
  * - In the app, StoreKit's answer wins; until it comes, a cached "active" that hasn't expired
  *   keeps the app open, and anything else waits (never a flash of the paywall for a subscriber).
@@ -41,12 +49,15 @@ export interface CachedStatus {
  *   rather than lock people out of a build that can't sell anything.
  */
 export function decideAccess(o: {
+  /** Defaults to SUBSCRIPTION_ENABLED. */
+  enabled?: boolean;
   native: boolean;
   pluginAvailable: boolean | null;
   status: StoreStatus | null;
   cached: CachedStatus | null;
   now: number;
 }): Access {
+  if (!(o.enabled ?? SUBSCRIPTION_ENABLED)) return "open";
   if (!o.native) return "open";
   if (o.pluginAvailable === false) return "open";
   if (o.status) {
