@@ -2,7 +2,7 @@
 
 Character limits are App Store Connect's. Counts are for the text as written.
 
-**Name** (30): `RepCurve: Smart Workout Plan` (28)
+**Name** (30): `RepCurve: Fitness` (17). "RepCurve" alone was taken; this is the name on the App Store Connect app record (set 20 Dec 2026).
 
 **Subtitle** (30): `Strength training that adapts` (29)
 
