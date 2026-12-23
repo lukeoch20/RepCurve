@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { newCore } from "../model/plan";
+import type { AppData, SessionRecord } from "../model/types";
+import { nativePersistence, SHARDS, shardOf, type Fs } from "./nativeStore";
+import type { Equipment, Profile } from "@repcurve/shared";
+
+/** Files in memory. Folders exist while any file sits under them. `failAfter` makes the nth write onward throw. */
+function memFs() {
+  const files = new Map<string, string>();
+  const state = { writes: 0, failAfter: Infinity };
+  const under = (p: string) => [...files.keys()].filter((k) => k === p || k.startsWith(`${p}/`));
+  const fs: Fs = {
+    read: async (p) => files.get(p) ?? null,
+    async write(p, t) {
+      if (++state.writes > state.failAfter) throw new Error("disk full");
+      files.set(p, t);
+    },
+    async rename(from, to) {
+      if (under(to).length > 0) throw new Error("exists");
+      for (const k of under(from)) {
+        files.set(to + k.slice(from.length), files.get(k)!);
+        files.delete(k);
+      }
+    },
+    async remove(p) {
+      for (const k of under(p)) files.delete(k);
+    },
+    exists: async (p) => under(p).length > 0,
+  };
+  return { fs, files, state };
+}
+
+const profile: Profile = {
+  sex: "female", age: 40, heightCm: 165, bodyweightKg: 65, trainingHistory: "never", goal: "both",
+  daysPerWeek: 3, minutesPerSession: 20, injuries: [], units: "kg",
+};
+const equipment: Equipment = { dumbbells: { kind: "none" }, treadmill: false, mat: true, abRoller: false, pullupBar: false, bench: true, bands: [] };
+const rec = (i: number): SessionRecord => ({
+  id: `r${i}`, index: i, kind: "strength", name: "Full body A", week: 1, startedAt: i, finishedAt: i,
+  activeMinutes: 20, plan: {} as SessionRecord["plan"], changes: [], cardio: null, deload: false, comeback: false, skipped: false, sets: [],
+});
+const data = (n: number): AppData => ({ core: { ...newCore(profile, equipment, 0), nextIndex: n }, active: null, history: Array.from({ length: n }, (_, i) => rec(i)) });
+
+describe("iPhone file storage", () => {
+  it("saves and reloads core, the workout under way and every session", async () => {
+    const { fs } = memFs();
+    const a = nativePersistence(fs, "rc");
+    expect(await a.load()).toEqual({ core: null, active: null, history: [] });
+    const d = data(40);
+    a.saveCore(d.core);
+    for (const r of d.history) a.saveRecord(r);
+    await a.flush();
+    const b = await nativePersistence(fs, "rc").load();
+    expect(b.core).toEqual(d.core);
+    expect(b.history.map((r) => r.id)).toEqual(d.history.map((r) => r.id));
+  });
+
+  it("spreads sessions over a fixed set of small files", () => {
+    const used = new Set(Array.from({ length: 500 }, (_, i) => shardOf(`id-${i}`)));
+    expect(used.size).toBe(SHARDS);
+  });
+
+  it("copies an earlier build's data over on first launch, once", async () => {
+    const { fs } = memFs();
+    let calls = 0;
+    const legacy = async () => {
+      calls++;
+      return data(5);
+    };
+    expect((await nativePersistence(fs, "rc", legacy).load()).history).toHaveLength(5);
+    expect((await nativePersistence(fs, "rc", legacy).load()).history).toHaveLength(5);
+    expect(calls).toBe(1);
+  });
+
+  it("a restore that fails part way leaves the old data in place", async () => {
+    const { fs, state } = memFs();
+    const a = nativePersistence(fs, "rc");
+    await a.load();
+    await a.replaceAll(data(10));
+    state.writes = 0;
+    state.failAfter = 3;
+    await expect(nativePersistence(fs, "rc").replaceAll(data(50))).rejects.toThrow("disk full");
+    state.failAfter = Infinity;
+    const after = await nativePersistence(fs, "rc").load();
+    expect(after.history).toHaveLength(10);
+    expect(after.core!.nextIndex).toBe(10);
+  });
+
+  it("a restore interrupted mid-swap finishes on the next launch", async () => {
+    const { fs, files } = memFs();
+    const a = nativePersistence(fs, "rc");
+    await a.load();
+    await a.replaceAll(data(10));
+    // The new copy is complete and the old one moved aside, but the app died before the swap ended.
+    await nativePersistence(fs, "other").replaceAll(data(20));
+    for (const k of [...files.keys()]) {
+      if (k.startsWith("rc/data/")) files.set(k.replace("rc/data/", "rc/old/"), files.get(k)!), files.delete(k);
+      if (k.startsWith("other/data/")) files.set(k.replace("other/data/", "rc/next/"), files.get(k)!), files.delete(k);
+    }
+    files.set("rc/next/complete", "1");
+    const after = await nativePersistence(fs, "rc").load();
+    expect(after.history).toHaveLength(20);
+    expect([...files.keys()].some((k) => k.startsWith("rc/old") || k.startsWith("rc/next"))).toBe(false);
+  });
+
+  it("a file write that died before its move is still read", async () => {
+    const { fs, files } = memFs();
+    const a = nativePersistence(fs, "rc");
+    await a.load();
+    await a.replaceAll(data(3));
+    const core = files.get("rc/data/core.json")!;
+    files.delete("rc/data/core.json");
+    files.set("rc/data/core.json.tmp", core);
+    expect((await nativePersistence(fs, "rc").load()).core!.nextIndex).toBe(3);
+  });
+});

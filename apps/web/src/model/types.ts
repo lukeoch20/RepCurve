@@ -2,6 +2,7 @@ import type { CardioActivity, ExerciseChange, ProfileOverrides, SessionPlan, Sor
 import type { Equipment, Profile, SetLog } from "@repcurve/shared";
 
 import type { Reminders } from "./calendar";
+import type { MobilityState } from "./mobility";
 
 export interface Settings {
   /** Rest after each superset round, seconds. */
@@ -79,6 +80,13 @@ export interface Core {
   soreCheck?: SoreCheck;
   /** The next session regenerated with other exercises ("not feeling it"). Missing means as planned. */
   regenerated?: Regenerated;
+  /** Mobility: the block in progress, finished sessions and choices. Missing means none yet. */
+  mobility?: MobilityState;
+  /**
+   * Days per week planned over time, so a schedule change doesn't rewrite past adherence.
+   * Missing on setups from before changes were recorded (see scheduleOf).
+   */
+  schedule?: { from: number; daysPerWeek: number }[];
 }
 
 /** A regenerated session: the plan for one upcoming session, leaving out these exercises. */

@@ -238,6 +238,194 @@ item. `packages/engine/src/equipment-coverage.test.ts` holds the five setups to 
 
 ---
 
+## B7. Programs: mobility is in, rehab is not
+
+**Where this came from.** The ask was "special sessions": a good stretching workout, hip mobility and
+strengthening, six-week plans, and a physical-therapy-style section for a proximal hamstring
+tendinopathy. The first plan put all of it in one "Programs" feature. An adversarial review changed
+the order: build the session foundations on low-risk mobility work first, and build nothing that
+manages an injury until a clinician has reviewed its rules.
+
+**Release 1, built (2026-11-10).** Mobility lives under Plan, with a way in on Today; no new tab.
+
+- **Routines:** one six-week block ("Hips: mobility and strength", three sessions a week, three
+  levels) and three quick sessions (morning, desk-day, wind-down). Definitions are versioned
+  (`ROUTINES` in `packages/exercises/src/mobility.ts`), so a saved session says what it was built from.
+- **The player:** one step at a time. Each hold waits for a tap on Start, then counts down and
+  beeps; reps wait for Done. Hands-free, where holds follow on by themselves after a short
+  countdown, is a switch that starts off. Pause, skip and "Something hurts" are always there, and
+  "Something hurts" pauses first and asks second. A reload brings the session back paused.
+- **One day, one schedule:** with a block running, Today shows its next session beside the workout,
+  the total time, which comes first, and a shorter workout that fits both into the usual time.
+- **A practice block, not a ladder:** sessions run in order, so a missed day waits. A session counts
+  when half of it is done. Two weeks away eases back a level. The person can stay at a level, pause
+  or end. After 18 sessions the app asks them to look back and choose; it doesn't promise a result.
+- **What it does with what it knows:** drills that bother a sore area in the profile are swapped for
+  a gentler one or left out, and the app says so. Strength exercises borrowed from the library are
+  left out when the week's workouts already train that movement, so nothing is added twice. Any
+  drill can be left out for good.
+- **Planned against done:** each session keeps the seconds planned and done per drill, and any drill
+  stopped for pain, for a year.
+- **What it claims:** only what `docs/EVIDENCE.md` section 16 supports, shown in the app as "What
+  stretching does, and what it doesn't". No injury, soreness or posture claims. No questionnaire.
+
+**Release 2, not started: a reviewed hamstring pilot.** Nothing here is built until a physiotherapist
+has read and signed off the rules. What the review said the design needs:
+
+- **Who it's for is not where it hurts.** Entry is by a clinician's diagnosis or advice, with clear
+  exclusions, not by tapping a body part.
+- **A decision table, not one rule.** The "up to 3 out of 10 and settled by morning" rule becomes a
+  table: pain during, pain after, pain the next morning, each compared with the person's own usual
+  level, each leading to hold, ease back or carry on.
+- **Missing answers stay unknown.** No check-in is never read as "fine". The next-morning question is
+  asked relative to when the exercise was done.
+- **Pain and effort are separate questions,** and the stop control from Release 1 stays.
+- **Stages are proposed, not imposed.** The app suggests moving on or back and the person confirms.
+- **One workload.** Rehab work counts toward the week and replaces hamstring work in the plan rather
+  than sitting on top of it. Exercises that compress the tendon are described neutrally, with no
+  "protect" language.
+- **Two levels of warning:** stop and get checked soon, and stop and get help now.
+- **Ask before building:** whether this is general wellness or a medical device under FDA guidance.
+  That decides the wording and how much the app may decide by itself.
+- **Records:** versioned program definitions, planned against completed doses, and a lifecycle
+  (started, paused, finished, stopped) carry over from Release 1.
+
+**Release 3, later: more areas.** Only after the pilot has been used. An export of what was done, for
+a clinician, comes before any body map. No target for how many exercises the library should have.
+
+**Smaller things Release 1 left out:** spoken cues; reminders for block sessions; mobility on the
+Progress calendar and in the weekly strip; left-out and stopped drills on the "What RepCurve knows
+about you" screen; routines for shoulders and ankles; a harder fourth level.
+
+---
+
+## B8. Accounts and cloud sync (after launch)
+
+**Status.** Scoped 18 Dec 2026, not scheduled. Luke decided to launch on the App Store without sync or
+server work, so nothing here blocks launch. The subscription, the 2-week trial and friend codes don't need
+it either: Apple ties purchases to the Apple ID, and Restore Purchases works without our own accounts.
+
+**When to start.** Any of: support requests for using two devices or for getting data back on a new phone
+without a backup file; a social feature (friends, leaderboards, sharing a profile) is agreed; or an
+Android or web-with-sync version is planned.
+
+**Where things stand.** The App Store build keeps everything on the phone (IndexedDB through
+`devicePersistence` in `apps/web/src/store/persistence.ts`); moving to a new phone means Backup and
+Restore. The claude.ai page build already syncs to an account through `claudePersistence`: a revision
+number on `core` refuses stale writes (`ConflictError`), session records are one document each, and
+writes that never arrived are kept and re-sent. That `Persistence` interface is the seam a cloud
+version plugs into, so most of the app doesn't change.
+
+**Recommended path, in two stages.**
+1. **iCloud sync first** (CS-01 to CS-03). CloudKit's private database lives in each person's own iCloud
+   account: no server to run or pay for, no sign-in screen, no usernames, nothing for us to delete, and
+   no new data collected by us for the privacy label. It covers the likely asks (second device, new
+   phone). Limit: Apple devices only, and no social features.
+2. **Our own backend only if stage 1 isn't enough** (CS-04 to CS-08): social features, Android or web.
+   That brings Sign in with Apple, unique usernames, in-app account deletion, a longer privacy
+   disclosure, and running costs.
+
+Priority below is within this section (P1 = stage 1, P2 = stage 2). Effort: S under a week part time,
+M one to two weeks, L three weeks or more.
+
+---
+
+### CS-01 · P1 · M · Merge rules and a cloud storage seam
+
+Today a stale write is refused and the page reloads, which is fine for one browser tab but wrong for two
+phones used offline. Define how two copies merge, independent of where they are stored:
+- **Session records:** union by `id` (they're append-only), sorted by `index` then `finishedAt`.
+- **Core (setup, training state):** keep the revision check; on a conflict, rebuild training state by
+  replaying the merged history rather than picking one side, and keep the newer device's settings.
+- **Active session:** belongs to the device running it; another device shows "Workout in progress on
+  your other iPhone" with Resume here / Discard.
+- Health-sourced values (body weight read from Apple Health) are marked as such so CS-02 can leave them
+  out (see the note there).
+
+**Acceptance criteria.** Pure merge functions in `apps/web/src/model/` with tests: two devices each log
+sessions offline, then merge with no record lost or duplicated, the same weights as replaying in date
+order, and an active session never overwritten. A `cloud` `StorageKind` that wraps `devicePersistence`
+(the phone stays the source of truth; the cloud is a copy) and passes the existing persistence tests.
+
+### CS-02 · P1 · L · iCloud sync with CloudKit
+
+A Swift Capacitor plugin (same pattern as the Health and Live Activity plugins) that mirrors the store to
+the CloudKit private database: one record for core, one per session, change tokens for pulling what
+changed, and a silent push subscription so the other device updates soon after. Needs the iCloud
+capability and a container added in Xcode on Luke's Mac.
+- If iCloud is off or full, the app keeps working on the device and says so once in Settings.
+- **Health data:** Apple's rules say data from HealthKit must not be stored in iCloud (guideline 5.1.3;
+  recheck the current wording when this starts). Anything read from Apple Health stays on the device.
+
+**Acceptance criteria.** On two devices with the same Apple ID (Simulator plus one phone is enough):
+a workout logged on one appears on the other; a fresh install on a new device shows full history after
+first launch; airplane-mode edits on both merge per CS-01; turning iCloud off loses nothing locally.
+No Health-sourced field is in any CloudKit record (automated check on the record payloads).
+
+### CS-03 · P1 · S · Sync controls and copy
+
+Settings: an "iCloud sync" row with on/off, last synced time and "Remove RepCurve data from iCloud".
+Update the in-app privacy note and the backup tips (Backup stays, for moving off Apple devices).
+Recheck the App Store privacy label: data in the user's own iCloud private database isn't collected by
+us, so the label shouldn't change, but confirm when filling it in.
+
+**Acceptance criteria.** Turning sync off stops all CloudKit calls; removing iCloud data deletes the
+zone and leaves the phone's copy intact. Copy reviewed in all styles at 320 px.
+
+---
+
+### CS-04 · P2 · L · Backend and sign-in
+
+Only if stage 2 is triggered. A hosted backend (Supabase or Firebase are the usual fits for one developer;
+pick when it starts, on price and data region). Sign in with Apple as the main option, since it's the
+least friction on iPhone and Apple requires an equivalent private option whenever other social logins are
+offered (guideline 4.8). Row-level rules so each person can only read and write their own data. A
+`server` persistence using the CS-01 merge rules, and a one-time upload of the phone's (or iCloud's)
+existing history on first sign-in. Accounts stay optional: the app works signed out.
+
+**Acceptance criteria.** Sign in, sign out and sign in on a second device keep history whole; a user
+can't read another user's rows (test against the access rules); signed-out use is unchanged.
+
+### CS-05 · P2 · M · In-app account deletion
+
+Required by Apple once accounts can be created (guideline 5.1.1(v)): deletion must start inside the app,
+not by email or support, and must remove the account and its data, not just deactivate it. Revoke the
+Sign in with Apple token through Apple's REST API as part of deletion. Offer a backup download first,
+and keep the subscription separate (it's managed in the Apple ID; say so on the screen).
+
+**Acceptance criteria.** Settings → Account → Delete account removes server rows and the auth user
+within the stated time, revokes the Apple token, and leaves the app usable signed out with the
+phone's copy (or cleared, if the user chooses).
+
+### CS-06 · P2 · M · Unique usernames
+
+Only needed for social features; sync alone doesn't need them. Case-insensitive unique handle (letters,
+numbers, underscore, 3 to 20 characters) enforced by a database unique index, reserved and offensive
+names blocked, change at most once every 30 days, old handle held for 30 days. Shown only where other
+people see you.
+
+**Acceptance criteria.** Two simultaneous claims of the same handle: exactly one wins. Availability check
+as you type, final check on save. Report-a-username path for moderation.
+
+### CS-07 · P2 · M · Privacy, policy and data rights
+
+Update the privacy policy and the App Store privacy label (fitness data and user ID become "linked to
+you"), add data export from the account, list the backend as a processor, and state the data region and
+retention. Keep Apple Health data off the server unless the policy and label say so explicitly.
+
+**Acceptance criteria.** Label, policy and in-app copy agree; export returns everything the server holds
+for that user as JSON the app's Restore can read.
+
+### CS-08 · P2 · S · Running it
+
+Error and latency monitoring, daily backups with a tested restore, a monthly cost alert, and a status
+note in the app when the server is unreachable (the phone copy keeps working, per CS-01).
+
+**Acceptance criteria.** A restore drill from backup into a scratch project succeeds; the app with the
+server blocked logs a workout and syncs it when the server returns.
+
+---
+
 ## Build order
 
 1. ~~**B1 groundwork:** add the derived profile and route existing feedback through it, starting with the two
@@ -261,3 +449,7 @@ item. `packages/engine/src/equipment-coverage.test.ts` holds the five setups to 
 5. ~~**B4:** style previews in Settings.~~ Done.
 6. ~~**B5:** looks as rewards, first two rungs (Fired Forge and Pixel Press), once the open decisions are made.~~
    Done, with Gold Plated and Cut Like a Diamond too; look 3 waits for its art.
+7. ~~**B7 release 1:** mobility routines and the timed session player.~~ Done.
+8. **B7 release 2:** the hamstring pilot, after a physiotherapist has reviewed its rules.
+9. **B8:** after launch, only when a trigger above shows up. Stage 1 (CS-01 to CS-03, iCloud sync) first,
+   about 4 to 6 weeks part time; stage 2 (CS-04 to CS-08) only for social features, Android or web.

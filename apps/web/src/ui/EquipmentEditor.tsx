@@ -43,6 +43,12 @@ export interface EqDraft {
   stairClimber: boolean;
 }
 
+/** Common adjustable sets: the fine-step default and the 5 lb (or 2.5 kg) dial most sets use. */
+const ADJ_PRESETS: Record<Units, { adjMin: string; adjMax: string; adjStep: string }[]> = {
+  lb: [{ adjMin: "5", adjMax: "52.5", adjStep: "2.5" }, { adjMin: "5", adjMax: "50", adjStep: "5" }],
+  kg: [{ adjMin: "2", adjMax: "24", adjStep: "2" }, { adjMin: "2.5", adjMax: "25", adjStep: "2.5" }],
+};
+
 const adjDefaults = (u: Units) => (u === "lb" ? { adjMin: "5", adjMax: "52.5", adjStep: "2.5" } : { adjMin: "2", adjMax: "24", adjStep: "2" });
 
 export function eqDraftFrom(equipment: Equipment | undefined, units: Units, place: Location): EqDraft {
@@ -175,6 +181,18 @@ export function EquipmentEditor(props: { place: Location; draft: EqDraft; onChan
             })}
           </div>
           {d.weights.length === 0 ? <span className="meta small">Pick at least one weight, or choose None.</span> : null}
+        </div>
+      ) : null}
+      {d.dbKind === "adjustable" ? (
+        <div className="row-wrap" role="group" aria-label="Common adjustable sets">
+          {ADJ_PRESETS[d.dbUnits].map((p) => {
+            const on = d.adjMin === p.adjMin && d.adjMax === p.adjMax && d.adjStep === p.adjStep;
+            return (
+              <button key={p.adjMax + p.adjStep} type="button" className="chip" aria-pressed={on} onClick={() => up(p)}>
+                {p.adjMin}–{p.adjMax} by {p.adjStep}
+              </button>
+            );
+          })}
         </div>
       ) : null}
       {d.dbKind === "adjustable" ? (

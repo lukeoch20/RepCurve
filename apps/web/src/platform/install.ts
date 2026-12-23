@@ -2,7 +2,7 @@
  * Installing the web app to the home screen. iPhone Safari has no install prompt, so the app
  * explains Share → Add to Home Screen itself; Chrome and Edge offer a prompt we can trigger.
  */
-declare const __RUNTIME__: "pwa" | "artifact";
+declare const __RUNTIME__: "pwa" | "artifact" | "ios";
 
 interface InstallPrompt extends Event {
   prompt(): Promise<void>;

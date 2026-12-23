@@ -6,6 +6,7 @@ import type { Band, Dumbbells, Equipment, Goal, Injury, Profile, Rir, TrainingHi
 import { validTime, type Reminders } from "./calendar";
 import { upgradeEquipment } from "./equipment";
 import { MAX_ADDED_SETS } from "./session";
+import { migrateMobility } from "./mobility";
 import { migrateOverrides } from "./profile";
 import { migrateSoreCheck, migrateSoreness } from "./soreness";
 import { DATA_VERSION, DEFAULT_SETTINGS, EMPTY_DATA, type ActiveSession, type AppData, type Core, type LoggedSet, type Locations, type SessionRecord, type Settings } from "./types";
@@ -170,7 +171,8 @@ function migrateProgress(id: string, p: unknown): TrainingState["exercises"][str
 
 function migrateState(s: unknown): TrainingState {
   const base = initialTrainingState();
-  if (!isObj(s)) return base;
+  // The same shape whether or not a state was saved, so migrating twice changes nothing.
+  if (!isObj(s)) return { ...base, sessionsSinceDeload: 0 };
   const substitutions: Record<string, string> = {};
   if (isObj(s["substitutions"])) {
     for (const [from, to] of Object.entries(s["substitutions"])) if (known(from) && known(to) && from !== to) substitutions[from] = to;
@@ -237,6 +239,7 @@ export function migrateCore(c: unknown): Core | null {
   delete core.activities;
   delete core.locations;
   delete core.positionOffset;
+  delete core.schedule;
   if (Array.isArray(c["activities"])) {
     core.activities = (c["activities"] as unknown[]).filter(
       (a): a is NonNullable<Core["activities"]>[number] => isObj(a) && isNum(a["at"]) && isNum(a["minutes"]) && a["minutes"] > 0 && typeof a["name"] === "string",
@@ -253,7 +256,19 @@ export function migrateCore(c: unknown): Core | null {
     profileOverrides: migrateOverrides(c["profileOverrides"]),
     soreCheck: migrateSoreCheck(c["soreCheck"]),
     regenerated: migrateRegenerated(c["regenerated"]),
+    mobility: migrateMobility(c["mobility"]),
+    schedule: migrateSchedule(c["schedule"]),
   });
+}
+
+/** Days-per-week history: valid entries, oldest first. Missing when none survive. */
+function migrateSchedule(x: unknown): Core["schedule"] {
+  if (!Array.isArray(x)) return undefined;
+  const out = (x as unknown[])
+    .filter((e): e is { from: number; daysPerWeek: number } => isObj(e) && isNum(e["from"]) && isNum(e["daysPerWeek"]))
+    .map((e) => ({ from: e.from, daysPerWeek: Math.max(1, Math.min(6, Math.round(e.daysPerWeek))) }))
+    .sort((a, b) => a.from - b.from);
+  return out.length > 0 ? out : undefined;
 }
 
 /** A regenerated session: kept when it names a session and only exercises the library knows. */

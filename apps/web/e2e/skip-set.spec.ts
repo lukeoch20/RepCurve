@@ -10,10 +10,10 @@ test("a set you're not feeling can be skipped, and taken back", async ({ page })
   const block = page.locator("article.block").first();
 
   // The set up next can be skipped from its editor: it drops out of the count and up next moves on.
-  await block.getByRole("button", { name: "Skip set 1" }).click();
+  await block.getByRole("button", { name: "Skip this set (set 1)" }).click();
   await expect(block.getByRole("button", { name: "Set 1: skipped" })).toBeVisible();
   await expect(setsDone(page)).toHaveText(`0 of ${total - 1} sets`);
-  await expect(block.getByRole("button", { name: /^Set 1: (up next|benchmark)$/ })).toHaveCount(0);
+  await expect(block.getByRole("button", { name: /^Set 1: .*, (up next|benchmark)$/ })).toHaveCount(0);
 
   // Tapping it explains, and Undo skip makes it the set up next again.
   await block.getByRole("button", { name: "Set 1: skipped" }).click();
@@ -21,11 +21,11 @@ test("a set you're not feeling can be skipped, and taken back", async ({ page })
   await block.getByRole("button", { name: "Undo skip" }).click();
   await expect(setsDone(page)).toHaveText(`0 of ${total} sets`);
   // (The very first set of a first workout is a benchmark.)
-  await expect(block.getByRole("button", { name: /^Set 1: (up next|benchmark)$/ })).toBeVisible();
-  await expect(block.getByRole("button", { name: "Skip set 1" })).toBeVisible();
+  await expect(block.getByRole("button", { name: /^Set 1: .*, (up next|benchmark)$/ })).toBeVisible();
+  await expect(block.getByRole("button", { name: "Skip this set (set 1)" })).toBeVisible();
 
   // Skipped, then the workout goes on: the next set is logged as usual.
-  await block.getByRole("button", { name: "Skip set 1" }).click();
+  await block.getByRole("button", { name: "Skip this set (set 1)" }).click();
   await page.getByRole("button", { name: /^Done · set \d+$/ }).first().click();
   await expect(setsDone(page)).toHaveText(`1 of ${total - 1} sets`);
 });

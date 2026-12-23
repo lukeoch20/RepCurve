@@ -82,7 +82,8 @@ export interface WeekShare {
 }
 
 /** Sessions done against the plan, per local week, from the first session's week to now. */
-export function weeklyAdherence(history: SessionRecord[], daysPerWeek: number, now: number): WeekShare[] {
+export function weeklyAdherence(history: SessionRecord[], daysPerWeek: number | ((t: number) => number), now: number): WeekShare[] {
+  const plannedAt = typeof daysPerWeek === "number" ? () => daysPerWeek : daysPerWeek;
   const done = history.filter((r) => !r.skipped);
   if (done.length === 0) return [];
   const first = localWeek(done[0]!.finishedAt);
@@ -91,7 +92,9 @@ export function weeklyAdherence(history: SessionRecord[], daysPerWeek: number, n
   for (const r of done) counts.set(localWeek(r.finishedAt), (counts.get(localWeek(r.finishedAt)) ?? 0) + 1);
   const out: WeekShare[] = [];
   for (let w = first; w <= last; w++) {
-    out.push({ week: w, t: now - (last - w) * WEEK_MS, done: counts.get(w) ?? 0, planned: daysPerWeek });
+    const t = now - (last - w) * WEEK_MS;
+    // Each week is measured against the schedule in force at its end (or now, for this week).
+    out.push({ week: w, t, done: counts.get(w) ?? 0, planned: plannedAt(Math.min(now, endOfLocalWeek(t))) });
   }
   return out;
 }
@@ -128,4 +131,11 @@ export function liftForecast(currentKg: number, projection: Projection, weeksIn:
       : // The low edge never sits below today: the band is where the lift is heading, not a loss forecast.
         { weeksAhead: w, lo: Math.max(currentKg, at("low", w)), mid: at("mid", w), hi: Math.max(at("mid", w), at("high", w)) },
   );
+}
+
+/** The last moment of the local Monday-start week containing `t`. */
+function endOfLocalWeek(t: number): number {
+  const d = new Date(t);
+  const daysToMonday = 7 - ((d.getDay() + 6) % 7);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + daysToMonday).getTime() - 1;
 }

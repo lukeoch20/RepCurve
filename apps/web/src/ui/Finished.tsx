@@ -11,6 +11,9 @@ import type { Core, SessionRecord } from "../model/types";
 import { useStore } from "../store/useAppStore";
 import { useTip } from "./tips";
 import { PIXEL_ICONS } from "./pixelIcons";
+import { askForRating } from "../platform/native";
+import { saveToHealth } from "../platform/healthSync";
+import { IS_NATIVE } from "../platform/runtime";
 
 const UP = new Set(["load_up", "ladder_up", "widen_range"]);
 const DOWN = new Set(["load_down", "ladder_down", "pain"]);
@@ -49,6 +52,14 @@ export function Finished(props: { record: SessionRecord; core: Core; history: Se
   React.useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
+  // App Store app: the workout goes to Apple Health (when turned on), and after a few
+  // workouts or a new record, iOS may ask for a rating (it decides whether and how often).
+  React.useEffect(() => {
+    if (!IS_NATIVE) return;
+    void saveToHealth(r, c.calories);
+    if (c.count === 3 || c.count === 10 || (c.count > 3 && c.records.length > 0)) void askForRating();
+    // Once per finished session.
+  }, [r.id]);
   return (
     <main className="app stack-lg" style={{ paddingBottom: 40 }}>
       <Confetti />
@@ -76,24 +87,34 @@ export function Finished(props: { record: SessionRecord; core: Core; history: Se
         {moved > 0 ? <div className="stat"><b className="num">{moved.toLocaleString()}</b><span>{units} moved</span></div> : null}
       </section>
 
-      {like && moved > 0 ? <p className="meta celebrate-like">You moved {like} today.</p> : null}
-
-      {earned.length > 0 ? (
-        <section className="card stack new-badges" style={{ gap: 10 }}>
-          <h2 className="h3">{earned.length === 1 ? "New badge!" : `${earned.length} new badges!`}</h2>
-          <div className="trophies">
-            {earned.map((b) => (
-              <div key={b.id} className="trophy">
-                <Medal badge={b} size={56} />
-                <span className="trophy-name">{b.name}</span>
-                <span className="meta small" style={{ textAlign: "center" }}>{b.how}</span>
+      {/* The next training decision comes first; celebrations follow. */}
+      {changes.length > 0 ? (
+        <section className="card" ref={nextTip}>
+          <h2 className="h3" style={{ marginBottom: 6 }}>Next time</h2>
+          {changes.map((c) => {
+            const { arrow, cls } = marker(c.action);
+            const moved = c.nextExerciseId !== c.exerciseId;
+            return (
+              <div key={c.slot} className={`change ${cls}`}>
+                <span className="arrow" aria-hidden="true">{arrow}</span>
+                <div>
+                  <div style={{ fontWeight: 700 }}>
+                    {moved ? `${nameOf(c.exerciseId)} → ${nameOf(c.nextExerciseId)}` : nameOf(c.exerciseId)}
+                  </div>
+                  <div className="next">{nextText(c, props.units)}</div>
+                  {c.reason ? <div className="why">{c.reason}</div> : null}
+                </div>
               </div>
-            ))}
-          </div>
+            );
+          })}
         </section>
-      ) : null}
+      ) : r.kind === "strength" ? (
+        <p className="meta">Nothing logged, so nothing changes for next time.</p>
+      ) : (
+        <p className="prose">Cardio logged. Cardio sessions build a little each week, and the next one adjusts to how hard you said this felt.</p>
+      )}
 
-      <LookUnlocked record={r} history={props.history} core={props.core} />
+      {like && moved > 0 ? <p className="meta celebrate-like">You moved {like} today.</p> : null}
 
       {levels.length > 0 ? (
         <section className="card stack" style={{ gap: 8 }}>
@@ -139,6 +160,23 @@ export function Finished(props: { record: SessionRecord; core: Core; history: Se
         </p>
       </section>
 
+      {earned.length > 0 ? (
+        <section className="card stack new-badges" style={{ gap: 10 }}>
+          <h2 className="h3">{earned.length === 1 ? "New badge!" : `${earned.length} new badges!`}</h2>
+          <div className="trophies">
+            {earned.map((b) => (
+              <div key={b.id} className="trophy">
+                <Medal badge={b} size={56} />
+                <span className="trophy-name">{b.name}</span>
+                <span className="meta small" style={{ textAlign: "center" }}>{b.how}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <LookUnlocked record={r} history={props.history} core={props.core} />
+
       <section className="card stack" style={{ gap: 8 }}>
         <h2 className="h3">Why it matters</h2>
         <ul className="howto-list">
@@ -148,32 +186,6 @@ export function Finished(props: { record: SessionRecord; core: Core; history: Se
         </ul>
         <p className="meta small">Calories are an estimate from your body weight, time and the kind of session.</p>
       </section>
-
-      {changes.length > 0 ? (
-        <section className="card" ref={nextTip}>
-          <h2 className="h3" style={{ marginBottom: 6 }}>Next time</h2>
-          {changes.map((c) => {
-            const { arrow, cls } = marker(c.action);
-            const moved = c.nextExerciseId !== c.exerciseId;
-            return (
-              <div key={c.slot} className={`change ${cls}`}>
-                <span className="arrow" aria-hidden="true">{arrow}</span>
-                <div>
-                  <div style={{ fontWeight: 700 }}>
-                    {moved ? `${nameOf(c.exerciseId)} → ${nameOf(c.nextExerciseId)}` : nameOf(c.exerciseId)}
-                  </div>
-                  <div className="next">{nextText(c, props.units)}</div>
-                  {c.reason ? <div className="why">{c.reason}</div> : null}
-                </div>
-              </div>
-            );
-          })}
-        </section>
-      ) : r.kind === "strength" ? (
-        <p className="meta">Nothing logged, so nothing changes for next time.</p>
-      ) : (
-        <p className="prose">Cardio logged. Cardio sessions build a little each week, and the next one adjusts to how hard you said this felt.</p>
-      )}
 
       <button type="button" className="btn primary big" onClick={() => dispatch({ type: "dismissFinished" })}>
         Done

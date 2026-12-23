@@ -3,6 +3,7 @@ import { findExercise } from "@repcurve/exercises";
 import { e1RM } from "@repcurve/shared";
 import type { Equipment, Profile } from "@repcurve/shared";
 import { currentProgram } from "./plan";
+import { plannedBetween, scheduleOf } from "./schedule";
 import { DEFAULT_SETTINGS, type Core, type SessionRecord, type Settings } from "./types";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -49,13 +50,16 @@ export function liftObservations(history: SessionRecord[], startedAt: string): L
 /**
  * Share of planned sessions done, counted from the first session (not from setup) and only
  * once two full weeks have passed, so a late start or the first days don't drag it down.
+ * Each stretch is measured against the schedule in force then, so changing days per week
+ * changes only what's planned from now on.
  */
-export function adherence(core: Core, history: SessionRecord[], now: number): number | undefined {
+export function adherence(core: Pick<Core, "schedule" | "profile" | "startedAt">, history: SessionRecord[], now: number): number | undefined {
   const first = history.find((r) => !r.skipped);
   if (!first) return undefined;
   const weeks = (now - first.startedAt) / WEEK_MS;
   if (weeks < 2) return undefined;
-  const planned = weeks * core.profile.daysPerWeek;
+  const planned = plannedBetween(scheduleOf(core), first.startedAt, now);
+  if (planned <= 0) return undefined;
   const done = history.filter((r) => !r.skipped && r.finishedAt >= first.startedAt).length;
   return Math.min(1, done / planned);
 }

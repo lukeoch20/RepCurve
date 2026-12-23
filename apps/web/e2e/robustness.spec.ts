@@ -94,8 +94,14 @@ test("a tap that fails inside the planner changes nothing, says so, and is logge
   expect(log).toEqual([expect.objectContaining({ where: "action: start", message: "Error: planner failed" })]);
 });
 
-test("the error log can be copied from Settings", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+test("the error log can be copied from Settings", async ({ page }) => {
+  // Catch what the app copies: clipboard permissions can't be granted in every test browser (WebKit).
+  await page.addInitScript(() => {
+    (window as unknown as { copied: string }).copied = "";
+    navigator.clipboard.writeText = async (text: string) => {
+      (window as unknown as { copied: string }).copied = text;
+    };
+  });
   await page.addInitScript(() => {
     localStorage.setItem("repcurve.crashes", JSON.stringify([{ at: Date.UTC(2026, 9, 15, 9), where: "action: start", message: "Error: test failure" }]));
   });
@@ -105,7 +111,7 @@ test("the error log can be copied from Settings", async ({ page, context }) => {
   await expect(section).toContainText("1 recent error recorded on this device");
   await section.getByRole("button", { name: "Copy error log" }).click();
   await expect(section.getByRole("status")).toContainText("Error log copied");
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  const copied = await page.evaluate(() => (window as unknown as { copied: string }).copied);
   expect(copied).toContain("action: start");
   expect(copied).toContain("Error: test failure");
 });

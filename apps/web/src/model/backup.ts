@@ -39,3 +39,55 @@ export function parseBackup(text: string): { ok: true; data: AppData } | { ok: f
   if (given > 0 && data.history.length === 0) return { ok: false, error: "None of the sessions in this backup could be read." };
   return { ok: true, data };
 }
+
+/** What a backup holds, and what restoring it would change here, for the confirm step. */
+export interface BackupPreview {
+  /** Plain lines describing the backup. */
+  lines: string[];
+  /** Sessions here that the backup doesn't have: replaced by the restore (kept for undo). */
+  onlyHere: number;
+  /** Sessions in both, by id. */
+  inBoth: number;
+  /** The backup is the same as what's here: restoring would change nothing. */
+  same: boolean;
+}
+
+const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+export function previewBackup(incoming: AppData, current: AppData | null): BackupPreview {
+  const lines: string[] = [];
+  const done = incoming.history.filter((r) => !r.skipped);
+  if (done.length === 0) lines.push("No sessions logged yet.");
+  else {
+    const first = Math.min(...done.map((r) => r.finishedAt));
+    const last = Math.max(...done.map((r) => r.finishedAt));
+    lines.push(`${done.length} session${done.length === 1 ? "" : "s"}, ${day(first)} to ${day(last)}.`);
+  }
+  const c = incoming.core;
+  if (c) {
+    const p = c.profile;
+    lines.push(`${p.daysPerWeek} days × ${p.minutesPerSession} min a week, body in ${p.units === "lb" ? "pounds" : "kilograms"}.`);
+    const d = c.equipment.dumbbells;
+    lines.push(d.kind === "none" ? "No dumbbells." : d.kind === "fixed" ? `Dumbbells: ${d.weights.join(", ")} ${d.unit}.` : `Adjustable dumbbells: ${d.min}–${d.max} ${d.unit}.`);
+    lines.push(`Next up: session ${c.nextIndex + 1}.`);
+  }
+  if (incoming.active) lines.push("Includes a workout that was under way.");
+
+  const here = new Set((current?.history ?? []).map((r) => r.id));
+  const there = new Set(incoming.history.map((r) => r.id));
+  const inBoth = [...there].filter((id) => here.has(id)).length;
+  const onlyHere = [...here].filter((id) => !there.has(id)).length;
+  // Compared as restoring would leave them: both through migration, keys in a fixed order.
+  const norm = (d: AppData) => stable(migrateData(JSON.parse(JSON.stringify({ ...d, active: null }))));
+  const same = !!current?.core && norm(current) === norm(incoming);
+  return { lines, onlyHere, inBoth, same };
+}
+
+/** JSON with object keys sorted, so equal data gives equal text. */
+function stable(x: unknown): string {
+  if (Array.isArray(x)) return `[${x.map(stable).join(",")}]`;
+  if (x && typeof x === "object") {
+    return `{${Object.keys(x).sort().filter((k) => (x as Record<string, unknown>)[k] !== undefined).map((k) => `${JSON.stringify(k)}:${stable((x as Record<string, unknown>)[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(x);
+}

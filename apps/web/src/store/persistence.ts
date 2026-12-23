@@ -1,6 +1,6 @@
 import { createStore, entries, get, promisifyRequest, set, del, type UseStore } from "idb-keyval";
 import { STORAGE_PREFIX, storageKey } from "../platform/channel";
-import { insideClaude, useCapability } from "../platform/runtime";
+import { IS_NATIVE, insideClaude, useCapability } from "../platform/runtime";
 import { EMPTY_DATA, type ActiveSession, type AppData, type Core, type SessionRecord } from "../model/types";
 
 export type StorageKind = "claude" | "device" | "memory";
@@ -505,6 +505,21 @@ export async function openPersistence(): Promise<Persistence> {
       } catch {
         // try again, then fall back
       }
+    }
+  }
+  if (IS_NATIVE) {
+    // The iPhone app keeps its data in files outside the web view, copying over anything an
+    // earlier build saved in the web view's IndexedDB on first launch.
+    try {
+      const { capacitorFs, nativePersistence } = await import("./nativeStore");
+      const fs = await capacitorFs();
+      const legacy = async () => {
+        const store = createStore(STORAGE_PREFIX, "data");
+        return devicePersistence(store).load();
+      };
+      return nativePersistence(fs, STORAGE_PREFIX, legacy);
+    } catch {
+      // fall through to the web view's own storage
     }
   }
   try {

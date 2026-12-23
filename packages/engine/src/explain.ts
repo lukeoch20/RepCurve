@@ -30,7 +30,7 @@ export function explain(
       (cardio > 0 ? ` and ${cardio} ${equipment.treadmill ? "treadmill" : "walk/jog"} session${cardio === 1 ? "" : "s"}.` : "."),
   );
   lines.push(
-    `${SPLIT_WHY[split]} Exercises are paired so one muscle rests while the other works, which is how ${hardSetsPerStrengthSession} hard sets fit in ${profile.minutesPerSession} minutes.`,
+    `${SPLIT_WHY[split]} Exercises are paired so the muscles that work hardest in one mostly rest during the other (some, like the triceps, help in both), which is how ${hardSetsPerStrengthSession} hard sets fit in ${profile.minutesPerSession} minutes.`,
   );
   if (split !== (profile.split ?? "full_body")) {
     lines.push(
@@ -46,16 +46,16 @@ export function explain(
   const under = majors.filter((m) => volume[m] < target[0]);
   const range = `${target[0]}–${target[1]}`;
   let verdict: string;
-  if (under.length === 0) verdict = "you are in the range where real progress happens";
+  if (under.length === 0) verdict = "every major muscle sits in that range";
   else {
-    const list = under.map((m) => `${m} ${Math.round(volume[m])}`).join(", ");
+    const list = under.map((m) => `${m} ${sets(volume[m])}`).join(", ");
     const small = under.every((m) => volume[m] >= target[0] - 2);
     verdict = small
-      ? `a few muscles are a little under (${list}); adding a day or five minutes would close the gap`
-      : `some muscles are well under (${list} hard sets a week against ${range}); more days or longer sessions would close the gap, and the plan still works, just more slowly`;
+      ? `a few muscles are a little under (${list}). That's fine: fewer sets still build strength, and a day or five more minutes would close the gap if you want it`
+      : `some muscles get less than that (${list} hard sets a week against ${range}). The plan still works, mostly through strength on the lifts you do; more days, longer sessions or a different split would spread more work to them`;
   }
   lines.push(
-    `That adds up to roughly ${Math.round(volume.quads)} hard sets for quads, ${Math.round(volume.chest)} for chest and ${Math.round(volume.back)} for back each week. For ${volumeLevel === "intermediate" || volumeLevel === "advanced" ? "an" : "a"} ${volumeLevel} the sweet spot is about ${range} per muscle, so ${verdict}.`,
+    `That averages roughly ${sets(volume.quads)} hard sets for quads, ${sets(volume.chest)} for chest and ${sets(volume.back)} for back each week. For ${volumeLevel === "intermediate" || volumeLevel === "advanced" ? "an" : "a"} ${volumeLevel}, about ${range} per muscle is a common planning range, not a threshold; ${verdict}.`,
   );
   if (extras.missingPatterns.length > 0) {
     lines.push(
@@ -94,6 +94,11 @@ const PATTERN_NAMES: Record<Pattern, string> = {
   isolation: "arm and shoulder",
   cardio: "cardio",
 };
+
+/** Weekly sets to the nearest half, since a two-week rotation averages to halves. */
+function sets(n: number): string {
+  return String(Math.round(n * 2) / 2);
+}
 
 function listOf(items: string[]): string {
   if (items.length <= 1) return items.join("");

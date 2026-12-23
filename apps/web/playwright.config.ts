@@ -13,7 +13,6 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:4173",
     ...devices["iPhone 13"],
-    browserName: "chromium",
     locale: "en-US",
     trace: "retain-on-failure",
     storageState: {
@@ -31,6 +30,13 @@ export default defineConfig({
       ],
     },
   },
+  projects: [
+    // Every test, on Chromium with an iPhone-sized screen.
+    { name: "chromium", use: { browserName: "chromium" } },
+    // WebKit, the engine iOS Safari and the iPhone app's web view use, with the iPhone's touch
+    // and screen (the default browser for this device). CI runs it as its own job.
+    { name: "webkit", use: { browserName: "webkit" } },
+  ],
   webServer: {
     command: "pnpm exec vite preview --port 4173 --strictPort --host 127.0.0.1",
     url: "http://127.0.0.1:4173",

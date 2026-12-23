@@ -67,3 +67,37 @@ test("bands ask about an anchor, and a jump rope can be ticked on its own", asyn
   await page.getByRole("switch", { name: /^Long bands/ }).click();
   await expect(page.getByLabel(/door anchor/)).not.toBeChecked();
 });
+
+// RC-11: what's filled in for the user (pairs, a chair, a fine-step adjustable set) is shown
+// before starting, and an explicit choice sticks through to the loads planned.
+test("a single 5–50 lb adjustable dumbbell with no chair is confirmed on review and used for loads", async ({ page }) => {
+  await toWhere(page);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("group", { name: "Dumbbells" }).getByRole("button", { name: "Adjustable" }).click();
+  await page.getByRole("group", { name: "Common adjustable sets" }).getByRole("button", { name: "5–50 by 5" }).click();
+  await expect(page.getByLabel("Step (lb)")).toHaveValue("5");
+  await page.getByRole("switch", { name: /I have pairs/ }).click();
+  await page.getByRole("switch", { name: /Sturdy chair/ }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+
+  const kit = page.getByRole("region", { name: "Equipment the plan uses" });
+  await expect(kit).toContainText("Adjustable dumbbells: 5–50 lb in 5 lb steps (one)");
+  await expect(kit).not.toContainText("chair");
+  // Change goes back to the equipment step with the choices kept.
+  await kit.getByRole("button", { name: "Change" }).click();
+  await expect(page.getByLabel("Step (lb)")).toHaveValue("5");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Start training" }).click();
+  await expect(page.getByRole("button", { name: "Start session" })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Start session" })).toBeVisible();
+  const loads = (await page.locator("main").innerText()).match(/\b\d+(\.\d+)? lb\b/g) ?? [];
+  for (const l of loads) {
+    const n = Number.parseFloat(l);
+    expect(n % 5, `${l} is on the 5 lb dial`).toBe(0);
+    expect(n).toBeLessThanOrEqual(50);
+  }
+});

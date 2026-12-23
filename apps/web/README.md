@@ -66,3 +66,7 @@ pnpm --filter @repcurve/web dev       # local dev server
 pnpm build:web && pnpm e2e            # build, then browser tests on an iPhone-sized viewport
 pnpm --filter @repcurve/web icons     # re-render the PNG icons from SVG
 ```
+
+## iPhone app (App Store)
+
+`pnpm build:ios` builds the Capacitor app in `ios/`. See [`docs/ios.md`](../../docs/ios.md) for the Mac steps.

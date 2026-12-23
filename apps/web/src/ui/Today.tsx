@@ -1,6 +1,10 @@
+import { notificationsAllowed } from "../platform/native";
+import { IS_NATIVE } from "../platform/runtime";
 import React, { useMemo, useState } from "react";
+import { mobilityMinutes } from "@repcurve/engine";
 import { loadUnitsFor } from "@repcurve/shared";
 import { ACTIVITY_NAME, cardioLabel, dayLabel, plural } from "../model/format";
+import { blockStatus, routinePlan, trainedFamilies } from "../model/mobility";
 import { contextFor, exerciseCount, isRegenerated, regenerateToday, timeChoices, todayPlan, weekSlots, weekStreak } from "../model/plan";
 import type { Core, SessionRecord } from "../model/types";
 import { backupDue } from "../platform/backupReminder";
@@ -17,6 +21,7 @@ import { ChallengeCard } from "./Trophies";
 import { badges, monthChallenge, RETURN_GAP_DAYS } from "../model/gamify";
 import { SessionGlyph, WeekStrip } from "./Week";
 import { SoreCheckCard } from "./SoreCheck";
+import { MobilityToday } from "./Mobility";
 
 const DAY_MS = 86_400_000;
 
@@ -45,7 +50,6 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
   const welcomeTip = useTip("today.welcome");
   const weekTip = useTip("today.week");
   const splitTip = useTip("today.split", plan.kind === "strength" && contextFor(core).split !== "full_body");
-  const benchmarkTip = useTip("today.benchmark");
   const timeTip = useTip("today.time");
   // Safari can clear a website's data after a week without a visit; a Home Screen app keeps it.
   const remindInstall = storage === "device" && isIOS() && canSuggestInstall() && history.some((r) => !r.skipped);
@@ -60,6 +64,14 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
     return next && next.progress && next.progress.have + 1 >= next.progress.need ? next.name : null;
   }, [away, history, core]);
   const streak = weekStreak(history, now);
+  // With a mobility block running: a shorter workout that leaves room for its session inside the usual time.
+  const mobilityFit = useMemo(() => {
+    const block = blockStatus(core, hour * 3_600_000);
+    if (!block || block.paused || block.reviewDue || minutes !== null) return null;
+    const session = mobilityMinutes(routinePlan(core, block.routine, block.level, trainedFamilies(core, history, hour * 3_600_000)));
+    const to = [...choices].reverse().find((m) => m + session <= usual);
+    return to === undefined ? null : { minutes: to, usual };
+  }, [core, history, hour, minutes, choices, usual]);
   const benchmarks = plan.kind === "strength" && [...plan.supersets.flatMap((s) => s.items)].some((p) => p.benchmarkSet);
 
   return (
@@ -72,7 +84,7 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
           <h1 className="title" ref={splitTip}>{plan.name}</h1>
           <p className="meta num">
             {plan.kind === "strength"
-              ? `~${Math.round(plan.estimatedMinutes)} min · ${plural(exerciseCount(plan), "exercise")}${plan.finisher ? " incl. core finisher" : ""}`
+              ? `about ${Math.round(plan.estimatedMinutes)} min · ${plural(exerciseCount(plan), "exercise")}${plan.finisher ? " incl. core finisher" : ""}`
               : `${plan.cardio?.totalMinutes ?? plan.budgetMinutes} min · ${cardioLabel(plan.cardio).toLowerCase()}`}
           </p>
         </div>
@@ -91,15 +103,6 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
         </div>
       ) : null}
 
-      <section className="card stack" style={{ gap: 14 }} ref={weekTip}>
-        <div className="spread">
-          <span className="eyebrow">This week</span>
-          {streak > 1 ? <span className="meta small num">{streak}-week streak</span> : null}
-        </div>
-        <WeekStrip slots={slots} />
-        {history.some((r) => !r.skipped) ? <ChallengeCard challenge={monthChallenge(history, core, now)} compact /> : null}
-      </section>
-
       {plan.deload ? (
         <div className="banner info">
           <b>Deload week</b>
@@ -115,34 +118,6 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
           Coming back after a break is the habit that matters most{returnBadge ? `, and finishing today earns the ${returnBadge} badge` : ""}.
         </div>
       ) : null}
-      {history.some((r) => !r.skipped) ? <ReminderPrompt core={core} /> : null}
-      {remindInstall ? (
-        <div className="banner adjust">
-          <b>Add RepCurve to your Home Screen</b>
-          In a Safari tab, your training can be cleared after a week without a visit. Installed, it stays. Tap Share, then Add to Home Screen (Settings shows how).
-        </div>
-      ) : null}
-      {remindBackup ? (
-        <div className="banner adjust">
-          <b>{remindBackup === "first" ? "Keep your progress safe" : "Time for a backup"}</b>
-          {remindBackup === "first"
-            ? "Your training is saved only on this phone. A backup takes one tap: save it to Files or iCloud Drive, and you can restore it on any device."
-            : "Your training is saved only on this device, and there's been a lot of it since the last backup."}
-          <div className="row-wrap" style={{ marginTop: 10 }}>
-            <BackupButton />
-          </div>
-        </div>
-      ) : null}
-      {plan.coverage?.map((n) => (
-        <div key={n} className="banner adjust"><b>Missing a movement</b>{n}</div>
-      ))}
-      {plan.notes?.map((n) => (
-        <div key={n} className="banner info"><b>{n.includes("on purpose") ? "Shorter on purpose" : "Short on room"}</b>{n}</div>
-      ))}
-      {benchmarks ? (
-        <div className="banner info" ref={benchmarkTip}><b>Benchmark session</b>The first set of each new exercise is a test set: as many good reps as you can, stopping with about two left. It sets your working weights.</div>
-      ) : null}
-
       {plan.kind === "cardio" && (plan.cardio?.options?.length ?? 0) > 1 ? (
         <div className="field">
           <span className="label">Activity</span>
@@ -195,6 +170,8 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
           className="btn primary big"
           onClick={() => {
             unlockAudio();
+            // App Store app: ask once for notifications, so a rest can call you back to a locked phone.
+            if (IS_NATIVE) void notificationsAllowed(true);
             dispatch({ type: "start", now: Date.now(), minutes });
           }}
         >
@@ -236,6 +213,51 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
           </button>
         )}
       </div>
+
+      {remindInstall ? (
+        <div className="banner adjust">
+          <b>Add RepCurve to your Home Screen</b>
+          In a Safari tab, your training can be cleared after a week without a visit. Installed, it stays. Tap Share, then Add to Home Screen (Settings shows how).
+        </div>
+      ) : null}
+      {remindBackup ? (
+        <div className="banner adjust">
+          <b>{remindBackup === "first" ? "Keep your progress safe" : "Time for a backup"}</b>
+          {remindBackup === "first"
+            ? "Your training is saved only on this phone. A backup takes one tap: save it to Files or iCloud Drive, and you can restore it on any device."
+            : "Your training is saved only on this device, and there's been a lot of it since the last backup."}
+          <div className="row-wrap" style={{ marginTop: 10 }}>
+            <BackupButton />
+          </div>
+        </div>
+      ) : null}
+      {plan.coverage?.map((n) => (
+        <div key={n} className="banner adjust"><b>Missing a movement</b>{n}</div>
+      ))}
+      {plan.notes?.map((n) => (
+        <div key={n} className="banner info"><b>{n.includes("on purpose") ? "Shorter on purpose" : "Short on room"}</b>{n}</div>
+      ))}
+      {benchmarks ? (
+        <div className="banner info"><b>Benchmark session</b>The first set of each new exercise is a test set: as many good reps as you can, stopping with about two left. It sets your working weights.</div>
+      ) : null}
+
+      <section className="card stack" style={{ gap: 14 }} ref={weekTip}>
+        <div className="spread">
+          <span className="eyebrow">This week</span>
+          {streak > 1 ? <span className="meta small num">{streak}-week streak</span> : null}
+        </div>
+        <WeekStrip slots={slots} />
+        {history.some((r) => !r.skipped) ? <ChallengeCard challenge={monthChallenge(history, core, now)} compact /> : null}
+      </section>
+
+      {history.some((r) => !r.skipped) ? <ReminderPrompt core={core} /> : null}
+      <MobilityToday
+        core={core}
+        history={history}
+        workout={{ name: plan.name, minutes: plan.kind === "strength" ? plan.estimatedMinutes : (plan.cardio?.totalMinutes ?? plan.budgetMinutes) }}
+        trainedToday={last !== undefined && new Date(last.finishedAt).toDateString() === new Date(now).toDateString()}
+        fit={mobilityFit ? { ...mobilityFit, apply: () => setTime(mobilityFit.minutes) } : null}
+      />
 
       {last ? (
         <section className="card flat">

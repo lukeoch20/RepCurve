@@ -1,5 +1,10 @@
+import { IS_NATIVE } from "../platform/runtime";
+import { ProSettings } from "./Pro";
+import { SUBSCRIPTION_ENABLED } from "../platform/subscription";
+import { healthAvailable, healthBodyWeightKg, healthOn, setHealthOn } from "../platform/healthSync";
 import React, { useEffect, useRef, useState } from "react";
-import { parseBackup } from "../model/backup";
+import { parseBackup, previewBackup } from "../model/backup";
+import { BackupPreviewList } from "./BackupPreview";
 import { clock } from "../model/format";
 import { routesText } from "../model/looks";
 import { EMPTY_DATA, REST_CHOICES, TRANSITION_CHOICES, type AppData, type Core, type SessionRecord } from "../model/types";
@@ -18,6 +23,17 @@ import { PrivacySettings } from "./Privacy";
 import { ErrorLogSettings } from "./ErrorLog";
 import { Lock, LookPreview, useLooks } from "./Looks";
 import { KnowsLink } from "./Knows";
+import { Disclaimer } from "./Disclaimer";
+
+const JUMPS: readonly [string, string][] = [
+  ["set-workout", "Workout"],
+  ["set-style", "Style"],
+  ["set-you", "You"],
+  ["set-reminders", "Reminders"],
+  ...(IS_NATIVE && SUBSCRIPTION_ENABLED ? ([["set-pro", "Subscription"]] as [string, string][]) : []),
+  ["set-data", "Your data"],
+  ["set-privacy", "Privacy"],
+];
 
 export function Settings(props: { core: Core; onEditSetup: () => void }): React.ReactElement {
   const { core } = props;
@@ -100,9 +116,20 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         <h1 className="title">Make it yours</h1>
       </header>
 
+      {/* A long page: jump straight to a section. */}
+      <nav className="row-wrap jump" aria-label="Settings sections">
+        {JUMPS.map(([id, label]) => (
+          <button key={id} type="button" className="chip" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+            {label}
+          </button>
+        ))}
+      </nav>
+
       {msg ? <div className={`banner ${msg.tone}`} role="status">{msg.text}</div> : null}
 
-      <section className="card stack">
+      <Disclaimer id="set-safety" />
+
+      <section className="card stack jump-target" id="set-workout">
         <h2 className="h3">Rest timer</h2>
         <div className="field">
           <span className="label">Rest after each round</span>
@@ -126,18 +153,18 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         </div>
         <p className="meta small">Sessions are planned around these, so longer rests mean fewer rounds in the same time.</p>
         <div>
-          <Toggle id="sound" label="Beep when rest is over" checked={s.sound} onChange={(sound) => dispatch({ type: "settings", settings: { sound } })} />
-          <Toggle id="awake" label="Keep the screen on during workouts" hint="Where your phone allows it" checked={s.keepAwake} onChange={(keepAwake) => dispatch({ type: "settings", settings: { keepAwake } })} />
-          <Toggle id="haptics" label="Vibrate when you finish a set" hint="On iPhone, a light tap (iOS 18 or newer)" checked={s.haptics} onChange={(haptics) => dispatch({ type: "settings", settings: { haptics } })} />
+          <Toggle id="sound" label="Beep when rest is over" {...(IS_NATIVE ? { hint: "With your phone locked, a notification sounds instead" } : {})} checked={s.sound} onChange={(sound) => dispatch({ type: "settings", settings: { sound } })} />
+          <Toggle id="awake" label="Keep the screen on during workouts" {...(IS_NATIVE ? {} : { hint: "Where your phone allows it" })} checked={s.keepAwake} onChange={(keepAwake) => dispatch({ type: "settings", settings: { keepAwake } })} />
+          <Toggle id="haptics" label={IS_NATIVE ? "Haptics" : "Vibrate when you finish a set"} hint={IS_NATIVE ? "A tap for each set, a tick on each notch, a buzz when rest is over" : "On iPhone, a light tap (iOS 18 or newer)"} checked={s.haptics} onChange={(haptics) => dispatch({ type: "settings", settings: { haptics } })} />
           <PatsToggle />
         </div>
       </section>
 
-      <StyleSettings history={data.history} core={core} />
+      <div className="jump-target" id="set-style"><StyleSettings history={data.history} core={core} /></div>
 
       <TipsSettings />
 
-      <section className="card stack">
+      <section className="card stack jump-target" id="set-you">
         <h2 className="h3">You and your equipment</h2>
         <div className="field">
           <span className="label">Body units</span>
@@ -155,9 +182,13 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
 
       <InstallCard />
 
-      <ReminderSettings core={core} />
+      <div className="jump-target" id="set-reminders"><ReminderSettings core={core} /></div>
 
-      <section className="card stack">
+      <HealthSettings core={core} />
+
+      <ProSettings />
+
+      <section className="card stack jump-target" id="set-data">
         <h2 className="h3">Your data</h2>
         <p className="meta">{where}</p>
         <div className="row-wrap">
@@ -169,6 +200,7 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
             e.target.value = "";
           }} />
         </div>
+        <p className="meta small">A backup is plain text with your body details, any areas you've flagged as sore and every session. Keep it to yourself: save it to your own files rather than sending it to anyone.</p>
         {backupText ? (
           <div className="stack">
             <p className="meta small">Copy this backup and keep it somewhere safe.</p>
@@ -208,7 +240,8 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         {pendingImport ? (
           <div className="banner adjust">
             <b>Replace everything with this backup?</b>
-            It has {pendingImport.history.length} sessions. What's here now will be replaced, and kept on this device so you can undo it.
+            <BackupPreviewList preview={previewBackup(pendingImport, data)} />
+            <p className="small" style={{ margin: "6px 0 0" }}>What's here now will be replaced, and kept on this device so you can undo it.</p>
             <div className="row" style={{ marginTop: 10 }}>
               <button type="button" className="btn" onClick={() => setPendingImport(null)}>Cancel</button>
               <button type="button" className="btn danger solid" onClick={() => {
@@ -222,7 +255,7 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         ) : null}
       </section>
 
-      <PrivacySettings />
+      <div className="jump-target" id="set-privacy"><PrivacySettings /></div>
       <ErrorLogSettings />
 
       <section className="card stack">
@@ -254,7 +287,6 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         )}
       </section>
 
-      <p className="meta small">RepCurve gives general fitness guidance, not medical advice. Stop any exercise that causes sharp or lasting pain.</p>
     </div>
   );
 }
@@ -320,6 +352,51 @@ function StyleSettings(props: { history: SessionRecord[]; core: Core }): React.R
           );
         })}
       </div>
+    </section>
+  );
+}
+
+/** Apple Health, in the App Store app: save each workout there, and read body weight from it. */
+function HealthSettings(props: { core: Core }): React.ReactElement | null {
+  const { dispatch } = useStore();
+  const [available, setAvailable] = useState(false);
+  const [on, setOn] = useState(healthOn);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    if (IS_NATIVE) void healthAvailable().then(setAvailable);
+  }, []);
+  if (!IS_NATIVE || !available) return null;
+  return (
+    <section className="card stack jump-target" id="set-health">
+      <h2 className="h3">Apple Health</h2>
+      <Toggle
+        id="health"
+        label="Save workouts to Apple Health"
+        hint="Each finished workout, with its time and estimated calories"
+        checked={on}
+        onChange={(v) =>
+          void setHealthOn(v).then((now) => {
+            setOn(now);
+            setMsg(v && !now ? "Health didn't allow it. You can allow RepCurve in the Health app → Profile → Apps." : null);
+          })
+        }
+      />
+      {on ? (
+        <button
+          type="button"
+          className="btn"
+          onClick={() =>
+            void healthBodyWeightKg().then((kg) => {
+              if (kg === null) return setMsg("No body weight in Apple Health yet.");
+              dispatch({ type: "setup", profile: { ...props.core.profile, bodyweightKg: kg }, equipment: props.core.equipment, ...(props.core.locations ? { locations: props.core.locations } : {}), now: Date.now() });
+              setMsg(`Body weight updated from Health: ${props.core.profile.units === "lb" ? `${Math.round(kg / 0.45359237)} lb` : `${Math.round(kg * 10) / 10} kg`}.`);
+            })
+          }
+        >
+          Use my weight from Health
+        </button>
+      ) : null}
+      {msg ? <span className="meta small" role="status">{msg}</span> : null}
     </section>
   );
 }
