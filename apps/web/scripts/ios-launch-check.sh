@@ -10,13 +10,18 @@ app="$1"
 shots="${2:-.}"
 id="com.repcurve.app"
 
-device="$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
-found = []
-for runtime, devices in json.load(sys.stdin)["devices"].items():
-    if "SimRuntime.iOS-" in runtime:
-        version = [int(n) for n in runtime.split("iOS-")[1].split("-")]
-        found += [(version, d["name"], d["udid"]) for d in devices if d["name"].startswith("iPhone")]
+# The plain model ("iPhone 17") on the newest iOS here.
+device="$(xcrun simctl list -j | python3 -c '
+import json, re, sys
+listed = json.load(sys.stdin)
+versions = {r["identifier"]: r["version"] for r in listed["runtimes"] if r.get("isAvailable") and r["name"].startswith("iOS")}
+found = [
+    ([int(n) for n in re.findall(r"\d+", versions[runtime])], d["name"], d["udid"])
+    for runtime, devices in listed["devices"].items() if runtime in versions
+    for d in devices if d.get("isAvailable") and re.fullmatch(r"iPhone \d+", d["name"])
+]
+if not found:
+    sys.exit("No plain iPhone simulator in: " + json.dumps({r: [d["name"] for d in ds] for r, ds in listed["devices"].items()}))
 version, name, udid = max(found)
 print(name, "on iOS", ".".join(map(str, version)), file=sys.stderr)
 print(udid)')"
