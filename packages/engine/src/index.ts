@@ -55,6 +55,8 @@ export { adviseNextSet } from "./advice.js";
 export type { SetAdvice } from "./advice.js";
 export { weeklyVolume, hardSets, MUSCLES, ceilingVolume, weeklyDeltHeads, deltHeadSets, isDeltRaise, DELT_HEADS } from "./volume.js";
 export type { DeltHead } from "./volume.js";
+export { BENCHMARK_MIN_AGE, benchmarkDelayWeeks, returnPlan } from "./care.js";
+export type { ReturnPlan } from "./care.js";
 export { startingLoadKg, repRangeFor, isLoaded } from "./loads.js";
 export { TARGET_RIR, defaultTargetReps } from "./prescribe.js";
 export { setSeconds, supersetSeconds, TRANSITION_SEC, RAMP_SET_SEC } from "./timing.js";

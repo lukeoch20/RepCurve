@@ -4,7 +4,7 @@ import { getExercise } from "@repcurve/exercises";
 import { loadUnitsFor, platesFor, plateText } from "@repcurve/shared";
 import type { Rir } from "@repcurve/shared";
 import { cheerFor, exerciseDone, type Cheer } from "../model/cheer";
-import { EFFORT_OPTIONS, clock, effortLabel, loadNumber, plural, repsUnit } from "../model/format";
+import { EFFORT_OPTIONS, clock, easeBackLeft, effortLabel, loadNumber, plural, repsUnit } from "../model/format";
 import { contextFor, exerciseCount } from "../model/plan";
 import { profileFor } from "../model/profile";
 import {
@@ -139,8 +139,10 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
         ) : null}
         {active.plan.comeback ? (
           <div className="banner info">
-            <b>Welcome back</b>
-            It's been a while, so today is a little lighter. Next session picks up from what you lift today.
+            <b>{active.plan.easeBack && !active.plan.easeBack.first ? "Easing back in" : "Welcome back"}</b>
+            {active.plan.easeBack
+              ? `${active.plan.easeBack.first ? "It's been a while, so weights are lighter and there's one set fewer." : "Same weights as your last sessions, with one set fewer."} ${easeBackLeft(active.plan.easeBack)}`
+              : "It's been a while, so today is a little lighter. Next session picks up from what you lift today."}
           </div>
         ) : null}
 
