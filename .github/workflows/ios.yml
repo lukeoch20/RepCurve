@@ -2,9 +2,12 @@ name: iOS release
 
 # Builds the iPhone app on a GitHub-hosted Mac, with no Mac or Xcode needed on anyone's desk.
 #
-#   simulator   Compiles the app for the iPhone simulator, unsigned. Runs on pull requests that
-#               touch the app, so Swift errors show up before merging. Uses no secrets.
-#   testflight  Builds, signs (Xcode cloud signing through the App Store Connect API key) and
+#   simulator   Compiles the app for the iPhone simulator, unsigned, then opens it there and checks
+#               its plugins and saved data (apps/web/scripts/ios-launch-check.sh). Runs on pull
+#               requests that touch the app, so problems show up before merging. Uses no secrets.
+#   tests       Every check a pull request gets (ci.yml), again on the exact code to upload.
+#   testflight  Only once the tests pass:
+#               Builds, signs (Xcode cloud signing through the App Store Connect API key) and
 #               uploads to TestFlight. Runs only on pushes to main and on manual runs (Actions >
 #               iOS release > Run workflow), never on pull requests, so code from outside the
 #               repository can never reach the signing secrets.
@@ -24,25 +27,27 @@ on:
       - ".github/workflows/ios.yml"
   workflow_dispatch:
 
+# Actions are pinned to a commit, as in ci.yml: this workflow holds the App Store key.
 permissions:
   contents: read
 
 env:
-  XCODE_VERSION: "26"
+  # Apple takes uploads only from Xcode 27 on from April 2027. A newer one has to be on GitHub's
+  # xcode-27 image (github.com/actions/runner-images, images/macos), and not a release candidate.
+  XCODE_VERSION: "27.1"
   WORKSPACE_DIR: apps/web/ios/App
 
 jobs:
   simulator:
     if: github.event_name == 'pull_request'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: ${{ env.XCODE_VERSION }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Choose Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
@@ -59,32 +64,40 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO \
             | tee "$RUNNER_TEMP/build.log" | xcbeautify --renderer github-actions
-      - uses: actions/upload-artifact@v4
+      - name: Open the app and check its plugins and saved data
+        timeout-minutes: 15
+        run: apps/web/scripts/ios-launch-check.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
-          name: simulator-build-log
-          path: ${{ runner.temp }}/build.log
+          name: simulator-logs
+          path: |
+            ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/launch-check.png
           retention-days: 7
 
-  testflight:
+  tests:
     if: github.event_name != 'pull_request'
-    runs-on: macos-26
+    uses: ./.github/workflows/ci.yml
+
+  testflight:
+    needs: tests
+    if: github.event_name != 'pull_request'
+    runs-on: xcode-27
     timeout-minutes: 60
     concurrency:
       group: ios-testflight
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: ${{ env.XCODE_VERSION }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Choose Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
       - name: Build the ios web assets and sync the Xcode project
         run: pnpm build:ios
 
@@ -211,7 +224,7 @@ jobs:
             --apiKey "$ASC_KEY_ID_CLEAN" --apiIssuer "$ASC_ISSUER_ID_CLEAN"
           echo "Uploaded build $GITHUB_RUN_NUMBER to App Store Connect. It shows in TestFlight after processing (5 to 30 minutes)." >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: testflight-logs

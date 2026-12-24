@@ -7,8 +7,18 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        keepOutOfBackups()
         return true
+    }
+
+    /// Library/NoCloud holds the body weight read from Apple Health (apps/web/src/store/nativeStore.ts),
+    /// which may not go to iCloud. The folder's name alone doesn't keep it out: this does.
+    private func keepOutOfBackups() {
+        guard var folder = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first?.appendingPathComponent("NoCloud", isDirectory: true) else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
     }
 
     func applicationWillResignActive(_ application: UIApplication) {

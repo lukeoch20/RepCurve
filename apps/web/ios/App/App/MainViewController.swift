@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import WebKit
 
 /// The app's web view, with RepCurve's own Swift plugins (in Plugins/) registered beside the npm ones.
 class MainViewController: CAPBridgeViewController {
@@ -7,5 +8,38 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(RepCurveHealthPlugin())
         bridge?.registerPluginInstance(RestActivityPlugin())
         bridge?.registerPluginInstance(RepCurveStorePlugin())
+        #if DEBUG
+        if let expected = ProcessInfo.processInfo.environment["REPCURVE_LAUNCH_CHECK"] { launchCheck(expecting: expected) }
+        #endif
     }
+
+    #if DEBUG
+    /// For apps/web/scripts/ios-launch-check.sh, in debug builds only: waits for the page to show
+    /// `expected`, then writes what it shows and which plugins answer to Library/Caches/launch-check.json.
+    private func launchCheck(expecting expected: String, triesLeft: Int = 90) {
+        let look = """
+        const text = document.getElementById("root")?.textContent ?? "";
+        const cap = window.Capacitor;
+        if (!cap?.nativePromise || (!text.includes(expected) && !last)) return "";
+        const ask = (plugin) => cap.nativePromise(plugin, "isAvailable", {}).then((r) => typeof r.available === "boolean", () => false);
+        return JSON.stringify({
+          found: text.includes(expected),
+          text: text.slice(0, 400),
+          plugins: (cap.PluginHeaders ?? []).map((p) => p.name),
+          answers: { RepCurveHealth: await ask("RepCurveHealth"), RestActivity: await ask("RestActivity") },
+        });
+        """
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self = self, let webView = self.webView else { return }
+            webView.callAsyncJavaScript(look, arguments: ["expected": expected, "last": triesLeft == 0], in: nil, in: .page) { result in
+                if case .success(let value) = result, let report = value as? String, !report.isEmpty {
+                    let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+                    try? report.write(to: caches.appendingPathComponent("launch-check.json"), atomically: true, encoding: .utf8)
+                } else if triesLeft > 0 {
+                    self.launchCheck(expecting: expected, triesLeft: triesLeft - 1)
+                }
+            }
+        }
+    }
+    #endif
 }
