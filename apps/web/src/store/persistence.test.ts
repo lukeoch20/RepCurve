@@ -249,6 +249,26 @@ describe("RC-29: device storage keeps one key per session", () => {
 
 // ------------------------------------------------------------------ two copies on one device
 
+describe("finishing a workout on this device", () => {
+  it("saves the training state, the workout and the end of it in one transaction", async () => {
+    const real = createStore("test-finish", "data");
+    let writes = 0;
+    const store: UseStore = (mode, fn) => {
+      if (mode === "readwrite") writes++;
+      return real(mode, fn);
+    };
+    const p = devicePersistence(store);
+    await p.load();
+    p.saveCore({ nextIndex: 1 } as unknown as Core);
+    p.saveActive(null);
+    p.saveRecord({ id: "a", index: 0, finishedAt: 1 } as unknown as SessionRecord);
+    await p.flush();
+    expect(writes).toBe(1);
+    const back = await devicePersistence(real).load();
+    expect([back.core?.nextIndex, back.active, back.history.length]).toEqual([1, null, 1]);
+  });
+});
+
 describe("two copies of the app on one device", () => {
   it("refuses a save from a copy that missed the other's latest, instead of rolling progress back", async () => {
     const store = createStore(`t-${Math.random()}`, "data");

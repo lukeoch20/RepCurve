@@ -1,6 +1,7 @@
-import { createStore, entries, get, promisifyRequest, set, del, type UseStore } from "idb-keyval";
+import { createStore, entries, get, promisifyRequest, type UseStore } from "idb-keyval";
 import { STORAGE_PREFIX, storageKey } from "../platform/channel";
 import { IS_NATIVE, insideClaude, useCapability } from "../platform/runtime";
+import { withoutHealthWeight } from "../model/healthWeight";
 import { EMPTY_DATA, type ActiveSession, type AppData, type Core, type SessionRecord } from "../model/types";
 
 export type StorageKind = "claude" | "device" | "memory";
@@ -389,25 +390,47 @@ export function devicePersistence(store: UseStore): Persistence {
    * didn't see the other's latest save is refused rather than rolling the training state back.
    */
   let rev = 0;
-  const writeCore = (core: Core | null) => () =>
-    store("readwrite", (os) => {
-      let stale = false;
-      const req = os.get(REV);
-      req.onsuccess = () => {
-        const current = Number(req.result ?? 0) || 0;
-        if (current !== rev) {
-          stale = true;
-          return;
-        }
-        if (core) os.put(plain(core), "core");
-        else os.delete("core");
-        os.put(current + 1, REV);
-      };
-      return promisifyRequest(os.transaction).then(() => {
-        if (stale) throw new ConflictError();
-        rev += 1;
+  /** Changes not saved yet, by key: the value, or null to remove it. */
+  let waiting = new Map<string, unknown>();
+  /**
+   * Saves everything waiting in one transaction. Finishing a workout changes the training state, the
+   * history and the workout under way: together, or a closed app could count it twice or lose it.
+   */
+  const commit = async (): Promise<void> => {
+    // Everything saved in the same step belongs together, so wait for the step to end.
+    await Promise.resolve();
+    const now = waiting;
+    if (now.size === 0) return;
+    waiting = new Map();
+    let stale = false;
+    const put = (os: IDBObjectStore, key: string, value: unknown) => void (value === null ? os.delete(key) : os.put(value, key));
+    try {
+      await inOneTransaction(store, (os) => {
+        for (const [key, value] of now) if (key !== "core") put(os, key, value);
+        if (!now.has("core")) return;
+        const req = os.get(REV);
+        req.onsuccess = () => {
+          const current = Number(req.result ?? 0) || 0;
+          if (current !== rev) {
+            stale = true;
+            return;
+          }
+          put(os, "core", now.get("core"));
+          os.put(current + 1, REV);
+        };
       });
-    });
+    } catch (e) {
+      // Tried again later, except where something newer is waiting by then.
+      waiting = new Map([...now, ...waiting]);
+      throw e;
+    }
+    if (stale) throw new ConflictError();
+    if (now.has("core")) rev += 1;
+  };
+  const change = (key: string, value: unknown): void => {
+    waiting.set(key, value === null ? null : plain(value));
+    writer.schedule("data", commit);
+  };
   return {
     kind: "device",
     warning: null,
@@ -434,13 +457,13 @@ export function devicePersistence(store: UseStore): Persistence {
       };
     },
     saveCore(core) {
-      writer.schedule("core", writeCore(core));
+      change("core", core && withoutHealthWeight(core));
     },
     saveActive(active) {
-      writer.schedule("active", () => (active ? set("active", plain(active), store) : del("active", store)));
+      change("active", active);
     },
     saveRecord(record) {
-      writer.schedule(RECORD + record.id, () => set(RECORD + record.id, plain(record), store));
+      change(RECORD + record.id, record);
     },
     async replaceAll(data) {
       await writer.flush();
@@ -453,6 +476,8 @@ export function devicePersistence(store: UseStore): Persistence {
         os.put(next, REV);
       });
       rev = next;
+      // Anything still waiting was a change to the data just replaced.
+      waiting = new Map();
     },
     flush: () => writer.flush(),
     onError(fn) {
@@ -528,7 +553,7 @@ export async function openPersistence(): Promise<Persistence> {
         const store = createStore(STORAGE_PREFIX, "data");
         return devicePersistence(store).load();
       };
-      return nativePersistence(fs, STORAGE_PREFIX, legacy);
+      return nativePersistence(fs, STORAGE_PREFIX, legacy, await capacitorFs(false));
     } catch {
       // fall through to the web view's own storage
     }

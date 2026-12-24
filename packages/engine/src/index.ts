@@ -12,6 +12,7 @@ export {
   buildProfile,
   applyProfile,
   markCaution,
+  areaName,
   cautionAreasFor,
   cautionFor,
   swapSticks,

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { alternativesFor, cautionAreasFor, needsRampSet, prescriptionsOf, swapSticks, type Prescription, type SwapReason } from "@repcurve/engine";
+import { alternativesFor, areaName, cautionAreasFor, needsRampSet, prescriptionsOf, swapSticks, type Prescription, type SwapReason } from "@repcurve/engine";
 import { getExercise } from "@repcurve/exercises";
 import { loadUnitsFor, platesFor, plateText } from "@repcurve/shared";
 import type { Rir } from "@repcurve/shared";
@@ -378,9 +378,9 @@ function ExerciseBlock(props: {
       </div>
       {p.painCheck && logged.length === 0 && !skipped && !painChecked ? (
         <div className="banner adjust" role="status">
-          <b>{p.caution ? `Your ${p.caution.toLowerCase()} hurt recently` : "Last time this hurt"}</b>
+          <b>{p.caution ? `Your ${areaName(p.caution)} hurt recently` : "Last time this hurt"}</b>
           {p.caution
-            ? `This one works your ${p.caution.toLowerCase()} too. How does it feel today? Go ahead only if it's fine at rest and moving it gently without weight doesn't hurt. It's held steady until your ${p.caution.toLowerCase()} has had a couple of pain-free sessions.`
+            ? `This one works your ${areaName(p.caution)} too. How does it feel today? Go ahead only if it's fine at rest and moving it gently without weight doesn't hurt. It's held steady until your ${areaName(p.caution)} has had a couple of pain-free sessions.`
             : "How does it feel today? Go ahead only if it's fine at rest and moving it gently without weight doesn't hurt. It's kept a step lighter either way."}
           <div className="row-wrap" style={{ marginTop: 10 }}>
             <button type="button" className="btn small" onClick={() => setPainChecked(true)}>Feels fine</button>
@@ -717,7 +717,7 @@ function SwapSheet(props: { core: Core; active: ActiveSession; p: Prescription; 
   );
   // Options that spare a recently painful area come first; the others are marked.
   const alts = alternativesFor(props.p, ctx, inSession, reason, profile);
-  const areasOf = (id: string) => cautionAreasFor(profile, id).map((a) => a.toLowerCase());
+  const areasOf = (id: string) => cautionAreasFor(profile, id).map(areaName);
   const allLoadCaution = alts.length > 0 && alts.every((e) => areasOf(e.id).length > 0);
   const pickReason = (r: SwapReason) => {
     setReason(r);

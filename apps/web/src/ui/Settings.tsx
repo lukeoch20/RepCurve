@@ -388,13 +388,16 @@ function HealthSettings(props: { core: Core }): React.ReactElement | null {
           onClick={() =>
             void healthBodyWeightKg().then((kg) => {
               if (kg === null) return setMsg("No body weight in Apple Health yet.");
-              dispatch({ type: "setup", profile: { ...props.core.profile, bodyweightKg: kg }, equipment: props.core.equipment, ...(props.core.locations ? { locations: props.core.locations } : {}), now: Date.now() });
+              dispatch({ type: "healthWeight", kg });
               setMsg(`Body weight updated from Health: ${props.core.profile.units === "lb" ? `${Math.round(kg / 0.45359237)} lb` : `${Math.round(kg * 10) / 10} kg`}.`);
             })
           }
         >
           Use my weight from Health
         </button>
+      ) : null}
+      {props.core.healthWeight ? (
+        <p className="meta small">Your weight is from Apple Health. It stays on this iPhone, out of iCloud and backups, so on a new iPhone tap the button again.</p>
       ) : null}
       {msg ? <span className="meta small" role="status">{msg}</span> : null}
     </section>

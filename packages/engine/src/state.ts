@@ -3,7 +3,7 @@ import { prevOwnedLoad, roundDownToOwned } from "@repcurve/shared";
 import type { Exercise, SetLog, TrainingLevel } from "@repcurve/shared";
 import { BENCHMARK_MIN_AGE, returnPlan } from "./care.js";
 import type { EngineContext } from "./context.js";
-import { cautionAreasFor, markCaution, type TrainingProfile } from "./profile.js";
+import { areaName, cautionAreasFor, markCaution, type TrainingProfile } from "./profile.js";
 import { isLoaded, repRangeFor, startingLoadKg } from "./loads.js";
 import {
   calibrate,
@@ -510,7 +510,7 @@ export function recordSession(state: TrainingState, session: SessionPlan, logs: 
       if (!pain) {
         result = { ...result, next: { ...result.next, painCheck: false }, performed: { ...result.performed, painCheck: false } };
         if (result.action === "hold" && result.reason.startsWith("Pain-free")) {
-          result.reason = `Felt fine. Held steady while your ${p.caution.toLowerCase()} settles.`;
+          result.reason = `Felt fine. Held steady while your ${areaName(p.caution)} settles.`;
         }
       }
       action = result.action;

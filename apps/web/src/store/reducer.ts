@@ -3,6 +3,7 @@ import { findRoutine } from "@repcurve/exercises";
 import type { Equipment, Muscle, Profile } from "@repcurve/shared";
 import { addActivity, removeActivity } from "../model/activity";
 import { atLocation } from "../model/equipment";
+import { SAME_WEIGHT_KG, withHealthWeight } from "../model/healthWeight";
 import {
   anotherRound,
   endBlock,
@@ -92,6 +93,8 @@ export type Action =
   /** "Still sore?" before the next session: `level` for the groups picked out of those asked about. */
   | { type: "soreness"; asked: Muscle[]; level: SoreLevel; picked: Muscle[]; now: number }
   /** Corrections on the "What RepCurve knows" screen. */
+  /** Body weight read from Apple Health, kept apart from what's saved (model/healthWeight.ts). */
+  | { type: "healthWeight"; kg: number }
   | { type: "cautionFine"; area: string; now: number }
   | { type: "forgetSwaps"; exerciseId: string; now: number }
   | { type: "retest"; exerciseId: string }
@@ -188,8 +191,15 @@ export function reducer(s: AppState, a: Action): AppState {
         // The place being trained at keeps the equipment just saved.
         nextCore.locations = { ...locations, [locations.at]: equipment };
       }
+      // Another weight typed in replaces the one from Apple Health; the same one shown rounded doesn't.
+      if (core?.healthWeight) {
+        if (Math.abs(a.profile.bodyweightKg - core.profile.bodyweightKg) < SAME_WEIGHT_KG) nextCore.profile = { ...nextCore.profile, bodyweightKg: core.profile.bodyweightKg };
+        else delete nextCore.healthWeight;
+      }
       return { ...s, data: { ...s.data, core: nextCore } };
     }
+    case "healthWeight":
+      return core ? { ...s, data: { ...s.data, core: withHealthWeight(core, a.kg) } } : s;
     case "location": {
       if (!core?.locations || active) return s;
       const here = atLocation(core.locations, a.at);

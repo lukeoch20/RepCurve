@@ -560,7 +560,8 @@ export function finishSession(active: ActiveSession, core: Core, now: number, ca
   let state = core.state;
   let changes: ExerciseChange[] = [];
   const plan = withSkippedSets(active);
-  if (active.plan.kind === "strength") {
+  // A workout the training state has already counted (the app closed while finishing it) isn't counted twice.
+  if (active.plan.kind === "strength" && active.index >= core.nextIndex) {
     // Added sets aren't judged, and exercises done while very sore, or with a set skipped, are held at their weight.
     const result = recordSessionWithExtras(core.state, plan, active.sets, contextFor(core), recordSoreSession);
     state = result.state;

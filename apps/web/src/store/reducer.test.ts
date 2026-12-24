@@ -1,8 +1,10 @@
 import type { Equipment, Profile } from "@repcurve/shared";
 import { describe, expect, it } from "vitest";
+import { exportBackup } from "../model/backup";
 import { dayLabel } from "../model/format";
 import { nextUp } from "../model/session";
 import { INITIAL, reducer, safeReducer, type AppState } from "./reducer";
+import { syncReminders, withoutFinished } from "./useAppStore";
 
 const profile: Profile = {
   sex: "male", age: 33, heightCm: 178, bodyweightKg: 84, trainingHistory: "never", goal: "both",
@@ -140,5 +142,56 @@ describe("L2: an action that fails changes nothing", () => {
   it("carries on as usual for actions that work", () => {
     const s = safeReducer(safeReducer(broken(), { type: "start", now: T0, minutes: null }), { type: "settings", settings: { restSec: 90 } });
     expect(s.data.core!.settings.restSec).toBe(90);
+  });
+});
+
+describe("a body weight from Apple Health", () => {
+  const start = () => reducer(reducer(loaded(), { type: "setup", profile, equipment, now: T0 }), { type: "healthWeight", kg: 80.4 });
+  it("is used for training but left out of backups", () => {
+    const s = start();
+    expect(s.data.core!.profile.bodyweightKg).toBe(80.4);
+    expect(exportBackup(s.data, T0)).not.toMatch(/80\.4|healthWeight/);
+    expect(JSON.parse(exportBackup(s.data, T0)).core.profile.bodyweightKg).toBe(84);
+  });
+  it("stays through other setup changes, until another weight is typed", () => {
+    const kept = reducer(start(), { type: "setup", profile: { ...profile, bodyweightKg: 80, age: 34 }, equipment, now: T0 });
+    expect([kept.data.core!.profile.bodyweightKg, kept.data.core!.healthWeight]).toEqual([80.4, { typedKg: 84 }]);
+    const typed = reducer(start(), { type: "setup", profile: { ...profile, bodyweightKg: 82 }, equipment, now: T0 });
+    expect([typed.data.core!.profile.bodyweightKg, typed.data.core!.healthWeight]).toEqual([82, undefined]);
+  });
+});
+
+describe("a workout the app closed in the middle of finishing", () => {
+  const finishing = () => {
+    let s = reducer(loaded(), { type: "setup", profile, equipment, now: T0 });
+    s = reducer(s, { type: "start", now: T0, minutes: null });
+    s = reducer(s, { type: "log", ref: nextUp(s.data.active!)!, values: { loadKg: 9.07, reps: 10, rir: 2 }, now: T0 + 60_000 });
+    return { before: s.data, after: reducer(s, { type: "finish", now: T0 + 600_000 }).data };
+  };
+  it("is done when it was counted, and goes back to finish when it wasn't", () => {
+    const { before, after } = finishing();
+    expect(withoutFinished({ ...after, active: before.active })).toEqual(after);
+    expect(withoutFinished({ ...before, history: after.history })).toEqual(before);
+    expect(withoutFinished(before)).toBe(before);
+  });
+  it("doesn't progress twice when only the training state was saved", () => {
+    const { before, after } = finishing();
+    const again = reducer({ ...loaded(), data: { ...before, core: after.core } }, { type: "finish", now: T0 + 700_000 });
+    expect(again.data.core!.state).toEqual(after.core!.state);
+    expect([again.data.core!.nextIndex, again.data.history.length]).toEqual([1, 1]);
+  });
+});
+
+describe("training reminders after a restore or a reset", () => {
+  const calls: unknown[] = [];
+  const schedule = (ok: boolean) => async (r: unknown, m: number) => (calls.push([r, m]), ok);
+  const reminders = { days: [1, 3], time: "07:00" };
+  it("are set to what was restored, turned off by a reset, and shown as off when not allowed", async () => {
+    const core = reducer(loaded(), { type: "setup", profile, equipment, now: T0 }).data.core!;
+    const withThem = { ...core, settings: { ...core.settings, reminders } };
+    expect(await syncReminders(withThem, schedule(true))).toBe(true);
+    expect(await syncReminders(withThem, schedule(false))).toBe(false);
+    expect(await syncReminders(null, schedule(false))).toBe(true);
+    expect(calls).toEqual([[reminders, 20], [reminders, 20], [null, 0]]);
   });
 });

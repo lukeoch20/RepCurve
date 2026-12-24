@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { migrateData, savedByNewerVersion } from "../model/migrate";
-import { DATA_VERSION, EMPTY_DATA, type AppData } from "../model/types";
+import { DATA_VERSION, EMPTY_DATA, type AppData, type Core } from "../model/types";
 import { logCrash } from "../platform/crashLog";
+import { scheduleReminders } from "../platform/native";
+import { IS_NATIVE } from "../platform/runtime";
 import { loadMobilitySession, saveMobilitySession } from "../platform/mobilitySession";
 import { isStorageFull, memoryPersistence, openPersistence, STORAGE_FULL, type Damage, type Loaded, type Persistence, type StorageKind } from "./persistence";
 import { INITIAL, safeReducer, type Action, type AppState } from "./reducer";
@@ -49,7 +51,7 @@ export function useAppStore(): AppStore {
 
   /** Bring loaded data up to date, noting anything saved that couldn't be read. */
   const take = useCallback((raw: Loaded): AppData => {
-    const data = migrateData(raw);
+    const data = withoutFinished(migrateData(raw));
     // Readable as a file but not as a setup (migrate gave up on it) counts as damaged too.
     const damage: Damage = { ...raw.damage };
     if (raw.core && !data.core) damage.core = { text: JSON.stringify(raw.core) };
@@ -187,6 +189,11 @@ export function useAppStore(): AppStore {
           dispatch({ type: "loaded", data });
         });
       }
+      // The iPhone holds the reminders itself, so they follow what was restored, or go with a reset.
+      if (IS_NATIVE && !(await syncReminders(saved.current.core))) {
+        dispatch({ type: "settings", settings: {}, drop: ["reminders"] });
+        setNotice("Notifications are off for RepCurve, so the reminders in that backup aren't on. Allow them in the iPhone's Settings, then turn reminders on again here.");
+      }
     },
     [reload],
   );
@@ -230,6 +237,22 @@ export function useStore(): AppStore {
   const s = React.useContext(StoreContext);
   if (!s) throw new Error("StoreContext missing");
   return s;
+}
+
+/**
+ * A workout still under way although it's in the history: the app closed while finishing it. Counted
+ * already, it's done; not counted yet, it's put back so finishing it again counts it once.
+ */
+export function withoutFinished(data: AppData): AppData {
+  const { core, active, history } = data;
+  if (!core || !active || !history.some((r) => r.id === active.id)) return data;
+  return core.nextIndex > active.index ? { ...data, active: null } : { ...data, history: history.filter((r) => r.id !== active.id) };
+}
+
+/** Training-day notifications to match the settings just loaded, or the setting off when they're not allowed. */
+export async function syncReminders(core: Core | null, schedule = scheduleReminders): Promise<boolean> {
+  const r = core?.settings.reminders ?? null;
+  return (await schedule(r, core?.profile.minutesPerSession ?? 0)) || r === null;
 }
 
 /** What to say about workouts that couldn't be read. A lost setup gets its own screen. */

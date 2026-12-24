@@ -243,6 +243,7 @@ export function migrateCore(c: unknown): Core | null {
     startedAt,
     nextIndex,
   };
+  if (!isObj(c["healthWeight"]) || !isNum(c["healthWeight"]["typedKg"])) delete core.healthWeight;
   delete core.activities;
   delete core.locations;
   delete core.positionOffset;
