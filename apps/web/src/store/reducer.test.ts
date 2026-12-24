@@ -69,6 +69,17 @@ describe("reducer: a session from setup to finish", () => {
   });
 });
 
+describe("reducer: setting up again after the setup was lost", () => {
+  it("starts the programme over without reusing the numbers of sessions already logged", () => {
+    const old = [0, 1, 2].map((index) => ({ id: `r${index}`, index, kind: "strength", finishedAt: T0 + index }) as AppState["data"]["history"][number]);
+    const start = reducer(INITIAL, { type: "loaded", data: { core: null, active: null, history: old } });
+    const s = reducer(start, { type: "setup", profile, equipment, now: T0 });
+    expect(s.data.history).toHaveLength(3);
+    expect(s.data.core!.nextIndex).toBe(3);
+    expect(s.data.core!.nextIndex + s.data.core!.positionOffset!).toBe(0);
+  });
+});
+
 describe("dayLabel", () => {
   it("names today, yesterday, weekdays, then dates", () => {
     const now = new Date(2026, 9, 7, 9).getTime();

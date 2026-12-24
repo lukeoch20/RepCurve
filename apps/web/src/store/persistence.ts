@@ -5,11 +5,22 @@ import { EMPTY_DATA, type ActiveSession, type AppData, type Core, type SessionRe
 
 export type StorageKind = "claude" | "device" | "memory";
 
+/** Saved data that is there but can't be read, found while loading. */
+export interface Damage {
+  /** The setup and training state can't be read. `text` is what the file holds, when it opens at all. */
+  core?: { text: string | null };
+  /** Some finished sessions are missing from the loaded history. */
+  sessions?: boolean;
+  /** The workout under way is lost. */
+  active?: boolean;
+}
+export type Loaded = AppData & { damage?: Damage };
+
 export interface Persistence {
   kind: StorageKind;
   /** Set when data is not going where the user expects (e.g. memory only). Shown until reload. */
   warning: string | null;
-  load(): Promise<AppData>;
+  load(): Promise<Loaded>;
   saveCore(core: Core | null): void;
   saveActive(active: ActiveSession | null): void;
   saveRecord(record: SessionRecord): void;

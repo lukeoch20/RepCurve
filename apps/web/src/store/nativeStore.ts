@@ -11,14 +11,17 @@
  * Each file is written to `name.tmp` first and then moved into place, so a crash mid-write
  * leaves the old or the new version, never half of one. A restore writes a complete `next/`
  * folder, marks it complete, then swaps it in; load finishes or undoes an interrupted swap.
+ *
+ * A file that can't be read is never written over: it's kept beside `data` as `damaged-<name>`
+ * (the latest one of each name) until a reset, and load says what is missing.
  */
 import type { ActiveSession, AppData, Core, SessionRecord } from "../model/types";
 import { EMPTY_DATA } from "../model/types";
-import { Writer, type Persistence } from "./persistence";
+import { Writer, type Damage, type Persistence } from "./persistence";
 
 /** The file operations this needs, so tests can run it against memory. Paths use "/". */
 export interface Fs {
-  /** The file's text, or null when it doesn't exist. */
+  /** The file's text, or null when it doesn't exist. Rejects when it's there but can't be opened. */
   read(path: string): Promise<string | null>;
   /** Writes a file, creating parent folders. */
   write(path: string, text: string): Promise<void>;
@@ -48,18 +51,40 @@ async function writeAtomic(fs: Fs, path: string, text: string): Promise<void> {
   await fs.rename(`${path}.tmp`, path);
 }
 
-/** A file's text, falling back to a finished `.tmp` left when the app died between remove and rename. */
-async function readSafe(fs: Fs, path: string): Promise<string | null> {
-  return (await fs.read(path)) ?? (await fs.read(`${path}.tmp`));
-}
+type Found<T> =
+  | { state: "ok"; value: T }
+  | { state: "missing" }
+  /** Opened, but not usable data. */
+  | { state: "damaged"; text: string }
+  /** There, but it wouldn't open, which may pass. */
+  | { state: "unopened" };
 
-function parse<T>(text: string | null): T | null {
-  if (text === null) return null;
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    return null;
+const isObject = (x: unknown): x is object => typeof x === "object" && x !== null && !Array.isArray(x);
+
+/**
+ * A file's contents, falling back to the `.tmp` left when the app died between remove and rename,
+ * or when the file itself can't be used.
+ */
+async function readFile<T>(fs: Fs, path: string, valid: (x: unknown) => boolean): Promise<Found<T>> {
+  let worst: Found<T> = { state: "missing" };
+  for (const p of [path, `${path}.tmp`]) {
+    let text: string | null;
+    try {
+      text = await fs.read(p);
+    } catch {
+      if (worst.state === "missing") worst = { state: "unopened" };
+      continue;
+    }
+    if (text === null) continue;
+    try {
+      const value: unknown = JSON.parse(text);
+      if (valid(value)) return { state: "ok", value: value as T };
+    } catch {
+      // not JSON
+    }
+    if (worst.state === "missing") worst = { state: "damaged", text };
   }
+  return worst;
 }
 
 /** Finish a restore that was swapped in part way, or drop one that never finished writing. */
@@ -94,7 +119,26 @@ export function nativePersistence(fs: Fs, root: string, legacy?: () => Promise<A
   /** Sessions by shard, as last loaded or saved, so a shard can be rewritten whole. */
   let shards = new Map<number, Map<string, SessionRecord>>();
 
-  const writeShard = (n: number) => () => writeAtomic(fs, `${data}/${shardName(n)}`, plain([...(shards.get(n)?.values() ?? [])]));
+  /** Files in `data` that couldn't be read, by name: moved aside before anything is written there. */
+  const unread = new Set<string>();
+
+  const setAside = async (name: string, from = data): Promise<void> => {
+    if (!unread.has(name)) return;
+    const kept = `${root}/damaged-${name}`;
+    const file = (await fs.exists(`${from}/${name}`)) ? `${from}/${name}` : `${from}/${name}.tmp`;
+    if (await fs.exists(file)) {
+      await fs.remove(kept);
+      await fs.rename(file, kept);
+    }
+    unread.delete(name);
+  };
+  const save = async (name: string, text: string | null): Promise<void> => {
+    await setAside(name);
+    if (text !== null) return writeAtomic(fs, `${data}/${name}`, text);
+    await fs.remove(`${data}/${name}`);
+  };
+
+  const writeShard = (n: number) => () => save(shardName(n), plain([...(shards.get(n)?.values() ?? [])]));
 
   const replaceAll = async (next: AppData): Promise<void> => {
     await writer.flush();
@@ -105,6 +149,14 @@ export function nativePersistence(fs: Fs, root: string, legacy?: () => Promise<A
     // The swap: until `data` is back in place, load() restores whichever copy is complete.
     if (await fs.exists(data)) await fs.rename(data, `${root}/old`);
     await fs.rename(dir, data);
+    if (next.core || next.history.length > 0) {
+      // Best effort: the new data is already in place.
+      for (const name of [...unread]) await setAside(name, `${root}/old`).catch(() => {});
+    } else {
+      // A reset deletes everything, kept damaged files included.
+      for (const name of ["core.json", "active.json", ...Array.from({ length: SHARDS }, (_, n) => shardName(n))]) await fs.remove(`${root}/damaged-${name}`);
+    }
+    unread.clear();
     await fs.remove(`${root}/old`);
     await fs.remove(`${data}/complete`);
     shards = new Map();
@@ -125,26 +177,50 @@ export function nativePersistence(fs: Fs, root: string, legacy?: () => Promise<A
         await replaceAll(start);
         return start;
       }
-      const core = parse<Core>(await readSafe(fs, `${data}/core.json`));
-      const active = parse<ActiveSession>(await readSafe(fs, `${data}/active.json`));
+      unread.clear();
+      const damage: Damage = {};
+      const read = async <T,>(name: string, valid: (x: unknown) => boolean): Promise<Found<T>> => {
+        const f = await readFile<T>(fs, `${data}/${name}`, valid);
+        if (f.state === "damaged" || f.state === "unopened") unread.add(name);
+        return f;
+      };
+      // Moved aside straight away, so it's reported once. A file that wouldn't open is left for the
+      // next launch to try, and the setup's file until the person decides what to do.
+      const report = async (name: string, f: Found<unknown>) => {
+        if (f.state === "damaged") await setAside(name).catch(() => {});
+        return f.state === "damaged" || f.state === "unopened";
+      };
+
+      const c = await read<Core>("core.json", isObject);
+      if (c.state === "damaged") damage.core = { text: c.text };
+      else if (c.state === "unopened") damage.core = { text: null };
+      const a = await read<ActiveSession>("active.json", isObject);
+      if (await report("active.json", a)) damage.active = true;
       shards = new Map();
       const history: SessionRecord[] = [];
       for (let n = 0; n < SHARDS; n++) {
-        const records = parse<SessionRecord[]>(await readSafe(fs, `${data}/${shardName(n)}`)) ?? [];
+        const f = await read<SessionRecord[]>(shardName(n), Array.isArray);
+        if (await report(shardName(n), f)) damage.sessions = true;
         const m = new Map<string, SessionRecord>();
-        for (const r of records) {
+        for (const r of f.state === "ok" ? f.value : []) {
+          if (!isObject(r)) continue;
           m.set(r.id, r);
           history.push(r);
         }
         if (m.size > 0) shards.set(n, m);
       }
-      return { core, active, history: history.sort((a, b) => a.index - b.index || a.finishedAt - b.finishedAt) };
+      return {
+        core: c.state === "ok" ? c.value : null,
+        active: a.state === "ok" ? a.value : null,
+        history: history.sort((x, y) => x.index - y.index || x.finishedAt - y.finishedAt),
+        ...(damage.core || damage.active || damage.sessions ? { damage } : {}),
+      };
     },
     saveCore(core) {
-      writer.schedule("core", () => (core ? writeAtomic(fs, `${data}/core.json`, plain(core)) : fs.remove(`${data}/core.json`)));
+      writer.schedule("core", () => save("core.json", core ? plain(core) : null));
     },
     saveActive(active) {
-      writer.schedule("active", () => (active ? writeAtomic(fs, `${data}/active.json`, plain(active)) : fs.remove(`${data}/active.json`)));
+      writer.schedule("active", () => save("active.json", active ? plain(active) : null));
     },
     saveRecord(record) {
       const n = shardOf(record.id);
@@ -179,7 +255,9 @@ export async function capacitorFs(): Promise<Fs> {
       try {
         const r = await Filesystem.readFile({ path, directory, encoding: Encoding.UTF8 });
         return typeof r.data === "string" ? r.data : await r.data.text();
-      } catch {
+      } catch (e) {
+        // Missing, unless iOS says the file is there: then it couldn't be opened, which isn't the same.
+        if ((e as { code?: unknown } | null)?.code !== "OS-PLUG-FILE-0008" && (await exists(path))) throw e;
         return null;
       }
     },

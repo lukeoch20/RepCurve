@@ -199,7 +199,11 @@ export function editSet(active: ActiveSession, slot: string, setIndex: number, v
   if (v.painFlag === true) updated.painFlag = true;
   else if (v.painFlag === false) delete updated.painFlag;
   const sets = active.sets.map((s) => (s === existing ? updated : s));
-  return { ...active, sets, ...coach(active, slot, sets, core) };
+  // Newly flagged: the exercise stops for today, as with "It hurt" while logging. A later edit
+  // of the same set doesn't stop it again once the person has undone the skip.
+  const stops = v.painFlag === true && !existing.painFlag && !active.skippedSlots.includes(slot);
+  const next: ActiveSession = { ...active, sets, ...coach(active, slot, sets, core) };
+  return stops ? retarget({ ...next, skippedSlots: [...active.skippedSlots, slot] }) : next;
 }
 
 /** Where a flagged set hurt, for the record and for spotting a pattern later. */
