@@ -1,4 +1,5 @@
 import {
+  BENCHMARK_MIN_AGE,
   applyProfile,
   bringBack,
   buildProfile,
@@ -58,7 +59,7 @@ export function forgetSwaps(core: Core, history: SessionRecord[], exerciseId: st
 
 /** Re-test an exercise's working weight: its next session starts with a benchmark set. */
 export function retest(core: Core, exerciseId: string): Core {
-  if (!core.state.exercises[exerciseId]) return core;
+  if (!core.state.exercises[exerciseId] || core.profile.age < BENCHMARK_MIN_AGE) return core;
   const o = core.profileOverrides ?? {};
   const state = resetWorkingWeight(core.state, exerciseId);
   // Re-tests already done (calibrated again) are dropped as new ones are added.

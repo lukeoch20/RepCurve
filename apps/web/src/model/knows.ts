@@ -5,6 +5,7 @@ import {
   PROMOTION_SESSIONS,
   SORE_GROUP_NAME,
   volumeTarget,
+  BENCHMARK_MIN_AGE,
   type ExerciseChange,
 } from "@repcurve/engine";
 import { findExercise } from "@repcurve/exercises";
@@ -125,14 +126,14 @@ export function whatRepCurveKnows(core: Core, history: SessionRecord[], now: num
       const e = findExercise(p.exerciseId)!;
       const reps = e.loadType === "time" ? `${p.targetReps} s` : `${p.targetReps} reps`;
       const load = p.loadKg !== null ? `${loadText(p.loadKg, e.loadType, units)} × ` : "";
-      const isRetesting = retesting.has(p.exerciseId);
+      const isRetesting = retesting.has(p.exerciseId) || p.retest === true;
       return {
         exerciseId: p.exerciseId,
         name: e.name,
         now: `${load}${reps}${e.unilateral ? " per side" : ""} · range ${p.repRange[0]}–${p.repRange[1]}`,
         trend: isRetesting ? "Re-testing on your next full session" : (TREND[lastChange.get(p.exerciseId)?.action ?? "hold"] ?? "Holding steady"),
         retesting: isRetesting,
-        canRetest: e.loadType !== "time" && !isRetesting,
+        canRetest: e.loadType !== "time" && !isRetesting && core.profile.age >= BENCHMARK_MIN_AGE,
       };
     });
 

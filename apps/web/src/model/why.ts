@@ -77,7 +77,13 @@ export function whyThisLoad(p: Prescription, active: ActiveSession, history: Ses
     lines.push(because(last.change, p.loadType));
   }
   if (active.plan.deload) lines.push("Deload week: a step lighter and one set fewer while you recover.");
-  else if (active.plan.comeback) lines.push("Welcome back: a step lighter after the break.");
+  else if (active.plan.easeBack) {
+    lines.push(
+      active.plan.easeBack.first
+        ? `Welcome back: about ${Math.round(active.plan.easeBack.cut * 100)}% lighter after the break, where your equipment allows, and one set fewer.`
+        : "Easing back in after the break: the weight stays put and there's one set fewer.",
+    );
+  } else if (active.plan.comeback) lines.push("Welcome back: a step lighter after the break.");
   else if (last && p.loadKg !== null && last.change.next.loadKg !== null && Math.abs(p.loadKg - last.change.next.loadKg) > 1e-6) {
     lines.push(`${fmt(p.loadKg)} is the nearest your equipment allows.`);
   }
