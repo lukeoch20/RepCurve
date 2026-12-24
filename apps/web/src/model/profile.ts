@@ -1,6 +1,6 @@
 import {
-  BENCHMARK_MIN_AGE,
   applyProfile,
+  benchmarkAllowed,
   bringBack,
   buildProfile,
   clearPainChecks,
@@ -10,6 +10,7 @@ import {
   type SessionPlan,
   type TrainingProfile,
 } from "@repcurve/engine";
+import { findExercise } from "@repcurve/exercises";
 import type { Core, SessionRecord } from "./types";
 
 const DAY_MS = 86_400_000;
@@ -57,9 +58,15 @@ export function forgetSwaps(core: Core, history: SessionRecord[], exerciseId: st
   };
 }
 
+/** Whether an exercise's working weight can be re-tested: the same bar as a first benchmark set. */
+export function canRetest(core: Pick<Core, "state" | "profile">, exerciseId: string, now: number): boolean {
+  const e = findExercise(exerciseId);
+  return e !== undefined && benchmarkAllowed(e, core.state.exercises[exerciseId], core.profile, now);
+}
+
 /** Re-test an exercise's working weight: its next session starts with a benchmark set. */
-export function retest(core: Core, exerciseId: string): Core {
-  if (!core.state.exercises[exerciseId] || core.profile.age < BENCHMARK_MIN_AGE) return core;
+export function retest(core: Core, exerciseId: string, now: number): Core {
+  if (!canRetest(core, exerciseId, now)) return core;
   const o = core.profileOverrides ?? {};
   const state = resetWorkingWeight(core.state, exerciseId);
   // Re-tests already done (calibrated again) are dropped as new ones are added.

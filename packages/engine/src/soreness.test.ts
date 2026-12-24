@@ -158,7 +158,7 @@ describe("recording a very sore session", () => {
       for (const p of sore) {
         const before = state.exercises[p.exerciseId]!;
         const after = r.state.exercises[p.exerciseId]!;
-        expect([after.loadKg, after.targetReps, after.repRange, after.stalls]).toEqual([before.loadKg, before.targetReps, before.repRange, before.stalls]);
+        expect([after.loadKg, after.targetReps, after.repRange]).toEqual([before.loadKg, before.targetReps, before.repRange]);
         expect(after.timesPerformed).toBe(before.timesPerformed + 1);
         expect(r.changes.find((c) => c.exerciseId === p.exerciseId)).toMatchObject({ action: "hold" });
       }

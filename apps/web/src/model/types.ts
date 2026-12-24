@@ -13,6 +13,8 @@ export interface Settings {
   keepAwake: boolean;
   /** A buzz on each logged set and a bigger one at the end, where the phone allows it. */
   haptics: boolean;
+  /** Log how many reps were left (0 to 4+) instead of Easy, Right or Too hard. Missing means no. */
+  repsLeft?: boolean;
   /** The cardio activity the user picked last; used whenever the day's equipment and format allow. */
   cardioActivity?: CardioActivity;
   /** Training days and time last added to the phone's calendar as reminders. */
@@ -24,9 +26,10 @@ export interface Settings {
  * number tells an older app that newer data is in front of it. 3: an exercise in a superset may
  * do one set fewer than the superset's rounds (older apps would wait for a set they never show).
  * 4: sets can be added to an exercise mid-session (older apps would hide them and count them
- * toward progression).
+ * toward progression). 5: sets keep how they felt, which may be nothing said (older apps would read
+ * those as right and move weights up).
  */
-export const DATA_VERSION = 4;
+export const DATA_VERSION = 5;
 
 export const DEFAULT_SETTINGS: Settings = { restSec: 60, transitionSec: 20, sound: true, keepAwake: true, haptics: true };
 
@@ -110,6 +113,13 @@ export interface SoreCheck {
   answers: Soreness[];
 }
 
+/** A weight someone says they've used lately, asked at setup. */
+export interface RecentWeight {
+  exerciseId: string;
+  loadKg: number;
+  reps: number;
+}
+
 export interface LoggedSet extends SetLog {
   /** Epoch ms when the set was logged. */
   at: number;
@@ -177,6 +187,8 @@ export interface CardioResult {
   /** 1-10 */
   effort: number;
   notes: string;
+  /** Chest pain, faintness, dizziness or unusual breathlessness. Asked of people starting out at 65 or over. */
+  symptoms?: boolean;
 }
 
 export interface SessionRecord {

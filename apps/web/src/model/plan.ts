@@ -5,17 +5,20 @@ import {
   initialTrainingState,
   makeContext,
   planSessionWith,
+  prescriptionsOf,
+  progressFromRecent,
   weekAndDay,
   type EngineContext,
   type Program,
   type SessionPlan,
+  type TrainingState,
 } from "@repcurve/engine";
 import { withScheduleChange } from "./schedule";
 import { findExercise } from "@repcurve/exercises";
 import type { Equipment, Profile } from "@repcurve/shared";
 import { withProfile } from "./profile";
 import { currentSoreness } from "./soreness";
-import { DATA_VERSION, DEFAULT_SETTINGS, type Core, type SessionRecord, type Settings } from "./types";
+import { DATA_VERSION, DEFAULT_SETTINGS, type Core, type RecentWeight, type SessionRecord, type Settings } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -38,13 +41,21 @@ export function contextFor(
   return cached.ctx;
 }
 
-export function newCore(profile: Profile, equipment: Equipment, now: number, settings: Settings = DEFAULT_SETTINGS): Core {
+/** The training state someone starts from: nothing known yet, but for a recent weight they entered. */
+export function startingState(profile: Profile, equipment: Equipment, recent?: RecentWeight): TrainingState {
+  const state = initialTrainingState();
+  const e = recent && findExercise(recent.exerciseId);
+  const known = e ? progressFromRecent(e, recent.loadKg, recent.reps, contextFor({ profile, equipment })) : null;
+  return known ? { ...state, exercises: { [known.exerciseId]: known } } : state;
+}
+
+export function newCore(profile: Profile, equipment: Equipment, now: number, settings: Settings = DEFAULT_SETTINGS, recent?: RecentWeight): Core {
   return {
     version: DATA_VERSION,
     profile,
     equipment,
     settings,
-    state: initialTrainingState(),
+    state: startingState(profile, equipment, recent),
     startedAt: new Date(now).toISOString(),
     nextIndex: 0,
     schedule: [{ from: now, daysPerWeek: profile.daysPerWeek }],
@@ -55,8 +66,8 @@ export function newCore(profile: Profile, equipment: Equipment, now: number, set
  * A new setup beside sessions already logged, when the old setup was lost: the programme starts
  * from its first week, and sessions are counted on from the last one so the two don't share numbers.
  */
-export function freshCore(profile: Profile, equipment: Equipment, now: number, history: SessionRecord[]): Core {
-  const core = newCore(profile, equipment, now);
+export function freshCore(profile: Profile, equipment: Equipment, now: number, history: SessionRecord[], recent?: RecentWeight): Core {
+  const core = newCore(profile, equipment, now, DEFAULT_SETTINGS, recent);
   if (history.length === 0) return core;
   const nextIndex = history.reduce((max, r) => Math.max(max, r.index), -1) + 1;
   return { ...core, nextIndex, positionOffset: -nextIndex };
@@ -100,6 +111,7 @@ export function planFor(core: Core, index: number, minutes?: number | null, last
     ...(weekDone && weekDone.length > 0 ? { weekDone } : {}),
     restSec: core.settings.restSec,
     transitionSec: core.settings.transitionSec,
+    intervalSessions: core.state.intervalSessions ?? 0,
     ...(minutes ? { minutes } : {}),
     ...(lastCardioEffort !== undefined ? { lastCardioEffort } : {}),
     ...(core.settings.cardioActivity ? { cardioActivity: core.settings.cardioActivity } : {}),
@@ -165,13 +177,18 @@ export function doneThisWeek(core: Core, history: SessionRecord[]): SessionPlan[
 export function todayPlan(core: Core, history: SessionRecord[], now: number, minutes?: number | null): SessionPlan {
   const ctx = contextFor(core);
   const days = daysSinceLastStrength(history, now);
-  const plan = applyState(planFor(core, core.nextIndex, minutes, lastCardioEffort(history), doneThisWeek(core, history)), core.state, ctx, days !== undefined ? { daysSinceLastStrength: days } : {});
+  const plan = applyState(planFor(core, core.nextIndex, minutes, lastCardioEffort(history), doneThisWeek(core, history)), core.state, ctx, { now, ...(days !== undefined ? { daysSinceLastStrength: days } : {}) });
   return applySoreness(withProfile(plan, core, history, now), currentSoreness(core, now));
 }
 
 /** Exercises a strength plan uses, the core finisher included. */
 export function planExerciseIds(plan: SessionPlan): string[] {
   return [...plan.supersets.flatMap((ss) => ss.items.map((p) => p.exerciseId)), ...(plan.finisher ? [plan.finisher.exerciseId] : [])];
+}
+
+/** What to leave out to get other exercises than these: a stand-in goes together with the exercise it stands in for. */
+function leaveOut(plan: SessionPlan): string[] {
+  return [...new Set(prescriptionsOf(plan).flatMap((p) => (p.insteadOf ? [p.exerciseId, p.insteadOf.id] : [p.exerciseId])))];
 }
 
 /**
@@ -204,7 +221,7 @@ export function regenerateToday(core: Core, history: SessionRecord[], now: numbe
   if (current.kind !== "strength") return null;
   const planned = isRegenerated(core) ? todayPlan(originalToday(core), history, now, minutes) : current;
   const needed = mainPatterns(planned);
-  const shown = planExerciseIds(current);
+  const shown = leaveOut(current);
   const before = isRegenerated(core) ? core.regenerated!.exclude : [];
   const planWith = (exclude: string[]) => {
     const next: Core = { ...core, regenerated: { index: core.nextIndex, exclude } };

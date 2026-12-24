@@ -8,7 +8,7 @@ import { answerSoreness, soreQuestionFor } from "./soreness";
 import type { ActiveSession, Core, SessionRecord } from "./types";
 
 const profile: Profile = {
-  sex: "male", age: 33, heightCm: 178, bodyweightKg: 84, trainingHistory: "never", goal: "both",
+  sex: "male", age: 33, heightCm: 178, bodyweightKg: 84, trainingHistory: "a_little", goal: "both",
   daysPerWeek: 4, minutesPerSession: 30, injuries: [], units: "lb", split: "full_body",
 };
 const equipment: Equipment = {
@@ -79,7 +79,7 @@ describe("new features working together", () => {
     }
     const now = history.at(-1)!.finishedAt + 20 * HOUR;
     const quad = prescriptionsOf(todayPlan(r.core, history, now)).find((p) => primeMovers(p.exerciseId).includes("quads") && p.loadKg !== null)!;
-    let core = retest(r.core, quad.exerciseId);
+    let core = retest(r.core, quad.exerciseId, now);
     const q = soreQuestionFor(todayPlan(core, history, now), history, now)!;
     core = answerSoreness(core, q.groups, "very", ["quads"], now);
     const p = prescriptionsOf(todayPlan(core, history, now)).find((x) => x.exerciseId === quad.exerciseId)!;

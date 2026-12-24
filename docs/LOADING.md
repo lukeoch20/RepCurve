@@ -1,0 +1,95 @@
+# Starting weights, coming back and moving up
+
+The rules behind first weights, breaks and progression. This is Luke's "FINAL PLAN v1.0" (approved 2026-12-24) as built.
+The numbers live in `packages/engine/src/care.ts`; rule numbers in code comments refer to the table below.
+
+**How solid each rule is:** **D** direct evidence for the principle, **I** indirect evidence, **J** judgement call.
+Almost every exact number is a J: a product default, not a published figure. A trainer hasn't checked them. **[verify]**
+
+## Rules
+
+| # | Rule | Value | Basis | Where |
+|---|---|---|---|---|
+| 1 | Which weight counts | Logged, then entered at setup, then estimate | I | `state.ts` |
+| 2 | Setup asks one recent working weight | Regular lifters whose plan uses weights; skippable | J | `Onboarding.tsx` |
+| 3 | Known weight, under 365 days old | Skips rules 4–10 | I | `state.ts` |
+| 4 | Body weight counted | min(actual, 30 × height in m²) | I | `loadBodyweightKg` |
+| 5 | Base weight | Counted body weight × the exercise's ratio | J | `loads.ts` |
+| 6 | First-time lifter | × 0.85 upper body and isolation, × 0.70 lower-body compounds | J | `experienceLoadFactor` |
+| 7 | Novice / intermediate / advanced | × 1.0 / 1.2 / 1.4 | J | `LEVEL_LOAD_MULTIPLIER` |
+| 8 | Ages 14–17 without a known weight | As a first-time lifter | I | `firstTimer` |
+| 9 | Age 65–74, 75+ | Upper × 0.80, 0.70; lower × 0.70, 0.60 (by body part, isolation too) | I | `ageLoadFactor` |
+| 10 | All of these multiply | No floor | J | `loads.ts` |
+| 11 | First-timers' entry versions | Supported split squat before lunges and split squats; supported staggered hinge before single-leg RDL | I | `entry.ts` |
+| 12 | First-timers 65+ or BMI 35+ | Chair squat, unweighted glute bridge, countertop push-up | I | `entry.ts` |
+| 13 | Moving on from an entry version | 2 good sessions in a row | J | `UNLOCK_SESSIONS` |
+| 14–16 | Rounding a first weight | Down; else the lightest if within 1.25× the target, at minimum reps; else another exercise | J | `startingPoint`, `entry.ts` |
+| 17–23 | After a break | See the table below | J | `returnPlan` |
+| 24 | 65+ and 112 days or more off | 5 points more off the weight | J | `returnPlan` |
+| 25 | Rounding sets | Nearest, halves up, at least 1 | J | `returnSets` |
+| 26–29 | Rounding a return weight | Nearest owned, ties lighter, never above the old one. A cut up to 15% that can't be made: same weight, 3 reps fewer. A cut of 20% or more: strictly lighter, or an easier version | J | `state.ts` |
+| 30 | The cut is applied once | Then progress runs from what's lifted | J | `state.ts` |
+| 31 | First-timers' sets | 1 the first time, up to 2 the second | I | `firstTimeSetCap` |
+| 32 | Rep ranges | Each exercise's own | I | `loads.ts` |
+| 33 | Feedback after a set | Easy, Right, Too hard, Form broke, It hurt | I | `SessionRunner.tsx` |
+| 34 | Down | One step or an easier version, next set | J | `advice.ts` |
+| 35 | Up within a session | Once per exercise, 25% at most, first session from an estimate only, if a set is left | J | `advice.ts` |
+| 36 | Every other step up | Next session | J | `progression.ts` |
+| 37–39 | Benchmark set | 18–64: 3 good sessions and 7 days. 65–74: 3 and 14. 75+: 5 and 21 | J | `benchmarkGate` |
+| 40 | No benchmark | Under 18, coming back, pain or lost form not settled, unsuitable exercises | I | `benchmarkAllowed` |
+| 41 | Screening before cardio, untrained 65+ | **Not built:** the questions aren't decided | I | — |
+| 42–44 | Intervals, untrained 65+ | Sessions 1–6 at 4 (max 5), 7–12 at 5 (max 6), then 6 (max 7, optional) | J | `gentleEffort` |
+
+### After a break
+
+Days since the last session of that kind of training. Injury, surgery and illness need their own path, which isn't built.
+
+| Days off | Weight | Sets | For |
+|---|---|---|---|
+| 0–13 | 100% | 100% | – |
+| 14–27 | 100% | one fewer if 3 or more | 1 good session |
+| 28–55 | 90% | 75% | 2 |
+| 56–111 | 85% | 75% | 2 |
+| 112–181 | 80% (75% at 65+) | 50% | 3 |
+| 182–364 | 70% (65% at 65+) | 50% | 4 |
+| 365+ | lower of a fresh estimate and 60% (55% at 65+) | 50% | 4 |
+
+## Moving up and down
+
+Checked top to bottom.
+
+| What happened | Sessions in a row | What changes |
+|---|---|---|
+| Pain | 1 | Stop, and the pain steps start |
+| Form broke, Too hard, or under the rep range | 1 | One step down on the next set |
+| Top of the range, Easy | 1 (2 if the step is over 25%) | One step up |
+| Top of the range, Right | 2 (3 if the step is over 25%) | One step up |
+| In range, Easy or Right | 1 | Same weight, one more rep |
+| No feedback on a set | – | Nothing changes |
+
+- Every planned set has to be at the same weight and reach the top. The hardest feedback counts.
+- Easy counts towards a Right streak; Right ends an Easy streak. A bad session or a new weight ends both.
+- A new weight starts at the bottom of the rep range. If it doesn't work out, the old one comes back.
+- A **good session** is every planned set in range, Easy or Right, with no pain or lost form. One per exercise per day counts.
+- Moving to a harder version of a bodyweight exercise follows the same 25% rule, by the share of body weight lifted.
+- With "Count reps left" on (Settings), reps left stand in for the feedback.
+
+## Choices made while building
+
+- "Never" is a first-time lifter. "A little" and "lapsed" are novices, "regular" is intermediate. Nothing in setup leads to advanced starting weights.
+- The recent weight is one from the last four weeks, so it's taken as current.
+- No feedback is picked in advance, because a pre-picked "Right" would count as an answer nobody gave.
+- A first-time lifter's first session is short: about 7 minutes of a 20-minute plan, since it's one set of each exercise.
+- An interval session counts when at least 80% was done, at or under the stage's top effort, with nothing feeling wrong.
+- "Sturdy chair, step or couch" was already separate from a workout bench in Settings.
+- The five new exercises (`supported_staggered_hinge`, `unloaded_lateral_raise`, `self_resisted_curl`, `unloaded_overhead_press`, `wall_triceps_extension`) haven't been reviewed by a trainer.
+
+## Sources
+
+Checked on 2026-12-24 from search extracts, not full papers:
+
+- **Body weight and strength:** Zoeller et al. (2008), *Eur J Appl Physiol* 104:701–710, PMID 18648848. 183 women; biceps strength rose with body weight to the power 1.48 at a normal weight and 0.35 above it. Supports a cap in principle. The line it draws is a BMI of 25, not 30, and one muscle.
+- **Judging reps left:** Halperin et al. (2022), *Sports Med* 52:377–390, PMID 34542869. 414 people; off by about one rep, on the cautious side.
+- **Intervals in older adults:** Moreira et al. (2026), *J Clin Med* 15(17):6701, PMID 42739706. Helps fitness; harms are reported inconsistently.
+
+Named in the plan but **not confirmed**: detraining (PMID 10949019), ageing and strength (PMID 11320101), youth training (AAP, *Pediatrics* 145(6):e20201011), retraining (doi 10.1111/sms.14724). For the last, the study found was Halonen et al. (2024), doi 10.1111/sms.14739: a 10-week break was made up in about 5 weeks. The plan's number may be a typo.

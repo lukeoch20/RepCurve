@@ -52,8 +52,8 @@ describe("RC-02: one exercise per session, progressed once", () => {
     const r = recordSession(initialTrainingState(), doubled, logs, noBar);
     const forRow = r.changes.filter((c) => c.exerciseId === row.exerciseId);
     expect(forRow).toHaveLength(1);
-    expect(forRow[0]!.action).toBe("stall_noted");
-    expect(r.state.exercises[row.exerciseId]!.loadKg).toBeCloseTo(row.loadKg!);
+    expect(forRow[0]!.action).toBe("load_down");
+    expect(r.state.exercises[row.exerciseId]!.timesPerformed).toBe(1);
   });
 });
 
@@ -67,9 +67,9 @@ describe("RC-03: a mid-session move to a heavier dumbbell resets the rep target"
       { exerciseId: "goblet_squat", setIndex: 2, loadKg: lb(22.5), reps: 10, rir: 1 },
     ];
     const r = progressExercise(progress, logs, ctx);
-    expect(r.action).toBe("add_rep");
+    expect(r.action).toBe("hold");
     expect(r.next.loadKg).toBeCloseTo(lb(22.5));
-    expect(r.next.targetReps).toBe(11);
+    expect(r.next.targetReps).toBe(10);
   });
 });
 
@@ -106,12 +106,15 @@ describe("RC-08: building up on the easiest option isn't a grind", () => {
   });
 });
 
-describe("RC-22: a week-1 swap keeps the benchmark", () => {
-  it("carries the benchmark flag to an uncalibrated replacement", () => {
+describe("RC-22: a swap keeps the benchmark", () => {
+  it("only when the replacement is ready for one too", () => {
     const ctx = referenceContext();
-    const p = prescriptionsOf(planSessionWith(ctx, 0)).find((x) => x.exerciseId === "goblet_squat")!;
-    expect(p.benchmarkSet).toBe(true);
-    expect(swapPrescription(p, "db_front_squat", initialTrainingState(), ctx).benchmarkSet).toBe(true);
+    const now = Date.UTC(2026, 0, 20);
+    const p = { ...prescriptionsOf(planSessionWith(ctx, 0)).find((x) => x.exerciseId === "goblet_squat")!, benchmarkSet: true };
+    const ready = { ...freshProgress(getExercise("db_front_squat"), ctx), cleanCount: 3, firstCleanAt: now - 8 * 86_400_000 };
+    const state = { ...initialTrainingState(), exercises: { db_front_squat: ready } };
+    expect(swapPrescription(p, "db_front_squat", state, ctx, undefined, now).benchmarkSet).toBe(true);
+    expect(swapPrescription(p, "db_front_squat", initialTrainingState(), ctx, undefined, now).benchmarkSet).toBe(false);
   });
 });
 
@@ -163,7 +166,7 @@ describe("RC-01: fitting keeps volume while the lifter progresses", () => {
   it("puts rounds and the finisher back when time frees up", () => {
     const ctx = referenceContext();
     const plan = planSessionWith(ctx, 4);
-    const applied = applyState(plan, initialTrainingState(), ctx);
+    const applied = applyState(plan, initialTrainingState(), ctx, { settled: true });
     const planned = plan.supersets.reduce((n, ss) => n + ss.rounds, 0);
     const got = applied.supersets.reduce((n, ss) => n + ss.rounds, 0);
     expect(got).toBeGreaterThanOrEqual(planned);
@@ -216,9 +219,9 @@ describe("RC-25: pairs and coverage", () => {
 });
 
 describe("RC-26: explanation text", () => {
-  it("explains the benchmark week to regular lifters too", () => {
+  it("explains when benchmark sets come to regular lifters too", () => {
     const program = generateProgram({ profile: { ...referenceProfile, trainingHistory: "regular" }, equipment: referenceEquipment });
-    expect(program.explanation.join(" ")).toMatch(/benchmark week/);
+    expect(program.explanation.join(" ")).toMatch(/After 3 good sessions .* at least 7 days, one set becomes a benchmark/);
   });
 
   it("describes a large volume gap with the numbers", () => {

@@ -4,8 +4,9 @@ import { expect, type Page } from "@playwright/test";
  * Set up a new user: 33-year-old man, never trained, 10–30 lb dumbbells, treadmill and ab roller.
  * In RepCurve by default, or in RepCurve Test with "/test/". The split is the recommended full
  * body unless `split` names another, e.g. "Push / Pull" for tests written around push and pull days.
+ * Someone new does one set of each exercise in their first session; `experience` "A little" does several.
  */
-export async function onboard(page: Page, app: "/" | "/test/" = "/", split?: "Push / Pull") {
+export async function onboard(page: Page, app: "/" | "/test/" = "/", split?: "Push / Pull", experience: "New to it" | "A little" = "New to it") {
   await page.goto(app);
   await page.getByRole("button", { name: "Set up my plan" }).click();
   await page.getByRole("group", { name: "Sex" }).getByRole("button", { name: "Male", exact: true }).click();
@@ -14,7 +15,7 @@ export async function onboard(page: Page, app: "/" | "/test/" = "/", split?: "Pu
   await page.getByLabel("Height (ft)").fill("5");
   await page.getByLabel("(in)").fill("10");
   await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: /New to it/ }).click();
+  await page.getByRole("button", { name: new RegExp(experience) }).click();
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByText("80 minutes")).toBeVisible();
   if (split) {

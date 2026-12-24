@@ -328,4 +328,61 @@ export const HOW_TO_HOME: Record<string, HowTo> = {
     cues: ["Both hands keep the dumbbell still", "Push through the big toe side of the foot", "Full range, slow lowering"],
     mistakes: ["Dumbbell sliding toward the knee or off the thigh", "Bouncing", "Book or step slipping: use something that stays put"],
   },
+  // ---------------- Easier first versions ----------------
+  supported_staggered_hinge: {
+    setup: "Stand side-on to a counter or wall and rest your near hand on it. Put your feet hip-width apart, then slide one foot back until its toes are level with your front heel. Most of your weight is on the front foot.",
+    steps: [
+      "Soften your front knee and keep the back heel off the floor.",
+      "Push your hips straight back and let your chest tip forward, back flat.",
+      "Stop when you feel a stretch down the back of your front thigh.",
+      "Push the front foot into the floor and stand tall again.",
+      SWITCH,
+    ],
+    cues: ["Hips go back, not down", "Hand on the support the whole time", "Back foot is only for balance"],
+    mistakes: ["Rounding your back to reach lower", "Bending the knee into a squat", "Letting your hips twist open to the side"],
+  },
+  unloaded_lateral_raise: {
+    setup: "Stand tall with feet hip-width apart and your arms at your sides, palms facing in. Your hands stay empty.",
+    steps: [
+      "Keep a slight bend in both elbows.",
+      "Raise both arms out to the sides until they're level with your shoulders.",
+      "Hold for a slow count of two.",
+      "Lower slowly back to your sides.",
+    ],
+    cues: ["Lead with the elbows", "Shoulders stay down, away from your ears", "Slow down makes it harder"],
+    mistakes: ["Shrugging the shoulders up", "Swinging the arms", "Lifting above shoulder height"],
+  },
+  self_resisted_curl: {
+    setup: "Stand or sit tall with one arm at your side, palm facing forward. Put your other hand on top of that wrist.",
+    steps: [
+      "Curl the lower hand up toward your shoulder while the top hand pushes down gently.",
+      "Keep the push even, so the curl takes about three seconds.",
+      "Keep pushing as you lower slowly until the arm is straight.",
+      SWITCH,
+    ],
+    cues: ["Elbow stays at your side", "You choose how hard: push more or less", "Keep breathing"],
+    mistakes: ["Pushing so hard the arm stops moving", "Holding your breath", "Bending the wrist"],
+  },
+  unloaded_overhead_press: {
+    setup: "Stand or sit tall with your hands at shoulder height, palms facing forward and elbows just in front of your body. Your hands stay empty.",
+    steps: [
+      "Brace your stomach.",
+      "Reach both hands up until your arms are straight above your shoulders.",
+      "Pause for a moment at the top.",
+      "Lower slowly until your hands are back at your shoulders.",
+    ],
+    cues: ["Ribs stay down", "Finish with your arms beside your ears", "Only go as high as feels comfortable"],
+    mistakes: ["Leaning back to reach higher", "Shrugging hard at the top", "Rushing the way down"],
+  },
+  wall_triceps_extension: {
+    setup: "Stand facing a wall, about an arm's length away. Lean in and put your forearms on the wall, hands at head height and shoulder-width apart, elbows pointing down.",
+    steps: [
+      "Keep your body straight from head to heels.",
+      "Press your palms into the wall and straighten your elbows to push your body away.",
+      "Pause for a moment with your arms straight.",
+      "Bend your elbows slowly until your forearms are close to the wall again.",
+    ],
+    cues: ["Only the elbows move", "Elbows stay shoulder-width apart", "Feet farther from the wall = harder"],
+    mistakes: ["Letting the elbows flare out", "Bending at the hips", "Standing on a slippery floor or in socks"],
+  },
 };

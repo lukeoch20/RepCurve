@@ -1,10 +1,9 @@
-import { benchmarkDelayWeeks } from "./care.js";
 import { buildCardioSession } from "./cardio.js";
 import { makeContext, type EngineContext } from "./context.js";
 import { explain } from "./explain.js";
 import { deltHeadCeiling, volumeCeiling, volumeTarget } from "./level.js";
 import { buildStrengthSession, rampOf, variantsFor, type StrengthSessionInput } from "./session.js";
-import { applyState, withoutEaseBack } from "./state.js";
+import { applyState, initialTrainingState } from "./state.js";
 import { buildPool } from "./pool.js";
 import type { Muscle, Pattern } from "@repcurve/shared";
 import type { CardioActivity, GenerateInput, GenerateOptions, Pool, Program, SessionPlan } from "./types.js";
@@ -22,6 +21,8 @@ export interface PlanOptions {
   e1rmByExercise?: Record<string, number>;
   /** Effort (1–10) reported for the last cardio session; steers the next one. */
   lastCardioEffort?: number;
+  /** Interval sessions done well so far, for people building up slowly. */
+  intervalSessions?: number;
   /** The cardio activity the user prefers, used whenever the equipment and format allow it. */
   cardioActivity?: CardioActivity;
   /**
@@ -132,10 +133,6 @@ function strengthInput(ctx: EngineContext, index: number, opts: PlanOptions, pro
   const split = ctx.split;
   const rotation = split === "full_body" ? strengthIndex : (week - 1) * ctx.strengthPerWeek + strengthIndex;
   const alternate = alternateBlock(ctx, week);
-  // A new block brings new exercises: the first time each day type comes round, uncalibrated ones get a benchmark.
-  const weekInBlock = (week - 1) % BLOCK_WEEKS;
-  const blockStart = week > BLOCK_WEEKS && weekLevel(ctx, week - weekInBlock) !== "novice" && weekInBlock < (split === "full_body" ? 1 : 2);
-  const delay = benchmarkDelayWeeks(ctx.profile.age);
   return {
     profile,
     equipment: ctx.equipment,
@@ -149,9 +146,6 @@ function strengthInput(ctx: EngineContext, index: number, opts: PlanOptions, pro
     week,
     dayIndex,
     rounds: BASE_ROUNDS,
-    // The first time each day type comes round, its first sets are benchmarks: from week 1, after a
-    // few weeks for older people, and never for under-18s.
-    benchmark: delay !== null && week > delay && ((split === "full_body" ? week === delay + 1 : rotation - delay * ctx.strengthPerWeek < variantsFor(split).length) || blockStart),
     e1rmByExercise: opts.e1rmByExercise ?? {},
     ...(alternate ? { alternate } : {}),
     ...(opts.restSec !== undefined ? { restSec: opts.restSec } : {}),
@@ -168,8 +162,7 @@ export function weekAndDay(ctx: EngineContext, index: number): { week: number; d
 /**
  * The plan for the Nth session (0-based) of an open-ended sequence. Sessions
  * are a sequence, not calendar days: a missed day just means the next session
- * waits for you. Week 1 is the benchmark (and, for brand-new lifters, a lighter
- * ramp); later weeks repeat the steady structure while the training state
+ * waits for you. Week 1 is a lighter ramp for brand-new lifters; later weeks repeat the steady structure while the training state
  * carries loads and reps forward.
  */
 export function planSessionWith(ctx: EngineContext, index: number, opts: PlanOptions = {}): SessionPlan {
@@ -188,6 +181,7 @@ export function planSessionWith(ctx: EngineContext, index: number, opts: PlanOpt
       dayIndex,
       cardioPerWeek: ctx.template.filter((k) => k === "cardio").length,
       ...(opts.lastCardioEffort !== undefined ? { lastEffort: opts.lastCardioEffort } : {}),
+      ...(opts.intervalSessions !== undefined ? { intervalSessions: opts.intervalSessions } : {}),
       ...(opts.cardioActivity ? { activity: opts.cardioActivity } : {}),
     });
   }
@@ -263,8 +257,8 @@ export function generateProgram(input: GenerateInput, opts: GenerateOptions = {}
   const n = ctx.template.length;
   const cycle = rotationWeeks(ctx);
   const plannedWeeks = Array.from({ length: cycle * n }, (_, d) => planSessionWith(ctx, (describedWeek - 1) * n + d, planOpts));
-  const steadyState = opts.state ? withoutEaseBack({ ...opts.state, deloadRemaining: 0 }) : null;
-  const steadyWeeks = steadyState ? plannedWeeks.map((s) => applyState(s, steadyState, ctx)) : plannedWeeks;
+  const settledState = { ...(opts.state ?? initialTrainingState()), deloadRemaining: 0 };
+  const steadyWeeks = plannedWeeks.map((s) => applyState(s, settledState, ctx, { settled: true }));
   const total = weeklyVolume(steadyWeeks);
   const volume = Object.fromEntries(Object.entries(total).map(([m, v]) => [m, v / cycle])) as Record<Muscle, number>;
   const level = weekLevel(ctx, describedWeek);
@@ -283,7 +277,6 @@ export function generateProgram(input: GenerateInput, opts: GenerateOptions = {}
     weeklyVolume: volume,
     volumeTarget: target,
     explanation: explain(input.profile, input.equipment, ctx.level, ctx.template, volume, target, avgHardSets, {
-      benchmarkWeek: sessions.some((s) => s.week === 1 && s.supersets.some((ss) => ss.items.some((p) => p.benchmarkSet))),
       missingPatterns: missingPatterns(steadyWeeks),
       volumeLevel: level,
       split: ctx.split,

@@ -94,7 +94,7 @@ describe("skipping one set", () => {
 
   it("holds the exercise at its weight next time instead of judging it on fewer sets", () => {
     const { core, history, active: start, t } = second();
-    const p = prescriptionsOf(start.plan).find((x) => x.loadKg !== null && x.sets >= 2 && core.state.exercises[x.exerciseId]?.calibrated)!;
+    const p = prescriptionsOf(start.plan).find((x) => x.loadKg !== null && x.sets >= 2 && core.state.exercises[x.exerciseId])!;
     const refs = setOrder(start.plan).filter((r) => r.slot === p.slot);
     // Every logged set at the top of the range: without a skip, that would earn more.
     const strong = (a: ActiveSession) => refs.reduce((acc, r) => log(acc, r, core, t, p.repRange[1] + 2), a);
@@ -104,7 +104,7 @@ describe("skipping one set", () => {
     // Done in full, it moves on (more reps, or more weight, or a step toward it)...
     const after = full.core.state.exercises[p.exerciseId]!;
     expect(fullChange.reason).not.toMatch(/skipped/);
-    expect([after.loadKg !== before.loadKg, after.targetReps !== before.targetReps, (after.topStreak ?? 0) > (before.topStreak ?? 0)]).toContain(true);
+    expect([after.loadKg !== before.loadKg, after.targetReps !== before.targetReps, (after.rightStreak ?? 0) > (before.rightStreak ?? 0)]).toContain(true);
 
     const skipped = skipSet(start, refs.at(-1)!.slot, refs.at(-1)!.setIndex);
     const partial = refs.slice(0, -1).reduce((acc, r) => log(acc, r, core, t, p.repRange[1] + 2), skipped);

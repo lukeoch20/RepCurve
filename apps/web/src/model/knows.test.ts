@@ -9,7 +9,7 @@ import { finishSession, logSet, setOrder, startSession, swapExercise } from "./s
 import type { ActiveSession, Core, SessionRecord } from "./types";
 
 const profile: Profile = {
-  sex: "male", age: 33, heightCm: 178, bodyweightKg: 84, trainingHistory: "never", goal: "both",
+  sex: "male", age: 33, heightCm: 178, bodyweightKg: 84, trainingHistory: "a_little", goal: "both",
   daysPerWeek: 4, minutesPerSession: 30, injuries: [], units: "lb", split: "full_body",
 };
 const equipment: Equipment = {
@@ -55,7 +55,8 @@ describe("what RepCurve knows", () => {
     expect(k.swaps[0]!.what).toMatch(/You don't like it\. Swapped for .+ from now on\./);
     expect(k.weights.length).toBeGreaterThan(0);
     expect(k.weights.every((w) => w.now.includes("range"))).toBe(true);
-    expect(k.weights.some((w) => w.trend === "Set by a benchmark")).toBe(true);
+    expect(k.weights.some((w) => w.trend === "Going up")).toBe(true);
+    expect(k.weights.some((w) => w.canRetest), "too soon to re-test").toBe(false);
   });
 
   it("'It's fine now' lifts the caution and stays lifted, until pain is flagged again", () => {
@@ -78,9 +79,11 @@ describe("what RepCurve knows", () => {
   });
 
   it("'Re-test' gives the exercise a test set next time it comes up", () => {
-    const k = whatRepCurveKnows(core, history, now);
+    const seasoned: Core = { ...core, state: { ...core.state, exercises: Object.fromEntries(Object.entries(core.state.exercises).map(([id, p]) => [id, { ...p, cleanCount: 3, firstCleanAt: now - 8 * DAY }])) } };
+    const k = whatRepCurveKnows(seasoned, history, now);
     const w = k.weights.find((x) => x.canRetest)!;
-    const re = retest(core, w.exerciseId);
+    const re = retest(seasoned, w.exerciseId, now);
+    expect(retest(core, w.exerciseId, now), "too soon").toBe(core);
     expect(whatRepCurveKnows(re, history, now).weights.find((x) => x.exerciseId === w.exerciseId)).toMatchObject({ retesting: true, canRetest: false, trend: "Re-testing on your next full session" });
     let found = false;
     for (let i = re.nextIndex; i < re.nextIndex + 8 && !found; i++) {

@@ -38,7 +38,7 @@ import {
 import type { ActiveSession, Core } from "./types";
 
 const profile: Profile = {
-  sex: "male", age: 33, heightCm: 178, bodyweightKg: 84, trainingHistory: "never", goal: "both",
+  sex: "male", age: 33, heightCm: 178, bodyweightKg: 84, trainingHistory: "a_little", goal: "both",
   daysPerWeek: 4, minutesPerSession: 20, injuries: [], units: "lb",
 };
 const equipment: Equipment = {
@@ -96,14 +96,23 @@ describe("logging sets", () => {
     expect(done.timer).toBeNull();
   });
 
-  it("re-targets the remaining sets after a benchmark set", () => {
-    const { core, active } = fresh(0); // week 1: benchmark sets
+  it("re-targets the remaining sets after a set that was too hard", () => {
+    const { core, active } = fresh(4);
     const ref = nextUp(active)!;
-    const p = active.plan.supersets[0]!.items[0]!;
-    expect(p.benchmarkSet).toBe(true);
-    const a = logSet(active, ref, { loadKg: p.loadKg, reps: 20, rir: 4 }, core, T0 + 1000);
-    expect(a.advice[ref.slot]?.message).toMatch(/^Benchmark logged/);
-    expect(prefill(a, ref.slot, 1).reps).toBe(a.nextSet[ref.slot]!.reps);
+    const a = logSet(active, ref, { loadKg: lbToKg(30), reps: 5, rir: 0, feel: "hard" }, core, T0 + 1000);
+    expect(a.advice[ref.slot]?.message).toMatch(/Drop to 25 lb/);
+    expect(prefill(a, ref.slot, 1)).toMatchObject({ loadKg: a.nextSet[ref.slot]!.loadKg, reps: a.nextSet[ref.slot]!.reps, feel: null });
+  });
+
+  it("keeps how a set felt, nothing said included, and never fills it in", () => {
+    const { core, active } = fresh(4);
+    const ref = nextUp(active)!;
+    expect(prefill(active, ref.slot, 0).feel).toBeNull();
+    let a = logSet(active, ref, { loadKg: lbToKg(30), reps: 10, rir: 2, feel: null }, core, T0 + 1000);
+    expect(a.sets[0]!.feel).toBeNull();
+    a = editSet(a, ref.slot, 0, { loadKg: lbToKg(30), reps: 10, rir: 0, feel: "form" }, core);
+    expect(prefill(a, ref.slot, 0).feel).toBe("form");
+    expect(migrateActive(JSON.parse(JSON.stringify(a)))!.sets[0]!.feel).toBe("form");
   });
 
   it("skips the rest of an exercise after a pain flag", () => {
@@ -355,5 +364,46 @@ describe("finishing", () => {
     const { core: next, record } = skipSession(core, [], T0);
     expect(record.skipped).toBe(true);
     expect(next.nextIndex).toBe(3);
+  });
+});
+
+describe("cardio for someone starting at 65 or over", () => {
+  const older = { ...profile, age: 70, trainingHistory: "never" as const };
+  const intervals = (done: number) => {
+    const base = newCore(older, equipment, T0);
+    const core: Core = { ...base, state: { ...base.state, intervalSessions: done } };
+    for (let i = 0; i < 24; i++) {
+      const active = startSession({ ...core, nextIndex: i }, [], T0, null);
+      if (active.plan.cardio?.segments.some((s) => s.intent === "hard")) return { core: { ...core, nextIndex: i }, active };
+    }
+    throw new Error("no interval session");
+  };
+  const after = (result: { minutes?: number; effort: number; symptoms?: boolean }, done = 0) => {
+    const { core, active } = intervals(done);
+    return finishSession(active, core, T0 + 3_600_000, { minutes: active.plan.cardio!.totalMinutes, notes: "", ...result }).core.state.intervalSessions;
+  };
+
+  it("counts an interval session only when it was done, no harder than planned and without symptoms", () => {
+    expect(after({ effort: 5 })).toBe(1);
+    expect(after({ effort: 6 })).toBe(0);
+    expect(after({ effort: 6 }, 6)).toBe(7);
+    expect(after({ effort: 4, minutes: 5 })).toBe(0);
+    expect(after({ effort: 4, symptoms: true })).toBe(0);
+  });
+});
+
+describe("a recent weight entered at setup", () => {
+  const start = (loadLb: number, reps: number) => newCore(profile, equipment, T0, undefined, { exerciseId: "goblet_squat", loadKg: lbToKg(loadLb), reps }).state.exercises["goblet_squat"];
+
+  it("is where that exercise starts, or the nearest lighter weight that fits the range", () => {
+    expect(start(25, 10)).toMatchObject({ targetReps: 10, timesPerformed: 0 });
+    expect(start(25, 10)!.loadKg).toBeCloseTo(lbToKg(25));
+    expect(start(27, 10)!.loadKg, "never rounded up").toBeCloseTo(lbToKg(25));
+    expect(start(30, 3)!.loadKg, "three reps is under the range").toBeLessThan(lbToKg(30));
+    expect(start(5, 10), "everything owned is heavier").toBeUndefined();
+    const core = newCore(profile, equipment, T0, undefined, { exerciseId: "goblet_squat", loadKg: lbToKg(25), reps: 10 });
+    const p = startSession(core, [], T0, null).plan.supersets.flatMap((ss) => ss.items).find((x) => x.exerciseId === "goblet_squat")!;
+    expect(p.loadKg).toBeCloseTo(lbToKg(25));
+    expect(p.coldStart).toBeUndefined();
   });
 });

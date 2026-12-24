@@ -1,5 +1,5 @@
 import type { Equipment, Profile, TrainingLevel } from "@repcurve/shared";
-import { STEADY_CARDIO_WEEKS, gentleCardio } from "./care.js";
+import { gentleCardio, gentleEffort } from "./care.js";
 import type { CardioActivity, CardioPlan, CardioSegment, SessionPlan } from "./types.js";
 
 export interface CardioSessionInput {
@@ -16,19 +16,21 @@ export interface CardioSessionInput {
   cardioPerWeek?: number;
   /** Effort (1–10) the user reported for their last cardio session, if any. */
   lastEffort?: number;
+  /** Interval sessions done well so far, for someone building up slowly (see gentleEffort). */
+  intervalSessions?: number;
   /** The activity the user prefers, when the equipment and format allow it. */
   activity?: CardioActivity;
 }
 
-/** Activities the equipment allows, in a sensible order. Walking, running and marching need nothing. */
-export function cardioOptions(equipment: Equipment, intervals: boolean): CardioActivity[] {
-  const out: CardioActivity[] = ["walking", "running"];
+/** Activities the equipment allows, in a sensible order. Walking, running and marching need nothing. `lowImpact` leaves out running and skipping. */
+export function cardioOptions(equipment: Equipment, intervals: boolean, lowImpact = false): CardioActivity[] {
+  const out: CardioActivity[] = lowImpact ? ["walking"] : ["walking", "running"];
   if (equipment.bike) out.push("cycling");
   if (equipment.elliptical) out.push("elliptical");
   if (equipment.rower) out.push("rowing");
   if (equipment.stairClimber) out.push("stairs");
   // A rope is for intervals: continuous skipping is too much for most people.
-  if (intervals && equipment.jumpRope) out.push("jump_rope");
+  if (intervals && equipment.jumpRope && !lowImpact) out.push("jump_rope");
   out.push("marching");
   return out;
 }
@@ -123,6 +125,12 @@ function effortNudge(lastEffort: number | undefined): number {
   return 0;
 }
 
+/** What the harder minutes feel like for someone building up slowly. */
+function gentleNote({ target, max }: { target: number; max: number }): string {
+  if (max >= 7) return `A bit quicker, low impact: about ${target}/10. Going to ${max}/10 is optional`;
+  return `A bit quicker, low impact: about ${target}/10, no more than ${max}. You can still talk in sentences`;
+}
+
 export function buildCardioSession(input: CardioSessionInput): SessionPlan {
   const budget = input.profile.minutesPerSession;
   const mode = input.equipment.treadmill ? "treadmill" : "outdoor";
@@ -130,13 +138,15 @@ export function buildCardioSession(input: CardioSessionInput): SessionPlan {
   const nudge = effortNudge(input.lastEffort);
   // The second cardio day of a week is intervals; with one cardio day a week, every other week is.
   const gentle = gentleCardio(input.profile);
-  const intervals = !firstWeekNovice && !(gentle && input.week <= STEADY_CARDIO_WEEKS) && ((input.cardioPerWeek ?? 2) > 1 ? input.cardioIndex % 2 === 1 : input.week % 2 === 0);
+  // Someone 65 or over who has never trained: nothing goes past the effort they've worked up to.
+  const gentleTo = gentle ? gentleEffort(input.intervalSessions ?? 0) : null;
+  const intervals = !firstWeekNovice && ((input.cardioPerWeek ?? 2) > 1 ? input.cardioIndex % 2 === 1 : input.week % 2 === 0);
 
   const segments: CardioSegment[] = [];
   let plan: CardioPlan;
-  const options = cardioOptions(input.equipment, intervals);
+  const options = cardioOptions(input.equipment, intervals, gentle);
   // With a jump rope, interval days use it: every one without a treadmill, every other fortnight with one.
-  const ropeDay = intervals && input.equipment.jumpRope === true && (!input.equipment.treadmill || input.week % 4 < 2);
+  const ropeDay = intervals && !gentle && input.equipment.jumpRope === true && (!input.equipment.treadmill || input.week % 4 < 2);
   const activity: CardioActivity = input.activity && options.includes(input.activity) ? input.activity : ropeDay ? "jump_rope" : "walking";
   const rope = activity === "jump_rope";
   const notes = NOTES[activity];
@@ -152,8 +162,8 @@ export function buildCardioSession(input: CardioSessionInput): SessionPlan {
     const reps = Math.max(1, Math.min(fit, Math.max(2, Math.min(4 + input.week, 10) + nudge)));
     segments.push({ minutes: warm, intent: "warmup", effort: 3, note: notes.warm });
     for (let i = 0; i < reps; i++) {
-      const hard: CardioSegment = { minutes: hardMin, intent: "hard", effort: gentle ? 7 : 8 };
-      if (i === 0) hard.note = notes.hard;
+      const hard: CardioSegment = { minutes: hardMin, intent: "hard", effort: gentleTo?.target ?? 8, ...(gentleTo ? { maxEffort: gentleTo.max } : {}) };
+      if (i === 0) hard.note = gentleTo ? gentleNote(gentleTo) : notes.hard;
       segments.push(hard);
       const easy: CardioSegment = { minutes: 1, intent: "easy", effort: 3 };
       if (i === 0 && notes.easy) easy.note = notes.easy;
@@ -161,7 +171,7 @@ export function buildCardioSession(input: CardioSessionInput): SessionPlan {
     }
     // Time left over in a long session becomes a steady block, not a long cool-down.
     const spare = Math.max(0, budget - warm - cool - reps * pair);
-    if (spare >= 3) segments.push({ minutes: spare, intent: "steady", effort: 5, note: "Steady and conversational" });
+    if (spare >= 3) segments.push({ minutes: spare, intent: "steady", effort: Math.min(5, gentleTo?.target ?? 5), note: "Steady and conversational" });
     segments.push({ minutes: cool + (spare >= 3 ? 0 : spare), intent: "cooldown", effort: 2 });
     plan = { mode: where, activity, options, style: "intervals", segments, totalMinutes: budget };
   } else {
@@ -169,13 +179,14 @@ export function buildCardioSession(input: CardioSessionInput): SessionPlan {
     const main = budget - 4;
     // A strong finish that grows week by week (a minute a week, up to a third of the
     // session), held back after a session that felt very hard and pushed after an easy one.
-    const push = input.week === 1 ? 0 : Math.max(0, Math.min(Math.floor(main / 3), input.week - 1 + nudge));
+    const push = input.week === 1 || gentleTo ? 0 : Math.max(0, Math.min(Math.floor(main / 3), input.week - 1 + nudge));
     segments.push({ minutes: 2, intent: "warmup", effort: 3 });
     segments.push({
       minutes: main - push,
       intent: "steady",
-      effort: input.week === 1 || nudge < 0 ? 5 : 6,
-      note: style === "incline_walk" ? "Incline 5–10%, pace you could hold a short conversation at" : notes.steady,
+      effort: Math.min(input.week === 1 || nudge < 0 ? 5 : 6, gentleTo?.target ?? 6),
+      ...(gentleTo ? { maxEffort: gentleTo.max } : {}),
+      note: gentleTo ? "A pace you could keep talking at, low impact" : style === "incline_walk" ? "Incline 5–10%, pace you could hold a short conversation at" : notes.steady,
     });
     if (push > 0) {
       segments.push({

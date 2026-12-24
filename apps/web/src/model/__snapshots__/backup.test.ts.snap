@@ -53,7 +53,7 @@ exports[`import snapshots (safety net) > migrates the oldest accepted backup the
       "substitutions": {},
       "version": 1,
     },
-    "version": 4,
+    "version": 5,
   },
   "history": [
     {

@@ -1,7 +1,9 @@
+import { getExercise } from "@repcurve/exercises";
 import { lbToKg } from "@repcurve/shared";
 import type { Rir } from "@repcurve/shared";
 import { describe, expect, it } from "vitest";
 import { planSessionWith } from "./generate.js";
+import { freshProgress } from "./progression.js";
 import {
   BUDGET_TOLERANCE,
   alternativesFor,
@@ -53,16 +55,18 @@ describe("applyState", () => {
 
 describe("recordSession", () => {
   it("carries calibrated weights into later sessions and benchmarks each exercise once", () => {
-    const s0 = train(initialTrainingState(), 0, (p, i) =>
-      p.benchmarkSet && i === 0 ? { reps: 12, rir: 2 } : { reps: p.targetReps, rir: 2 },
-    );
-    const goblet = s0.changes.find((c) => c.exerciseId === "goblet_squat")!;
-    expect(goblet.action).toBe("calibrated");
+    const now = Date.UTC(2026, 0, 20);
+    const state = initialTrainingState();
+    state.exercises["goblet_squat"] = { ...freshProgress(getExercise("goblet_squat"), ctx), loadKg: lb(20), timesPerformed: 3, cleanCount: 3, firstCleanAt: now - 8 * 86_400_000 };
+    expect(prescriptionsOf(applyState(planSessionWith(ctx, 0), state, ctx)).some((p) => p.benchmarkSet), "no date, no benchmark").toBe(false);
+    const applied = applyState(planSessionWith(ctx, 0), state, ctx, { now });
+    expect(prescriptionsOf(applied).filter((p) => p.benchmarkSet).map((p) => p.exerciseId)).toEqual(["goblet_squat"]);
+    const s0 = recordSession(state, applied, logSession(applied, (p, i) => (p.benchmarkSet && i === 0 ? { reps: 12, rir: 2 } : onTarget(p))), ctx);
+    expect(s0.changes.find((c) => c.exerciseId === "goblet_squat")!.action).toBe("calibrated");
     expect(s0.state.exercises["goblet_squat"]!.calibrated).toBe(true);
 
     // Session 4 (Full body C, week 1) also has goblet squats: no second benchmark.
-    const c = applyState(planSessionWith(ctx, 3), s0.state, ctx);
-    const p = find(c, "C.squat");
+    const p = find(applyState(planSessionWith(ctx, 3), s0.state, ctx, { now }), "C.squat");
     expect(p.exerciseId).toBe("goblet_squat");
     expect(p.benchmarkSet).toBe(false);
     expect(p.targetReps).toBe(s0.state.exercises["goblet_squat"]!.targetReps);
@@ -72,7 +76,7 @@ describe("recordSession", () => {
     let state = initialTrainingState();
     state.exercises["incline_push_up"] = {
       exerciseId: "incline_push_up", loadKg: null, repRange: [8, 20], targetRir: 2, targetReps: 20,
-      stalls: 0, e1rmKg: null, bestE1rmKg: null, calibrated: true, timesPerformed: 4, topStreak: 1,
+      e1rmKg: null, bestE1rmKg: null, calibrated: true, timesPerformed: 4, rightStreak: 2,
     };
     state = train(state, 4, (p) => ({ reps: p.exerciseId === "incline_push_up" ? 20 : p.targetReps, rir: 2 })).state;
     expect(resolveExercise(state, "incline_push_up")).toBe("push_up");
@@ -124,9 +128,9 @@ describe("recordSession", () => {
     const planned = planSessionWith(ctx, 5);
     const back = applyState(planned, first.state, ctx, { daysSinceLastStrength: 18 });
     expect(back.comeback).toBe(true);
-    expect(back.supersets[0]!.rounds).toBe(planned.supersets[0]!.rounds - 1);
+    for (const [i, ss] of back.supersets.entries()) expect(ss.rounds).toBeLessThanOrEqual(planned.supersets[i]!.rounds);
     const r = recordSession(first.state, back, logSession(back, onTarget), ctx);
-    expect(r.changes.filter((c) => c.action !== "skipped").every((c) => c.action === "comeback")).toBe(true);
+    expect(r.changes.filter((c) => first.state.exercises[c.exerciseId]).every((c) => c.action === "comeback")).toBe(true);
     const anyLoaded = prescriptionsOf(back).find((p) => p.loadKg !== null)!;
     expect(r.state.exercises[anyLoaded.exerciseId]!.loadKg).toBeCloseTo(anyLoaded.loadKg!);
   });
@@ -161,15 +165,17 @@ describe("swaps", () => {
     const p = find(plan, "A.squat");
     const s = swapPrescription(p, "bodyweight_squat", initialTrainingState(), ctx);
     expect(s.slot).toBe(p.slot);
-    expect(s.sets).toBe(p.sets);
+    expect(s.sets, "first time").toBe(1);
     expect(s.loadKg).toBeNull();
+    const twice = { ...freshProgress(getExercise("bodyweight_squat"), ctx), timesPerformed: 2 };
+    expect(swapPrescription(p, "bodyweight_squat", { ...initialTrainingState(), exercises: { bodyweight_squat: twice } }, ctx).sets).toBe(p.sets);
   });
 
-  it("keeps a permanent swap in every session and still fits the time budget", () => {
+  it("keeps a permanent swap in every session (a first-timer starts on its easier version) and still fits the time budget", () => {
     const state = preferExercise(initialTrainingState(), "goblet_squat", "db_reverse_lunge");
     for (const idx of [4, 7]) {
       const s = applyState(planSessionWith(ctx, idx), state, ctx);
-      expect(prescriptionsOf(s).map((p) => p.exerciseId)).toContain("db_reverse_lunge");
+      expect(prescriptionsOf(s).map((p) => p.exerciseId)).toContain("supported_split_squat");
       expect(s.estimatedMinutes).toBeLessThanOrEqual(s.budgetMinutes * (1 + BUDGET_TOLERANCE));
     }
   });

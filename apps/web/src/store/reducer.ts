@@ -60,7 +60,7 @@ import {
   type SetRef,
   type SetValues,
 } from "../model/session";
-import type { AppData, CardioResult, ExtraActivity, Location, Locations, SessionRecord, Settings } from "../model/types";
+import type { AppData, CardioResult, ExtraActivity, Location, Locations, RecentWeight, SessionRecord, Settings } from "../model/types";
 
 export interface AppState {
   data: AppData;
@@ -84,7 +84,7 @@ export interface ActionFailure {
 export type Action =
   | { type: "loaded"; data: AppData }
   /** `locations` replaces the places the user trains; leave it out to keep them. */
-  | { type: "setup"; profile: Profile; equipment: Equipment; locations?: Locations; now: number }
+  | { type: "setup"; profile: Profile; equipment: Equipment; locations?: Locations; /** A weight they've used lately; only a first setup takes it. */ recent?: RecentWeight; now: number }
   /** Train somewhere else today: the plan follows that place's equipment. */
   | { type: "location"; at: Location }
   | { type: "settings"; settings: Partial<Settings>; /** Optional settings to remove, such as reminders turned off. */ drop?: (keyof Settings)[] }
@@ -97,7 +97,7 @@ export type Action =
   | { type: "healthWeight"; kg: number }
   | { type: "cautionFine"; area: string; now: number }
   | { type: "forgetSwaps"; exerciseId: string; now: number }
-  | { type: "retest"; exerciseId: string }
+  | { type: "retest"; exerciseId: string; now: number }
   /** Not feeling today's session: the same day with other exercises, or back to the original. */
   | { type: "regenerate"; now: number; minutes: number | null }
   | { type: "originalToday" }
@@ -186,7 +186,7 @@ export function reducer(s: AppState, a: Action): AppState {
       const locations = a.locations ?? core?.locations;
       const here = locations ? atLocation(locations, locations.at) : null;
       const equipment = here && a.locations ? here.equipment : a.equipment;
-      const nextCore = core ? rescheduled(core, a.profile, equipment, a.now) : freshCore(a.profile, equipment, a.now, s.data.history);
+      const nextCore = core ? rescheduled(core, a.profile, equipment, a.now) : freshCore(a.profile, equipment, a.now, s.data.history, a.recent);
       if (locations) {
         // The place being trained at keeps the equipment just saved.
         nextCore.locations = { ...locations, [locations.at]: equipment };
@@ -224,7 +224,7 @@ export function reducer(s: AppState, a: Action): AppState {
     case "forgetSwaps":
       return core && !active ? { ...s, data: { ...s.data, core: forgetSwaps(core, history, a.exerciseId, a.now) } } : s;
     case "retest":
-      return core && !active ? { ...s, data: { ...s.data, core: retest(core, a.exerciseId) } } : s;
+      return core && !active ? { ...s, data: { ...s.data, core: retest(core, a.exerciseId, a.now) } } : s;
     case "regenerate": {
       if (!core || active) return s;
       const next = regenerateToday(core, history, a.now, a.minutes);
@@ -320,7 +320,7 @@ export function reducer(s: AppState, a: Action): AppState {
     case "unskipSet":
       return withActive(unskipSet(active, a.slot, a.setIndex));
     case "swap": {
-      const r = swapExercise(active, core, a.slot, a.exerciseId, a.permanent, a.reason, profileFor(core, s.data.history, a.now ?? Date.now()));
+      const r = swapExercise(active, core, a.slot, a.exerciseId, a.permanent, a.reason, profileFor(core, s.data.history, a.now ?? Date.now()), a.now ?? Date.now());
       return { ...s, data: { ...s.data, active: r.active, core: r.core } };
     }
     case "warmup":

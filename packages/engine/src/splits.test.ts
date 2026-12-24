@@ -90,18 +90,6 @@ describe("training splits", () => {
     }
   });
 
-  it("benchmark each day type the first time it comes round", () => {
-    for (const split of SPLITS) {
-      const sessions = strengthSessions(split, { days: 3, weeks: 3 });
-      const firstSeen = new Set<string>();
-      for (const s of sessions) {
-        const bench = s.supersets.some((ss) => ss.items.some((p) => p.benchmarkSet));
-        expect(bench, `${split} ${s.name} #${s.index}`).toBe(!firstSeen.has(s.name));
-        firstSeen.add(s.name);
-      }
-    }
-  });
-
   it("leave full body as it was when no split is set", () => {
     const ctx = referenceContext({ profile: { daysPerWeek: 3 } });
     const names = ctx.template.map((_, i) => planSessionWith(ctx, i)).filter((s) => s.kind === "strength").map((s) => s.name);

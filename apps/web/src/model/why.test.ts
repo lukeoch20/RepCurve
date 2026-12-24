@@ -21,7 +21,7 @@ function setup(): { active: ActiveSession; p: Prescription } {
   const core = { ...newCore(profile, equipment, T0), nextIndex: 4 };
   const active = startSession(core, [], T0, null);
   const first = active.plan.supersets.flatMap((ss) => ss.items).find((x) => x.loadType === "dumbbell_pair")!;
-  return { active, p: { ...first, benchmarkSet: false, loadKg: lbToKg(25), targetReps: 10 } };
+  return { active, p: { ...first, benchmarkSet: false, coldStart: true, loadKg: lbToKg(25), targetReps: 10 } };
 }
 
 function record(p: Prescription, change: Partial<ExerciseChange>, reps: number[], index = 0): SessionRecord {
@@ -66,8 +66,12 @@ describe("why this weight", () => {
 
   it("covers a benchmark, a first time, a swap, a deload, a nearer weight and a recent pain", () => {
     const { active, p } = setup();
-    expect(whyThisLoad({ ...p, benchmarkSet: true }, active, [], "lb")[0]).toMatch(/^Benchmark: 25 lb each is a first guess/);
+    expect(whyThisLoad({ ...p, benchmarkSet: true }, active, [], "lb")[0]).toMatch(/^Benchmark: 25 lb each is your current working weight/);
     expect(whyThisLoad(p, active, [], "lb")[0]).toMatch(/^First time: 25 lb each is a first guess/);
+    const { coldStart: _, ...known } = p;
+    expect(whyThisLoad(known, active, [], "lb")[0]).toBe("25 lb each is where you are with this one, from what you entered or did before.");
+    const easier = { ...p, loadKg: null, insteadOf: { id: "db_reverse_lunge", name: "Dumbbell reverse lunge", why: "entry" as const } };
+    expect(whyThisLoad(easier, active, [], "lb")[0]).toMatch(/^This comes before Dumbbell reverse lunge/);
     expect(whyThisLoad({ ...p, loadKg: null, loadType: "bodyweight", targetReps: 12 }, active, [], "lb")[0]).toMatch(/^First time: 12 reps is a starting point/);
     const swapped: ActiveSession = { ...active, swaps: [{ slot: p.slot, from: "push_up", to: p.exerciseId, permanent: false }] };
     expect(whyThisLoad(p, swapped, [], "lb")[0]).toBe("Swapped in for Push-up today.");

@@ -156,6 +156,7 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
           <Toggle id="sound" label="Beep when rest is over" {...(IS_NATIVE ? { hint: "With your phone locked, a notification sounds instead" } : {})} checked={s.sound} onChange={(sound) => dispatch({ type: "settings", settings: { sound } })} />
           <Toggle id="awake" label="Keep the screen on during workouts" {...(IS_NATIVE ? {} : { hint: "Where your phone allows it" })} checked={s.keepAwake} onChange={(keepAwake) => dispatch({ type: "settings", settings: { keepAwake } })} />
           <Toggle id="haptics" label={IS_NATIVE ? "Haptics" : "Vibrate when you finish a set"} hint={IS_NATIVE ? "A tap for each set, a tick on each notch, a buzz when rest is over" : "On iPhone, a light tap (iOS 18 or newer)"} checked={s.haptics} onChange={(haptics) => dispatch({ type: "settings", settings: { haptics } })} />
+          <Toggle id="reps-left" label="Count reps left" hint="For experienced lifters: log how many more reps you had, instead of Easy, Right or Too hard" checked={s.repsLeft === true} onChange={(repsLeft) => dispatch({ type: "settings", settings: { repsLeft } })} />
           <PatsToggle />
         </div>
       </section>

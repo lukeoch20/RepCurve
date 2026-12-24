@@ -1,11 +1,11 @@
 import React, { useMemo, useRef, useState } from "react";
-import { SPLIT_MIN_STRENGTH_DAYS, effectiveSplit, hasGymEquipment, strengthDaysPerWeek } from "@repcurve/engine";
+import { SPLIT_MIN_STRENGTH_DAYS, effectiveSplit, hasGymEquipment, strengthDaysPerWeek, type Prescription } from "@repcurve/engine";
 import { kgToLb, lbToKg, loadUnitsFor } from "@repcurve/shared";
 import type { Equipment, Goal, Injury, Profile, Sex, Split, TrainingHistory, Units } from "@repcurve/shared";
 import { Choice, CurveMark, Icon, Seg } from "./common";
 import { EquipmentEditor, eqDraftFrom, toEquipment, type EqDraft } from "./EquipmentEditor";
 import { Lineup } from "./Lineup";
-import { previewProgram, previewProjection } from "../model/projection";
+import { previewFirstSession, previewProgram, previewProjection, weightedExercises } from "../model/projection";
 import { equipmentSummary } from "../model/equipment";
 import { ProjectionCard } from "./ProjectionCard";
 import { Disclaimer } from "./Disclaimer";
@@ -16,7 +16,7 @@ import { APP_NAME } from "../platform/channel";
 import { parseBackup, previewBackup } from "../model/backup";
 import { keepSafetyCopy } from "../platform/safetyCopy";
 import { BackupPreviewList } from "./BackupPreview";
-import type { AppData, Location, Locations } from "../model/types";
+import type { AppData, Location, Locations, RecentWeight } from "../model/types";
 import { useStore } from "../store/useAppStore";
 
 interface Draft {
@@ -43,6 +43,8 @@ interface Draft {
   /** Where the next session happens. */
   at: Location;
   injuries: Injury[];
+  /** A weight used lately, for regular lifters. Empty means skipped. */
+  recent: { exerciseId: string; weight: string; reps: string };
 }
 
 function defaultUnits(): Units {
@@ -80,6 +82,7 @@ function draftFrom(profile?: Profile, equipment?: Equipment, locations?: Locatio
     tab: at,
     at,
     injuries: profile?.injuries ?? [],
+    recent: { exerciseId: "", weight: "", reps: "" },
   };
 }
 
@@ -136,6 +139,18 @@ function toProfile(d: Draft): Profile | null {
     injuries: d.injuries,
     units: d.units,
   };
+}
+
+/** Heaviest weight and most reps taken for a recent set. */
+const RECENT_MAX = { lb: 1000, kg: 450, reps: 50 };
+
+/** The recent weight as the plan takes it, "skipped" when nothing was entered, or null while it can't be read. */
+export function recentOf(r: Draft["recent"], units: Units): RecentWeight | "skipped" | null {
+  if (!r.exerciseId && !r.weight.trim() && !r.reps.trim()) return "skipped";
+  const weight = num(r.weight);
+  const reps = num(r.reps);
+  if (!r.exerciseId || !(weight > 0 && weight <= RECENT_MAX[units]) || !(Number.isInteger(reps) && reps >= 1 && reps <= RECENT_MAX.reps)) return null;
+  return { exerciseId: r.exerciseId, loadKg: units === "lb" ? lbToKg(weight) : weight, reps };
 }
 
 const placesFor = (w: Where): Location[] => (w === "both" ? ["home", "gym"] : [w]);
@@ -233,31 +248,42 @@ function SplitPicker(props: { draft: Draft; onPick: (split: Split) => void }): R
   );
 }
 
-type Step = "welcome" | "you" | "experience" | "schedule" | "where" | "equipment" | "body" | "review";
+type Step = "welcome" | "you" | "experience" | "schedule" | "where" | "equipment" | "recent" | "body" | "review";
 
 export function Onboarding(props: {
   /** An existing user's setup, and strength sessions they've logged (their plan's volume steps up with them). */
   initial?: { profile: Profile; equipment: Equipment; locations?: Locations; logged?: number };
-  onDone: (profile: Profile, equipment: Equipment, locations: Locations) => void;
+  onDone: (profile: Profile, equipment: Equipment, locations: Locations, recent?: RecentWeight) => void;
   onCancel?: () => void;
 }): React.ReactElement {
   const editing = !!props.initial;
-  const steps: Step[] = editing ? ["you", "experience", "schedule", "where", "equipment", "body", "review"] : ["welcome", "you", "experience", "schedule", "where", "equipment", "body", "review"];
   const [i, setI] = useState(0);
   const [d, setD] = useState<Draft>(() => draftFrom(props.initial?.profile, props.initial?.equipment, props.initial?.locations));
-  const step = steps[i]!;
   const up = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const profile = toProfile(d);
   const locations = toLocations(d);
   const equipment = locations ? locations[locations.at]! : null;
+  // Someone who lifts regularly already knows a weight, if their plan uses any; everyone else starts from the cautious estimate.
+  const recentOptions = useMemo(
+    () => (!editing && d.history === "regular" && i >= 5 && profile && equipment ? weightedExercises(previewProgram(profile, equipment)) : []),
+    // The profile and equipment are rebuilt from the draft each time.
+    [editing, d, i >= 5],
+  );
+  const asksRecent = recentOptions.length > 0;
+  const steps: Step[] = [...(editing ? [] : ["welcome" as const]), "you", "experience", "schedule", "where", "equipment", ...(asksRecent ? ["recent" as const] : []), "body", "review"];
+  const step = steps[i]!;
   /** Equipment step: the place being edited (one of two, or the only one). */
   const editingPlace: Location = d.where === "both" ? d.tab : d.where;
   const otherIncomplete = d.where === "both" && locations === null && toEquipment(d[editingPlace]) !== null;
+
+  const loadUnits = equipment && profile ? loadUnitsFor(profile, equipment) : d.units;
+  const recent = asksRecent ? recentOf(d.recent, loadUnits) : "skipped";
 
   const canNext =
     step === "you" ? !!d.sex && body(d) !== null
       : step === "experience" ? !!d.history
         : step === "equipment" ? equipment !== null
+          : step === "recent" ? recent !== null
           : true;
   const youMissing = step === "you" && !canNext;
 
@@ -277,7 +303,7 @@ export function Onboarding(props: {
   };
 
   const next = () => {
-    if (step === "review" && profile && equipment && locations) props.onDone(profile, equipment, locations);
+    if (step === "review" && profile && equipment && locations) props.onDone(profile, equipment, locations, recent && recent !== "skipped" ? recent : undefined);
     else setI((x) => Math.min(steps.length - 1, x + 1));
     window.scrollTo(0, 0);
   };
@@ -455,6 +481,10 @@ export function Onboarding(props: {
         </section>
       ) : null}
 
+      {step === "recent" && profile && equipment ? (
+        <RecentStep options={recentOptions} units={loadUnits} value={d.recent} onChange={(patch) => up({ recent: { ...d.recent, ...patch } })} invalid={recent === null} />
+      ) : null}
+
       {step === "body" ? (
         <section className="stack-lg">
           <header className="stack">
@@ -485,6 +515,7 @@ export function Onboarding(props: {
         <Review
           profile={profile}
           equipment={equipment}
+          recent={recent && recent !== "skipped" ? recent : undefined}
           logged={props.initial?.logged ?? 0}
           onChangeEquipment={() => {
             setI(steps.indexOf("equipment"));
@@ -503,7 +534,7 @@ export function Onboarding(props: {
             </button>
           ) : null}
           <button type="button" className="btn primary" onClick={next} disabled={!canNext}>
-            {step === "review" ? (editing ? "Save changes" : "Start training") : "Next"}
+            {step === "review" ? (editing ? "Save changes" : "Start training") : step === "recent" && recent === "skipped" ? "Skip" : "Next"}
           </button>
         </div>
       )}
@@ -644,9 +675,53 @@ export function RestoreBackup({ intro = "Already use RepCurve somewhere else? Ex
   );
 }
 
-function Review(props: { profile: Profile; equipment: Equipment; logged: number; onChangeEquipment: () => void }): React.ReactElement {
+/** One recent working weight, so a regular lifter's first session starts from what they really lift. */
+function RecentStep(props: {
+  /** The plan's exercises done with a weight; never empty. */
+  options: Prescription[];
+  units: Units;
+  value: Draft["recent"];
+  onChange: (patch: Partial<Draft["recent"]>) => void;
+  invalid: boolean;
+}): React.ReactElement {
+  const { value, units, options } = props;
+  const chosen = options.find((p) => p.exerciseId === value.exerciseId);
+  return (
+    <section className="stack-lg">
+      <header className="stack">
+        <p className="eyebrow">Your weights</p>
+        <h1 className="title">What have you lifted lately?</h1>
+        <p className="meta">One set you've done in the last four weeks, with good form. That exercise starts from it, and the others start from a cautious guess. No idea? Skip this.</p>
+      </header>
+      <div className="field">
+        <label htmlFor="recent-exercise">Exercise</label>
+        <select id="recent-exercise" className="input" value={chosen ? value.exerciseId : ""} onChange={(e) => props.onChange({ exerciseId: e.target.value })}>
+          <option value="">Pick one</option>
+          {options.map((p) => <option key={p.exerciseId} value={p.exerciseId}>{p.name}</option>)}
+        </select>
+      </div>
+      <div className="row-wrap" style={{ alignItems: "flex-end" }}>
+        <div className="field" style={{ flex: "1 1 6rem" }}>
+          <label htmlFor="recent-weight">{chosen?.loadType === "dumbbell_pair" ? `Weight of each (${units})` : `Weight lifted (${units})`}</label>
+          <input id="recent-weight" className="input num" inputMode="decimal" value={value.weight} onChange={(e) => props.onChange({ weight: e.target.value })} />
+        </div>
+        <div className="field" style={{ flex: "1 1 6rem" }}>
+          <label htmlFor="recent-reps">{chosen?.unilateral ? "Reps per side" : "Reps"}</label>
+          <input id="recent-reps" className="input num" inputMode="numeric" value={value.reps} onChange={(e) => props.onChange({ reps: e.target.value })} />
+        </div>
+      </div>
+      {props.invalid ? <p className="meta small" role="status">Fill in the exercise, weight and reps, or clear all three to skip.</p> : null}
+    </section>
+  );
+}
+
+function Review(props: { profile: Profile; equipment: Equipment; recent: RecentWeight | undefined; logged: number; onChangeEquipment: () => void }): React.ReactElement {
   const program = useMemo(() => previewProgram(props.profile, props.equipment, undefined, props.logged), [props.profile, props.equipment, props.logged]);
-  const first = program.sessions.find((s) => s.kind === "strength");
+  // Someone editing their setup has their own weights and progress; the plan as such is what changes.
+  const first = useMemo(
+    () => (props.logged > 0 ? program.sessions.find((s) => s.kind === "strength") : previewFirstSession(program, props.profile, props.equipment, props.recent)),
+    [program, props.profile, props.equipment, props.recent, props.logged],
+  );
   const projection = useMemo(() => previewProjection(props.profile, props.equipment, undefined, props.logged), [props.profile, props.equipment, props.logged]);
   return (
     <section className="stack-lg">

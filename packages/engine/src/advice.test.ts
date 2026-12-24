@@ -25,18 +25,13 @@ describe("adviseNextSet", () => {
     expect(adviseNextSet(goblet(false), [], ctx).message).toBe("");
   });
 
-  it("keeps the weight after a good benchmark and sets the rep target", () => {
+  it("keeps the weight after a benchmark, however strong: the new one starts next session", () => {
     const a = adviseNextSet(goblet(true), sets("goblet_squat", lb(20), [12], 2), ctx);
     expect(a.loadKg).toBeCloseTo(lb(20));
     expect(a.targetReps).toBe(12);
-    expect(a.message).toBe("Benchmark logged. Stay at 20 lb and aim for 12 reps.");
-  });
-
-  it("moves the remaining sets up after a strong benchmark", () => {
-    const a = adviseNextSet(goblet(true), sets("goblet_squat", lb(20), [20], 4), ctx);
-    expect(a.loadKg).toBeCloseTo(lb(25));
-    expect(a.tone).toBe("adjust");
-    expect(a.message).toBe("Benchmark logged. Use 25 lb for the rest and aim for 11 reps.");
+    const strong = adviseNextSet(goblet(true), sets("goblet_squat", lb(20), [20], 4), ctx);
+    expect(strong.loadKg).toBeCloseTo(lb(20));
+    expect(strong.message).toMatch(/next session/);
   });
 
   it("drops a dumbbell after a grind", () => {
@@ -45,13 +40,36 @@ describe("adviseNextSet", () => {
     expect(a.message).toMatch(/Drop to 15 lb/);
   });
 
-  it("suggests a heavier dumbbell only when the reps would still land in range", () => {
-    const fixed = adviseNextSet(goblet(false), sets("goblet_squat", lb(20), [15], 4), ctx);
-    expect(fixed.loadKg).toBeCloseTo(lb(20));
-    expect(fixed.message).toMatch(/Add a couple of reps/);
-    const adj = adviseNextSet(goblet(false), sets("goblet_squat", lb(20), [15], 4), referenceContext({ equipment: adjustableEquipment }));
-    expect(adj.loadKg).toBeCloseTo(lb(22.5));
-    expect(adj.message).toBe("Too easy. Try 22.5 lb next set.");
+  const adj = referenceContext({ equipment: adjustableEquipment });
+  const cold = { ...goblet(false), coldStart: true };
+
+  it("goes up once in a session, only from an estimated first weight that was easy at the top of the range", () => {
+    const easy = sets("goblet_squat", lb(20), [15], 4);
+    const up = adviseNextSet(cold, easy, adj);
+    expect(up.loadKg).toBeCloseTo(lb(22.5));
+    expect(up.targetReps).toBe(8);
+    expect(up.message).toMatch(/Try 22.5 lb/);
+    const again = [...easy, { ...easy[0]!, setIndex: 1, loadKg: lb(22.5) }];
+    expect(adviseNextSet(cold, again, adj).loadKg).toBeCloseTo(lb(22.5));
+    expect(adviseNextSet(goblet(false), easy, adj).loadKg, "a known weight waits for next session").toBeCloseTo(lb(20));
+    expect(adviseNextSet(cold, sets("goblet_squat", lb(20), [15], 2), adj).loadKg, "right, not easy").toBeCloseTo(lb(20));
+    expect(adviseNextSet(cold, sets("goblet_squat", lb(20), [14], 4), adj).loadKg, "short of the top").toBeCloseTo(lb(20));
+    const light = { ...goblet(false, 10), coldStart: true };
+    expect(adviseNextSet(light, sets("goblet_squat", lb(10), [15], 4), ctx).loadKg, "10 to 15 lb is over 25%").toBeCloseTo(lb(10));
+  });
+
+  it("goes down a step straight away when form breaks, and says what to do when nothing is lighter", () => {
+    const form = adviseNextSet(cold, [{ ...sets("goblet_squat", lb(20), [15], 2)[0]!, feel: "form" }], ctx);
+    expect(form.loadKg).toBeCloseTo(lb(15));
+    expect(form.message).toMatch(/form/i);
+    const lightest = adviseNextSet(goblet(false, 10), sets("goblet_squat", lb(10), [5], 0), ctx);
+    expect(lightest.loadKg).toBeCloseTo(lb(10));
+    expect(lightest.message).toMatch(/nothing lighter/);
+  });
+
+  it("changes nothing when nothing was said about how it felt", () => {
+    const a = adviseNextSet(cold, [{ ...sets("goblet_squat", lb(20), [15], 2)[0]!, feel: null }], adj);
+    expect(a.loadKg).toBeCloseTo(lb(20));
   });
 
   it("tells you to stop on pain", () => {

@@ -1,20 +1,26 @@
 import { getExercise } from "@repcurve/exercises";
-import { prevOwnedLoad, roundDownToOwned } from "@repcurve/shared";
+import { formatLoad, prevOwnedLoad, roundDownToOwned } from "@repcurve/shared";
 import type { Exercise, SetLog, TrainingLevel } from "@repcurve/shared";
-import { BENCHMARK_MIN_AGE, returnPlan } from "./care.js";
+import { COMEBACK_DAYS, firstTimeSetCap, returnPlan, returnSets, type ReturnPlan } from "./care.js";
 import type { EngineContext } from "./context.js";
 import { areaName, cautionAreasFor, markCaution, type TrainingProfile } from "./profile.js";
-import { isLoaded, repRangeFor, startingLoadKg } from "./loads.js";
+import { startWith, type Start } from "./entry.js";
+import { coldTargetKg, isLoaded, repRangeFor, startingPoint } from "./loads.js";
 import {
+  benchmarkReady,
   calibrate,
+  easierVersion,
   freshProgress,
+  judge,
   ladderNeighbour,
+  stepDown,
+  withExposure,
   progressExercise,
   type ExerciseProgress,
   type ProgressionAction,
   type ProgressionResult,
 } from "./progression.js";
-import { TARGET_RIR, buildPrescription, clamp, defaultTargetReps, maxRepsFor } from "./prescribe.js";
+import { TARGET_RIR, buildPrescription, clamp, maxRepsFor } from "./prescribe.js";
 import { rampSeconds } from "./session.js";
 import { finisherSeconds, setupSeconds, supersetSeconds } from "./timing.js";
 import type { Prescription, SessionPlan, Superset } from "./types.js";
@@ -37,22 +43,13 @@ export interface TrainingState {
   /** Share of "grinder" sets (0 left in the tank, or below the rep range) in recent strength sessions. */
   strain: number[];
   strengthSessionsLogged: number;
-  /** Easier sessions still to do after a long break. Absent otherwise. */
-  easeBack?: { left: number; cut: number; retest: boolean };
-}
-
-/** The state as it is outside the easier weeks after a break, e.g. to describe a normal week. */
-export function withoutEaseBack(state: TrainingState): TrainingState {
-  const { easeBack: _, ...rest } = state;
-  return rest;
+  /** Interval sessions done well, for people building up slowly (see gentleEffort). Absent means none. */
+  intervalSessions?: number;
 }
 
 export function initialTrainingState(): TrainingState {
   return { version: 1, substitutions: {}, exercises: {}, deloadRemaining: 0, strain: [], strengthSessionsLogged: 0 };
 }
-
-/** Days off after which the next strength session eases you back in. */
-export const COMEBACK_DAYS = 14;
 
 export type DeloadReason = "strain" | "scheduled";
 
@@ -111,25 +108,25 @@ export function prescriptionFor(
   state: TrainingState,
   ctx: EngineContext,
   fallback?: Prescription,
+  /** Sets as in a settled week: no first-time or coming-back reductions. */
+  settled = false,
 ): Prescription {
   const progress = state.exercises[exercise.id];
   const stored = progress?.repRange ?? fallback?.repRange ?? repRangeFor(exercise, ctx.level);
   // Ranges saved before a cap existed (e.g. 30 reps per side) are brought back inside it.
   const cap = maxRepsFor(exercise);
   const repRange: [number, number] = [Math.min(stored[0], cap), Math.min(stored[1], cap)];
-  let loadKg: number | null = null;
   const owned = ctx.loadsFor(exercise);
-  if (isLoaded(exercise) && owned.length > 0) {
-    const remembered = progress?.loadKg ?? fallback?.loadKg ?? null;
-    loadKg = remembered !== null
-      ? ownedOrRounded(remembered, owned)
-      : startingLoadKg(exercise, ctx.profile, ctx.equipment, ctx.level, repRange, TARGET_RIR);
-  }
-  const targetReps = clamp(
-    progress?.targetReps ?? fallback?.targetReps ?? defaultTargetReps(repRange, exercise.loadType),
-    repRange[0],
-    repRange[1],
-  );
+  const start = startingPoint(exercise, ctx.profile, ctx.equipment, ctx.level, repRange);
+  const remembered = progress ? progress.loadKg : (fallback?.loadKg ?? null);
+  const loadKg = !isLoaded(exercise) || owned.length === 0 ? null : remembered !== null ? ownedOrRounded(remembered, owned) : start.loadKg;
+  // Coming back after a break: fewer sets, and fewer reps where the weight couldn't come down.
+  const back = settled ? undefined : progress?.returning;
+  const repsOff = back?.repsOff ?? 0;
+  const targetReps = Math.max(1, clamp(progress?.targetReps ?? fallback?.targetReps ?? start.targetReps, repRange[0], repRange[1]) - repsOff);
+  if (repsOff > 0) repRange[0] = Math.max(1, repRange[0] - repsOff);
+  if (back) sets = returnSets(sets, back.share);
+  if (!settled) sets = Math.min(sets, firstTimeSetCap(ctx.profile, progress?.timesPerformed ?? 0));
   const p = buildPrescription({
     exercise,
     slot,
@@ -142,31 +139,96 @@ export function prescriptionFor(
     units: ctx.loadUnits,
   });
   if (progress?.painCheck) p.painCheck = true;
+  if (!progress && loadKg !== null) p.coldStart = true;
   return p;
 }
 
-/** A load with a share taken off, rounded down to one that can be set (the lightest at least). */
-function cutLoad(loadKg: number, cut: number, owned: number[]): number {
-  // Never above the load itself: the lightest one owned can be.
-  return Math.min(loadKg, roundDownToOwned(loadKg * (1 - cut), owned) ?? loadKg);
+/** A step lighter, for a deload. */
+function lighter(p: Prescription, ctx: EngineContext): Prescription {
+  const e = getExercise(p.exerciseId);
+  const prev = p.loadKg === null ? null : prevOwnedLoad(p.loadKg, ctx.loadsFor(e));
+  return prev === null ? p : { ...p, loadKg: prev, loadDisplay: formatLoad(prev, p.loadType, ctx.loadUnits) };
 }
 
-function lighter(p: Prescription, ctx: EngineContext, cut?: number): Prescription {
-  if (p.loadKg === null) return { ...p, benchmarkSet: false };
+/** Reps taken off when a small cut rounds back to the same weight (rule 27). */
+const RETURN_REPS_OFF = 3;
+/** The largest cut that can be taken in reps; anything bigger needs a lighter weight or an easier version (rules 27 and 28). */
+const SMALL_CUT = 0.15;
+
+/** The owned weight nearest to `target`, the lighter of two as near, and never above `ceiling`. */
+function nearestOwned(target: number, ceiling: number, owned: number[]): number | null {
+  let best: number | null = null;
+  for (const w of owned) {
+    if (w > ceiling + 1e-9) break;
+    if (best === null || Math.abs(w - target) < Math.abs(best - target) - 1e-9) best = w;
+  }
+  return best;
+}
+
+/** One exercise after a break, or the easier version it becomes (when that can't be avoided). */
+function afterBreak(p: ExerciseProgress, plan: ReturnPlan, ctx: EngineContext): ExerciseProgress {
   const e = getExercise(p.exerciseId);
-  const prev = cut === undefined ? prevOwnedLoad(p.loadKg, ctx.loadsFor(e)) : cutLoad(p.loadKg, cut, ctx.loadsFor(e));
-  if (prev === null) return { ...p, benchmarkSet: false };
-  return buildPrescription({
-    exercise: e,
-    slot: p.slot,
-    sets: p.sets,
-    repRange: p.repRange,
-    targetReps: p.targetReps,
-    loadKg: prev,
-    targetRir: p.targetRir,
-    benchmarkSet: false,
-    units: ctx.loadUnits,
-  });
+  const { easyStreak: _e, rightStreak: _r, returning: _b, ...rest } = p;
+  const returning = { left: plan.sessions, share: plan.share };
+  const base: ExerciseProgress = { ...rest, returning };
+  if (plan.cut === 0) return base;
+  const fewerReps = { ...base, returning: { ...returning, repsOff: RETURN_REPS_OFF } };
+  const easier = (): ExerciseProgress | null => {
+    const down = easierVersion(e, ctx);
+    return down ? { ...stepDown(e, down, p.loadKg, ctx), returning } : null;
+  };
+  if (e.loadType === "time") return { ...base, targetReps: Math.max(5, Math.round((p.targetReps * (1 - plan.cut)) / 5) * 5) };
+
+  const owned = ctx.loadsFor(e);
+  if (plan.reestimate) {
+    // Worked out afresh, and never above the cut weight (rules 23 and 29). A new benchmark can follow.
+    const { firstCleanAt: _f, lastCleanAt: _l, ...known } = base;
+    const fresh = { ...known, calibrated: false, cleanCount: 0, cleanStreak: 0, e1rmKg: null, repRange: repRangeFor(e, ctx.level) };
+    if (p.loadKg === null || owned.length === 0) return easier() ?? { ...fresh, targetReps: fresh.repRange[0] };
+    const ceiling = p.loadKg * (1 - plan.cut);
+    const start = startingPoint(e, ctx.profile, ctx.equipment, ctx.level, fresh.repRange);
+    const fit = owned.filter((w) => w <= Math.min(ceiling, coldTargetKg(e, ctx.profile, ctx.level)) + 1e-9).at(-1);
+    if (fit !== undefined) return { ...fresh, loadKg: fit, targetReps: start.targetReps };
+    if (!start.tooHeavy && owned[0]! <= ceiling + 1e-9) return { ...fresh, loadKg: owned[0]!, targetReps: fresh.repRange[0] };
+    return easier() ?? { ...fresh, loadKg: Math.min(p.loadKg, owned[0]!), targetReps: fresh.repRange[0] };
+  }
+  const small = plan.cut <= SMALL_CUT + 1e-9;
+  if (p.loadKg === null || owned.length === 0) return small ? fewerReps : (easier() ?? fewerReps);
+  const near = nearestOwned(p.loadKg * (1 - plan.cut), p.loadKg, owned);
+  if (near !== null && near < p.loadKg - 1e-9) return { ...base, loadKg: near };
+  if (small) return fewerReps;
+  const prev = prevOwnedLoad(p.loadKg, owned);
+  return prev !== null ? { ...base, loadKg: prev } : (easier() ?? fewerReps);
+}
+
+/**
+ * The training state on the first session back after a break of this many days: every weight comes
+ * down once, and each exercise does fewer sets until it has had a few good sessions. Any deload under
+ * way is over, since the break was rest enough. Unchanged for a break under two weeks.
+ */
+export function beginReturn(state: TrainingState, daysAway: number, ctx: EngineContext): TrainingState {
+  const plan = returnPlan(daysAway, ctx.profile.age);
+  if (!plan) return state;
+  const next = cloneState(state);
+  for (const p of Object.values(state.exercises)) {
+    const after = afterBreak(p, plan, ctx);
+    const known = next.exercises[after.exerciseId];
+    if (after.exerciseId === p.exerciseId) next.exercises[p.exerciseId] = { ...after, ...(known?.standsFor ? { standsFor: known.standsFor } : {}) };
+    else {
+      // Coming back up to it later starts from its lightest weight, not the one from before the break.
+      const lightest = ctx.loadsFor(getExercise(p.exerciseId))[0];
+      if (known && known.loadKg !== null && lightest !== undefined) known.loadKg = Math.min(known.loadKg, lightest);
+      const easier = next.exercises[after.exerciseId];
+      // The easier version takes its place; one already done keeps its own record, which is cut on its own turn.
+      if (!easier) next.exercises[after.exerciseId] = after;
+      else if (after.standsFor) next.exercises[after.exerciseId] = { ...easier, standsFor: after.standsFor };
+      redirect(next, p.exerciseId, after.exerciseId);
+    }
+  }
+  next.deloadRemaining = 0;
+  delete next.deloadReason;
+  next.strain = [];
+  return next;
 }
 
 /**
@@ -276,76 +338,93 @@ export function fitToBudget(session: SessionPlan): SessionPlan {
 }
 
 export interface ApplyOptions {
-  /** Days since the last logged strength session; a long break eases you back in. */
+  /** Days since the last logged strength session; a break of two weeks or more eases you back in. */
   daysSinceLastStrength?: number;
+  /** Epoch ms now, for benchmark sets that wait a number of days. Without it there are none. */
+  now?: number;
+  /** Describe a settled week: no first-time or coming-back set reductions. */
+  settled?: boolean;
 }
 
 /**
- * Personalise a planned session with what the training state remembers:
- * substituted exercises, working weights, rep targets, deloads and comebacks.
+ * Personalise a planned session with what the training state remembers: substituted exercises, easier
+ * first versions, working weights, rep targets, benchmark sets, deloads and comebacks.
  */
-export function applyState(session: SessionPlan, state: TrainingState, ctx: EngineContext, opts: ApplyOptions = {}): SessionPlan {
+export function applyState(session: SessionPlan, saved: TrainingState, ctx: EngineContext, opts: ApplyOptions = {}): SessionPlan {
   if (session.kind !== "strength") return session;
-  const away = state.strengthSessionsLogged > 0 ? (opts.daysSinceLastStrength ?? 0) : 0;
-  // Four weeks or more away: loads come down by the length of the break, for a week or two. It
-  // replaces a deload that was under way, which the break has long since covered.
-  const back = returnPlan(away);
-  const easeBack: SessionPlan["easeBack"] = back
-    ? { first: true, cut: back.cut, left: back.weeks * Math.max(1, ctx.strengthPerWeek), retest: back.retest && ctx.profile.age >= BENCHMARK_MIN_AGE }
-    : state.easeBack ? { first: false, ...state.easeBack } : undefined;
-  const deload = !easeBack && state.deloadRemaining > 0;
-  const comeback = !!easeBack || (!deload && away >= COMEBACK_DAYS);
-  const easier = deload || comeback;
+  const away = saved.strengthSessionsLogged > 0 ? (opts.daysSinceLastStrength ?? 0) : 0;
+  const back = opts.settled ? null : returnPlan(away, ctx.profile.age);
+  const state = back ? beginReturn(saved, away, ctx) : saved;
   const inPool = new Set(ctx.pool.exercises.map((e) => e.id));
   const used = new Set<string>();
   const usable = (id: string) => inPool.has(id) && !used.has(id);
 
   /**
    * The exercise for a slot: its substitute, else what was programmed, else another exercise of the
-   * same movement. In an alternate block, a swap or ladder move made on the slot's usual exercise
-   * carries over (unless the alternate has its own), so a block of variety never undoes a "do this
-   * instead" or drops someone back down a ladder they have climbed.
+   * same movement; or, for one never done before, the version to start on (see startWith). In an
+   * alternate block, a swap or ladder move made on the slot's usual exercise carries over (unless the
+   * alternate has its own), so a block of variety never undoes a "do this instead" or drops someone
+   * back down a ladder they have climbed.
    */
-  const pick = (p: Prescription): string | null => {
+  const pick = (p: Prescription): Start | null => {
     const carried = p.alternateOf !== undefined && state.substitutions[p.exerciseId] === undefined && state.substitutions[p.alternateOf] !== undefined;
     const resolved = carried ? resolveExercise(state, p.alternateOf!) : resolveExercise(state, p.exerciseId);
-    if (usable(resolved)) return resolved;
-    if (usable(p.exerciseId)) return p.exerciseId;
-    const pattern = getExercise(p.exerciseId).pattern;
+    const startOn = (id: string) => (usable(id) ? startWith(getExercise(id), state.exercises, ctx, usable) : null);
+    const first = startOn(resolved) ?? startOn(p.exerciseId);
+    if (first) return first;
+    const planned = getExercise(p.exerciseId);
     const alternatives = ctx.pool.exercises
-      .filter((e) => e.pattern === pattern && !used.has(e.id))
-      .sort((a, b) => Number(!!state.exercises[b.id]) - Number(!!state.exercises[a.id]) || a.ladderLevel - b.ladderLevel);
-    return alternatives[0]?.id ?? null;
+      // An arm or shoulder exercise that can't be started yet gives way to one for the same muscles, or to nothing.
+      .filter((e) => e.pattern === planned.pattern && !used.has(e.id) && (planned.pattern !== "isolation" || !inPool.has(planned.id) || e.family === planned.family))
+      .sort((a, b) => Number(!!state.exercises[b.id]) - Number(!!state.exercises[a.id]) || TIER_RANK[a.tier] - TIER_RANK[b.tier] || a.ladderLevel - b.ladderLevel);
+    for (const e of alternatives) {
+      const start = startOn(e.id);
+      if (start) return start;
+    }
+    return null;
   };
 
-  const remap = (p: Prescription, sets: number): Prescription | null => {
-    const id = pick(p);
-    if (!id) return null;
-    used.add(id);
-    const exercise = getExercise(id);
-    let np = prescriptionFor(exercise, p.slot, sets, state, ctx, id === p.exerciseId ? p : undefined);
-    const known = state.exercises[id];
-    const retest = known?.retest === true && np.loadType !== "time" && !known.painCheck && ctx.profile.age >= BENCHMARK_MIN_AGE;
-    np.benchmarkSet = !easier && (retest || (p.benchmarkSet && !(known?.calibrated ?? false)));
-    if (easeBack) {
-      // Weights already brought down on the first session back stay where they are.
-      if (easeBack.first || !known) np = lighter(np, ctx, easeBack.cut);
-      else if (away >= COMEBACK_DAYS) np = lighter(np, ctx);
-    } else if (easier) np = lighter(np, ctx);
+  const remap = (p: Prescription, deloading: boolean): Prescription | null => {
+    const start = pick(p);
+    if (!start) return null;
+    const { exercise, insteadOf } = start;
+    used.add(exercise.id);
+    const known = state.exercises[exercise.id];
+    // An exercise first done on the way back from a break has its sets cut like the rest.
+    const planned = back && !known ? returnSets(p.sets, back.share) : p.sets;
+    let np = prescriptionFor(exercise, p.slot, planned, state, ctx, exercise.id === p.exerciseId ? p : undefined, opts.settled);
+    np.benchmarkSet = !deloading && !back && benchmarkReady(exercise, known, ctx.profile, opts.now);
+    if (insteadOf) np.insteadOf = insteadOf;
+    if (deloading) np = lighter(np, ctx);
     return np;
   };
 
-  // An easier session does one set fewer of each exercise (at least one); an exercise that sat out a
-  // superset's last round still does one fewer than its partner.
-  const supersets = session.supersets
-    .map((ss) => {
-      const items = ss.items.map((p) => remap(p, easier ? Math.max(1, p.sets - 1) : p.sets)).filter((p): p is Prescription => p !== null);
-      return { ...ss, rounds: items.length > 0 ? Math.max(...items.map((p) => p.sets)) : 0, items };
-    })
-    .filter((ss) => ss.items.length > 0);
-  const finisher = session.finisher ? remap(session.finisher, session.finisher.sets) : null;
+  const personalise = (deloading: boolean) => {
+    used.clear();
+    const supersets = session.supersets
+      .map((ss) => {
+        const items = ss.items.map((p) => remap(deloading ? { ...p, sets: Math.max(1, p.sets - 1) } : p, deloading)).filter((p): p is Prescription => p !== null);
+        return { ...ss, rounds: items.length > 0 ? Math.max(...items.map((p) => p.sets)) : 0, items };
+      })
+      .filter((ss) => ss.items.length > 0);
+    return { supersets, finisher: session.finisher ? remap(session.finisher, deloading) : null };
+  };
+
+  let deload = state.deloadRemaining > 0;
+  let done = personalise(deload);
+  const left = (x: typeof done) =>
+    opts.settled ? 0 : Math.max(0, ...[...x.supersets.flatMap((ss) => ss.items), ...(x.finisher ? [x.finisher] : [])].map((p) => state.exercises[p.exerciseId]?.returning?.left ?? 0));
+  // Coming back from a break is already easier: a deload waits for it.
+  if (deload && left(done) > 0) {
+    deload = false;
+    done = personalise(false);
+  }
+  const comeback = back !== null || left(done) > 0;
+  const easeBack: SessionPlan["easeBack"] = comeback
+    ? { first: back !== null, ...(back ? { days: away } : {}), cut: back?.cut ?? 0, left: Math.max(left(done), back?.sessions ?? 0) }
+    : undefined;
   const deloadReason = deload ? (state.deloadReason ?? "strain") : undefined;
-  return fitToBudget({ ...session, supersets, finisher, deload, comeback, ...(easeBack ? { easeBack } : {}), ...(deloadReason ? { deloadReason } : {}) });
+  return fitToBudget({ ...session, ...done, deload, comeback, ...(easeBack ? { easeBack } : {}), ...(deloadReason ? { deloadReason } : {}) });
 }
 
 /** Why someone wants a different exercise; each wants different options first. */
@@ -396,13 +475,17 @@ export function alternativesFor(p: Prescription, ctx: EngineContext, excludeIds:
 }
 
 /**
- * Swap an exercise for this session only, keeping the slot and the number of sets. A benchmark
- * set carries over when the new exercise hasn't been calibrated yet. With the training profile, the
+ * Swap an exercise for this session only, keeping the slot and the number of sets. With the training profile, the
  * new exercise gets the same caution as any planned exercise that loads a recently painful area.
  */
-export function swapPrescription(p: Prescription, newExerciseId: string, state: TrainingState, ctx: EngineContext, profile?: TrainingProfile): Prescription {
-  const np = prescriptionFor(getExercise(newExerciseId), p.slot, p.sets, state, ctx);
-  np.benchmarkSet = p.benchmarkSet && np.loadType !== "time" && !(state.exercises[newExerciseId]?.calibrated ?? false);
+export function swapPrescription(p: Prescription, newExerciseId: string, state: TrainingState, ctx: EngineContext, profile?: TrainingProfile, now?: number): Prescription {
+  // Picked by name, so its easier entry version still comes first, but a heavy lightest weight is their call.
+  const picked = getExercise(newExerciseId);
+  const start = startWith(picked, state.exercises, ctx, (id) => ctx.pool.exercises.some((e) => e.id === id));
+  const { exercise, insteadOf } = start?.insteadOf?.why === "entry" ? start : { exercise: picked, insteadOf: undefined };
+  const np = prescriptionFor(exercise, p.slot, p.sets, state, ctx);
+  if (insteadOf) np.insteadOf = insteadOf;
+  np.benchmarkSet = p.benchmarkSet && benchmarkReady(exercise, state.exercises[exercise.id], ctx.profile, now);
   // A recently painful area keeps its check-in whichever exercise loads it.
   return profile ? markCaution(np, profile) : np;
 }
@@ -430,6 +513,7 @@ function progressFromPrescription(p: Prescription, ctx: EngineContext): Exercise
     repRange: p.repRange,
     targetRir: p.targetRir,
     targetReps: p.targetReps,
+    ...(p.insteadOf?.why === "too_heavy" ? { standsFor: p.insteadOf.id } : {}),
   };
 }
 
@@ -442,26 +526,6 @@ function hasEasierOption(p: Prescription, ctx: EngineContext): boolean {
 export const STRAIN_THRESHOLD = 0.5;
 export const STRAINED_SESSIONS_FOR_DELOAD = 3;
 
-/** After an easier session back from a long break: bring down what wasn't trained today, count down, and finish. */
-function easeBackAfter(state: TrainingState, e: NonNullable<SessionPlan["easeBack"]>, trained: Set<string>, ctx: EngineContext): void {
-  if (e.first) {
-    for (const p of Object.values(state.exercises)) {
-      if (p.loadKg !== null && !trained.has(p.exerciseId)) p.loadKg = cutLoad(p.loadKg, e.cut, ctx.loadsFor(getExercise(p.exerciseId)));
-    }
-    state.deloadRemaining = 0;
-    delete state.deloadReason;
-    state.strain = [];
-  }
-  if (e.left > 1) {
-    state.easeBack = { left: e.left - 1, cut: e.cut, retest: e.retest };
-    return;
-  }
-  delete state.easeBack;
-  if (e.retest) {
-    for (const p of Object.values(state.exercises)) if (getExercise(p.exerciseId).loadType !== "time") Object.assign(p, { retest: true, calibrated: false, stalls: 0, topStreak: 0 });
-  }
-}
-
 /**
  * Fold a finished strength session into the training state: progress each
  * exercise, apply ladder moves everywhere that exercise is programmed, and
@@ -469,7 +533,10 @@ function easeBackAfter(state: TrainingState, e: NonNullable<SessionPlan["easeBac
  */
 export function recordSession(state: TrainingState, session: SessionPlan, logs: SetLog[], ctx: EngineContext): RecordResult {
   if (session.kind !== "strength") return { state, changes: [], deloadStarted: false, deloadFinished: false };
-  const next = cloneState(state);
+  // The first session back brings every weight down, the ones not trained today included.
+  const next = cloneState(session.easeBack?.days !== undefined ? beginReturn(state, session.easeBack.days, ctx) : state);
+  const times = logs.flatMap((l) => (l.at !== undefined ? [l.at] : []));
+  const at = times.length > 0 ? Math.max(...times) : undefined;
   const changes: ExerciseChange[] = [];
   const prescriptions = prescriptionsOf(session);
 
@@ -489,24 +556,19 @@ export function recordSession(state: TrainingState, session: SessionPlan, logs: 
     let result: ProgressionResult;
     let action: ExerciseChange["action"];
     const pain = sets.some((l) => l.painFlag);
-    if ((session.deload || session.comeback) && !pain) {
-      // Easier sessions don't move anything; they only refresh the strength estimate.
-      const fromThis = progressExercise(progress, sets, ctx).performed;
-      const performed = { ...progress, e1rmKg: fromThis.e1rmKg, bestE1rmKg: fromThis.bestE1rmKg, timesPerformed: progress.timesPerformed + 1 };
-      if (session.comeback) {
-        // Restart from what you actually lifted today, then progress from there.
-        performed.loadKg = fromThis.loadKg;
-      }
-      result = { next: performed, performed, action: "hold", reason: "" };
-      action = session.deload ? "deload" : "comeback";
-      result.reason = session.deload ? "Deload: holding steady while you recover." : "Welcome back: picking up from what you lifted today.";
+    const usual = progressExercise(progress, sets, ctx, p.sets);
+    if (session.deload && !pain && usual.action !== "load_down" && usual.action !== "ladder_down") {
+      // Easier sessions don't move anything up; they only refresh the strength estimate.
+      const performed = { ...progress, e1rmKg: usual.performed.e1rmKg, bestE1rmKg: usual.performed.bestE1rmKg, timesPerformed: progress.timesPerformed + 1 };
+      result = { next: performed, performed, action: "hold", reason: "Deload: holding steady while you recover." };
+      action = "deload";
     } else if (p.benchmarkSet && !progress.calibrated) {
       result = calibrate(progress, sets, ctx);
       action = result.action;
     } else if (p.caution && !progress.painCheck) {
       // A recently painful area this exercise loads: judged like an exercise that hurt itself, so
       // nothing gets heavier, but it isn't marked as having hurt unless it did.
-      result = progressExercise({ ...progress, painCheck: true }, sets, ctx);
+      result = progressExercise({ ...progress, painCheck: true }, sets, ctx, p.sets);
       if (!pain) {
         result = { ...result, next: { ...result.next, painCheck: false }, performed: { ...result.performed, painCheck: false } };
         if (result.action === "hold" && result.reason.startsWith("Pain-free")) {
@@ -515,14 +577,23 @@ export function recordSession(state: TrainingState, session: SessionPlan, logs: 
       }
       action = result.action;
     } else {
-      result = progressExercise(progress, sets, ctx);
-      action = result.action;
+      result = usual;
+      action = progress.returning && result.action === "hold" ? "comeback" : result.action;
     }
+
+    // Counted against the record as it was: easier versions, benchmarks and coming back all wait on good sessions.
+    const verdict = judge(progress, sets, p.sets);
+    const counted = (x: ExerciseProgress) => withExposure(x, verdict, at, !p.sore);
+    const stays = result.next.exerciseId === p.exerciseId;
+    result = { ...result, performed: counted(result.performed), next: stays ? counted(result.next) : result.next };
 
     next.exercises[p.exerciseId] = result.performed;
     if (result.next.exerciseId !== p.exerciseId) {
       // Keep what we already know about the new exercise; otherwise start from the converted load.
-      if (!next.exercises[result.next.exerciseId]) next.exercises[result.next.exerciseId] = result.next;
+      const known = next.exercises[result.next.exerciseId];
+      next.exercises[result.next.exerciseId] = known
+        ? { ...known, ...(result.action === "ladder_up" ? { targetReps: known.repRange[0] } : {}), ...(result.next.standsFor ? { standsFor: result.next.standsFor } : {}) }
+        : result.next;
       redirect(next, p.exerciseId, result.next.exerciseId);
     } else {
       next.exercises[p.exerciseId] = result.next;
@@ -547,7 +618,6 @@ export function recordSession(state: TrainingState, session: SessionPlan, logs: 
       next.sessionsSinceDeload = 0;
     }
   } else if (session.comeback) {
-    if (session.easeBack) easeBackAfter(next, session.easeBack, new Set(logs.map((l) => l.exerciseId)), ctx);
     // A break of two weeks or more is rest enough; the count towards a planned light week restarts.
     next.sessionsSinceDeload = 0;
   } else {
