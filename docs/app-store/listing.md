@@ -41,7 +41,7 @@ in `ios/App/App/Info.plist`), which is fine as long as it stays close to the sto
 > COACHING IN EVERY SET
 > • Pre-filled weight and reps; one tap to log a set
 > • Tell it how many reps you had left, and it picks the next weight
-> • Rest timers with haptics, a notification and a Lock Screen countdown when your phone is locked
+> • Rest timers with haptics, and a notification when rest is over with your phone locked
 > • Swap any exercise for one your equipment allows, and see how to do it
 > • Flag pain on a set and RepCurve works around it next time
 >
@@ -58,7 +58,7 @@ in `ios/App/App/Info.plist`), which is fine as long as it stays close to the sto
 > Privacy Policy: https://lukeoch20.github.io/RepCurve/privacy.html
 
 Check before pasting: the description's feature claims match the build. The Lock Screen countdown
-needs the RestTimerWidget target from `docs/ios.md`; drop that phrase if it isn't added.
+isn't claimed because the RestTimerWidget target isn't in the build yet; add the claim back once it is.
 
 **Support URL:** https://lukeoch20.github.io/RepCurve/support.html
 
