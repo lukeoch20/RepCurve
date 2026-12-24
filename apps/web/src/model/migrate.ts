@@ -165,7 +165,7 @@ function migrateProgress(id: string, p: unknown): TrainingState["exercises"][str
     timesPerformed: whole(p["timesPerformed"], 0, 1e6, 0),
   };
   if ("topStreak" in p) out.topStreak = whole(p["topStreak"], 0, 1000, 0);
-  for (const k of ["maxedOut", "painCheck"] as const) if (k in p) out[k] = p[k] === true;
+  for (const k of ["maxedOut", "painCheck", "retest"] as const) if (k in p) out[k] = p[k] === true;
   return out;
 }
 
@@ -184,7 +184,7 @@ function migrateState(s: unknown): TrainingState {
       if (progress) exercises[id] = progress;
     }
   }
-  const { deloadReason, ...rest } = s;
+  const { deloadReason, easeBack, ...rest } = s;
   return {
     ...base,
     ...rest,
@@ -194,6 +194,7 @@ function migrateState(s: unknown): TrainingState {
     strain: Array.isArray(s["strain"]) ? (s["strain"] as unknown[]).filter(isNum).map((x) => clamp(x, 0, 1)) : [],
     strengthSessionsLogged: whole(s["strengthSessionsLogged"], 0, 1e6, 0),
     ...deloadReasonOf(deloadReason),
+    ...easeBackOf(easeBack),
     sessionsSinceDeload: whole(s["sessionsSinceDeload"], 0, 1e6, 0),
   };
 }
@@ -201,6 +202,12 @@ function migrateState(s: unknown): TrainingState {
 /** A stored deload reason, if it is one we know; otherwise none (an unknown value is dropped, not copied). */
 function deloadReasonOf(v: unknown): { deloadReason?: "strain" | "scheduled" } {
   return v === "strain" || v === "scheduled" ? { deloadReason: v } : {};
+}
+
+/** The easier weeks still to do after a long break, if they can be read. */
+function easeBackOf(v: unknown): Pick<TrainingState, "easeBack"> {
+  if (!isObj(v) || !isNum(v["left"]) || v["left"] < 1 || !isNum(v["cut"])) return {};
+  return { easeBack: { left: whole(v["left"], 1, 52, 1), cut: clamp(v["cut"], 0, 0.9), retest: v["retest"] === true } };
 }
 
 /** The profile and equipment of saved setup data, or which of them can't be repaired. */
@@ -236,6 +243,7 @@ export function migrateCore(c: unknown): Core | null {
     startedAt,
     nextIndex,
   };
+  if (!isObj(c["healthWeight"]) || !isNum(c["healthWeight"]["typedKg"])) delete core.healthWeight;
   delete core.activities;
   delete core.locations;
   delete core.positionOffset;

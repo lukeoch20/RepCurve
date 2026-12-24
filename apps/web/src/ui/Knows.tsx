@@ -93,7 +93,7 @@ export function Knows(props: { core: Core; history: SessionRecord[]; onClose: ()
           <div key={c.area} className="stack" style={{ gap: 4 }}>
             <b>{c.title}</b>
             <span className="meta small">{c.detail} {c.changes}</span>
-            {c.lifts ? <span className="meta small">{c.lifts}</span> : null}
+            <span className="meta small">{c.lifts}</span>
             <button
               type="button"
               className="btn small"

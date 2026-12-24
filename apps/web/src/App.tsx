@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { loadUnitsFor } from "@repcurve/shared";
 import { CardioRunner } from "./ui/CardioRunner";
+import { DamagedData } from "./ui/DamagedData";
 import { Finished } from "./ui/Finished";
 import { MobilityFinished, MobilityRunner } from "./ui/MobilityRunner";
 import { Knows, KnowsOpener } from "./ui/Knows";
@@ -61,6 +62,8 @@ export function App(): React.ReactElement {
   );
   const [tab, setTab] = useState<Tab>(rememberedTab);
   const [editingSetup, setEditingSetup] = useState(false);
+  // The saved setup can't be read and the person chose to set up again.
+  const [setUpAgain, setSetUpAgain] = useState(false);
   // "What RepCurve knows", opened from Settings or Progress, over the tab it came from.
   const [knows, setKnows] = useState(false);
   const [update, setUpdate] = useState(updateReady);
@@ -85,6 +88,8 @@ export function App(): React.ReactElement {
         <p className="meta">Loading your training…</p>
       </main>
     );
+  } else if (!core && store.damagedCore && !setUpAgain) {
+    body = <DamagedData text={store.damagedCore.text} onSetUpAgain={() => { setSetUpAgain(true); window.scrollTo(0, 0); }} />;
   } else if (!core || editingSetup) {
     body = (
       <Onboarding
@@ -92,6 +97,7 @@ export function App(): React.ReactElement {
         onDone={(profile, equipment, locations) => {
           store.dispatch({ type: "setup", profile, equipment, locations, now: Date.now() });
           setEditingSetup(false);
+          setSetUpAgain(false);
           setTab("today");
         }}
       />

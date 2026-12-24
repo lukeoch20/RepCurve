@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { newCore } from "../model/plan";
-import type { AppData, SessionRecord } from "../model/types";
+import { withHealthWeight } from "../model/healthWeight";
+import type { ActiveSession, AppData, SessionRecord } from "../model/types";
 import { nativePersistence, SHARDS, shardOf, type Fs } from "./nativeStore";
 import type { Equipment, Profile } from "@repcurve/shared";
 
@@ -112,5 +113,168 @@ describe("iPhone file storage", () => {
     files.delete("rc/data/core.json");
     files.set("rc/data/core.json.tmp", core);
     expect((await nativePersistence(fs, "rc").load()).core!.nextIndex).toBe(3);
+  });
+
+  it("a damaged setup file is reported, not mistaken for a new install, and is kept when replaced", async () => {
+    const { fs, files } = memFs();
+    await nativePersistence(fs, "rc").replaceAll(data(6));
+    files.set("rc/data/core.json", '{"version":3,"prof');
+    const a = nativePersistence(fs, "rc");
+    const loaded = await a.load();
+    expect(loaded.core).toBeNull();
+    expect(loaded.history).toHaveLength(6);
+    expect(loaded.damage).toEqual({ core: { text: '{"version":3,"prof' } });
+    // Still reported on the next launch, until something replaces it.
+    expect((await nativePersistence(fs, "rc").load()).damage?.core).toBeDefined();
+    a.saveCore(data(1).core);
+    await a.flush();
+    expect(files.get("rc/damaged-core.json")).toBe('{"version":3,"prof');
+    const after = await nativePersistence(fs, "rc").load();
+    expect(after.core!.nextIndex).toBe(1);
+    expect(after.damage).toBeUndefined();
+  });
+
+  it("a damaged file falls back to the finished write beside it", async () => {
+    const { fs, files } = memFs();
+    await nativePersistence(fs, "rc").replaceAll(data(3));
+    files.set("rc/data/core.json.tmp", files.get("rc/data/core.json")!);
+    files.set("rc/data/core.json", "");
+    const after = await nativePersistence(fs, "rc").load();
+    expect(after.core!.nextIndex).toBe(3);
+    expect(after.damage).toBeUndefined();
+  });
+
+  it("damaged session files are reported once and kept, and later saves don't lose them", async () => {
+    const { fs, files } = memFs();
+    await nativePersistence(fs, "rc").replaceAll(data(6));
+    const name = [...files.keys()].find((k) => k.includes("data/shard-"))!.replace("rc/data/", "");
+    files.set(`rc/data/${name}`, "[{");
+    const a = nativePersistence(fs, "rc");
+    const loaded = await a.load();
+    expect(loaded.damage).toEqual({ sessions: true });
+    expect(loaded.history.length).toBeLessThan(6);
+    for (const r of data(40).history) a.saveRecord(r);
+    await a.flush();
+    expect(files.get(`rc/damaged-${name}`)).toBe("[{");
+    const after = await nativePersistence(fs, "rc").load();
+    expect(after.history).toHaveLength(40);
+    expect(after.damage).toBeUndefined();
+  });
+
+  it("a file that won't open is left alone and read again next time", async () => {
+    const { fs, files } = memFs();
+    await nativePersistence(fs, "rc").replaceAll(data(6));
+    const locked: Fs = { ...fs, read: async () => Promise.reject(new Error("locked")) };
+    const before = new Map(files);
+    const loaded = await nativePersistence(locked, "rc").load();
+    expect(loaded.damage?.core).toEqual({ text: null });
+    expect(loaded.damage?.sessions).toBe(true);
+    expect(files).toEqual(before);
+    expect((await nativePersistence(fs, "rc").load()).history).toHaveLength(6);
+  });
+
+  it("restoring a backup keeps the damaged file, and a reset removes it", async () => {
+    const { fs, files } = memFs();
+    await nativePersistence(fs, "rc").replaceAll(data(6));
+    files.set("rc/data/core.json", "broken");
+    const a = nativePersistence(fs, "rc");
+    await a.load();
+    await a.replaceAll(data(2));
+    expect(files.get("rc/damaged-core.json")).toBe("broken");
+    expect((await a.load()).history).toHaveLength(2);
+    await a.replaceAll({ core: null, active: null, history: [] });
+    expect([...files.keys()]).toEqual([]);
+  });
+});
+
+/** The same files, but the app dies at the nth change to them: that one and all later ones never happen. */
+function dyingAt(fs: Fs, n: number): Fs {
+  let ops = 0;
+  const alive = () => ++ops < n;
+  const never = new Promise<void>(() => {});
+  return {
+    ...fs,
+    write: (p, t) => (alive() ? fs.write(p, t) : never),
+    rename: (a, b) => (alive() ? fs.rename(a, b) : never),
+    remove: (p) => (alive() ? fs.remove(p) : never),
+  };
+}
+const settled = () => new Promise((r) => setTimeout(r, 5));
+
+describe("finishing a workout on the iPhone", () => {
+  const before = data(3);
+  const active = { id: "r3", index: 3 } as unknown as ActiveSession;
+  const after = data(4);
+
+  it("is saved whole or not at all, wherever the app dies", async () => {
+    const seen = new Set<string>();
+    for (let n = 1; n < 30; n++) {
+      const { fs, files } = memFs();
+      await nativePersistence(fs, "rc").replaceAll({ ...before, active });
+      const a = nativePersistence(dyingAt(fs, n), "rc");
+      // Dying while it opens counts too.
+      await Promise.race([a.load(), settled()]);
+      a.saveCore(after.core);
+      a.saveActive(null);
+      a.saveRecord(rec(3));
+      await settled();
+      const b = await nativePersistence(fs, "rc").load();
+      const got = `${b.core!.nextIndex} ${b.active?.id ?? "-"} ${b.history.length}`;
+      expect(["3 r3 3", "4 - 4"], `died at change ${n}`).toContain(got);
+      expect(b.damage).toBeUndefined();
+      expect([...files.keys()].filter((k) => k.includes("changes"))).toEqual([]);
+      seen.add(got);
+    }
+    expect(seen.size).toBe(2);
+  });
+
+  it("carries on after a failed save without going back to older data", async () => {
+    const { fs, state } = memFs();
+    const a = nativePersistence(fs, "rc");
+    await a.load();
+    // The note of the changes is written, then the disk is full.
+    state.writes = 0;
+    state.failAfter = 1;
+    a.saveCore(after.core);
+    a.saveRecord(rec(3));
+    await a.flush();
+    state.failAfter = Infinity;
+    a.saveCore({ ...after.core!, nextIndex: 9 });
+    await a.flush();
+    const b = await nativePersistence(fs, "rc").load();
+    expect([b.core!.nextIndex, b.history.length]).toEqual([9, 1]);
+  });
+
+  it("doesn't bring back a finished workout from a leftover temporary file", async () => {
+    const { fs, files } = memFs();
+    const a = nativePersistence(fs, "rc");
+    await a.replaceAll({ ...before, active });
+    files.set("rc/data/active.json.tmp", files.get("rc/data/active.json")!);
+    a.saveActive(null);
+    await a.flush();
+    expect((await nativePersistence(fs, "rc").load()).active).toBeNull();
+  });
+});
+
+describe("a body weight from Apple Health", () => {
+  it("is kept only in the folder iPhone backups leave out", async () => {
+    const { fs, files } = memFs();
+    const apart = memFs();
+    const open = () => nativePersistence(fs, "rc", undefined, apart.fs);
+    const a = open();
+    await a.load();
+    const core = withHealthWeight(data(1).core!, 71.3);
+    a.saveCore(core);
+    a.saveRecord(rec(0));
+    await a.flush();
+    expect([...files.values()].join()).not.toContain("71.3");
+    expect((await open().load()).core).toEqual(core);
+    // A new iPhone set up from a backup doesn't have that folder: the typed weight is used.
+    expect((await nativePersistence(fs, "rc", undefined, memFs().fs).load()).core).toEqual(data(1).core);
+    // A setup without it removes the file.
+    const b = open();
+    b.saveCore(data(1).core);
+    await b.flush();
+    expect(apart.files.size).toBe(0);
   });
 });

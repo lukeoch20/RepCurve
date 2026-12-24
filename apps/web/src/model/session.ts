@@ -199,7 +199,11 @@ export function editSet(active: ActiveSession, slot: string, setIndex: number, v
   if (v.painFlag === true) updated.painFlag = true;
   else if (v.painFlag === false) delete updated.painFlag;
   const sets = active.sets.map((s) => (s === existing ? updated : s));
-  return { ...active, sets, ...coach(active, slot, sets, core) };
+  // Newly flagged: the exercise stops for today, as with "It hurt" while logging. A later edit
+  // of the same set doesn't stop it again once the person has undone the skip.
+  const stops = v.painFlag === true && !existing.painFlag && !active.skippedSlots.includes(slot);
+  const next: ActiveSession = { ...active, sets, ...coach(active, slot, sets, core) };
+  return stops ? retarget({ ...next, skippedSlots: [...active.skippedSlots, slot] }) : next;
 }
 
 /** Where a flagged set hurt, for the record and for spotting a pattern later. */
@@ -556,7 +560,8 @@ export function finishSession(active: ActiveSession, core: Core, now: number, ca
   let state = core.state;
   let changes: ExerciseChange[] = [];
   const plan = withSkippedSets(active);
-  if (active.plan.kind === "strength") {
+  // A workout the training state has already counted (the app closed while finishing it) isn't counted twice.
+  if (active.plan.kind === "strength" && active.index >= core.nextIndex) {
     // Added sets aren't judged, and exercises done while very sore, or with a set skipped, are held at their weight.
     const result = recordSessionWithExtras(core.state, plan, active.sets, contextFor(core), recordSoreSession);
     state = result.state;
