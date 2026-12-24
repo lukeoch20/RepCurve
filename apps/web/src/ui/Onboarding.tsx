@@ -14,6 +14,7 @@ import { PlanExplanation } from "./PlanExplanation";
 import { PrivacyLink } from "./Privacy";
 import { APP_NAME } from "../platform/channel";
 import { parseBackup, previewBackup } from "../model/backup";
+import { keepSafetyCopy } from "../platform/safetyCopy";
 import { BackupPreviewList } from "./BackupPreview";
 import type { AppData, Location, Locations } from "../model/types";
 import { useStore } from "../store/useAppStore";
@@ -571,7 +572,7 @@ function Welcome(props: { onStart: () => void }): React.ReactElement {
 }
 
 /** Start from a backup instead of setting up, e.g. when moving from the claude.ai version. */
-function RestoreBackup(): React.ReactElement {
+export function RestoreBackup({ intro = "Already use RepCurve somewhere else? Export a backup there (Settings → Export backup), then restore it here." }: { intro?: string }): React.ReactElement {
   const store = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<AppData | null>(null);
@@ -589,7 +590,7 @@ function RestoreBackup(): React.ReactElement {
   };
   return (
     <div className="stack">
-      <p className="meta small">Already use RepCurve somewhere else? Export a backup there (Settings → Export backup), then restore it here.</p>
+      <p className="meta small">{intro}</p>
       <div className="row-wrap">
         <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
           Restore from a backup
@@ -620,7 +621,7 @@ function RestoreBackup(): React.ReactElement {
       {pending ? (
         <div className="banner info">
           <b>Restore this backup?</b>
-          <BackupPreviewList preview={previewBackup(pending, null)} />
+          <BackupPreviewList preview={previewBackup(pending, store.data.history.length > 0 ? store.data : null)} />
           <div className="row" style={{ marginTop: 10 }}>
             <button type="button" className="btn" onClick={() => setPending(null)}>Cancel</button>
             <button
@@ -629,7 +630,9 @@ function RestoreBackup(): React.ReactElement {
               onClick={() => {
                 const d = pending;
                 setPending(null);
-                void store.replaceAll(d).catch(() => setMsg({ tone: "stop", text: "That didn't finish saving. Try again." }));
+                // Sessions still here are kept for Undo restore in Settings, as with a restore there.
+                const kept = store.data.history.length > 0 ? keepSafetyCopy(store.data, Date.now()) : Promise.resolve(true);
+                void kept.then(() => store.replaceAll(d)).catch(() => setMsg({ tone: "stop", text: "That didn't finish saving. Try again." }));
               }}
             >
               Restore

@@ -18,6 +18,8 @@ What the `ios` build changes (all behind `IS_NATIVE` in `src/platform/runtime.ts
   follows the iPhone's Text Size, a rating prompt after the 3rd and 10th workout or a new record.
 - Apple Health (the app's own Swift plugin, `ios/App/App/Plugins/RepCurveHealthPlugin.swift`):
   off until turned on in Settings; then each finished workout is saved, and body weight can be read.
+  That weight is kept in Library/NoCloud, which is left out of iPhone and iCloud backups (Apple's
+  guideline 5.1.3); everything else in the app is backed up with the phone.
 - RepCurve Pro ($4.99/month, 2 weeks free) through StoreKit 2, switched off for the free 1.0 launch
   and kept for later. See [app-store/subscription.md](app-store/subscription.md).
 - iPhone only, portrait only.
@@ -35,6 +37,18 @@ any web change, run `pnpm build:ios` again (Xcode picks up the new files on the 
 
 The bundle id is `com.repcurve.app` (in `capacitor.config.ts` and the Xcode project). Change it in
 both if that id is taken in App Store Connect.
+
+## Checks and uploads on GitHub
+
+`.github/workflows/ios.yml` builds on GitHub's `xcode-27` Macs, so nobody needs one:
+
+- **Pull requests:** compiles the app, then opens it in an iPhone simulator
+  (`apps/web/scripts/ios-launch-check.sh`) to check that it starts, that RepCurve's own Swift plugins
+  answer and that saved data survives a damaged file and a save cut short.
+- **Pushes to `main`:** every web and unit check runs first, and only then the signed upload to TestFlight.
+
+To move to a newer Xcode, change `XCODE_VERSION` in that file to one the runner image has. The
+pull request's own simulator check then tries it.
 
 ## One-time setup in Xcode
 

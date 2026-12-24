@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { migrateData, savedByNewerVersion } from "../model/migrate";
-import { DATA_VERSION, EMPTY_DATA, type AppData } from "../model/types";
+import { DATA_VERSION, EMPTY_DATA, type AppData, type Core } from "../model/types";
 import { logCrash } from "../platform/crashLog";
+import { scheduleReminders } from "../platform/native";
+import { IS_NATIVE } from "../platform/runtime";
 import { loadMobilitySession, saveMobilitySession } from "../platform/mobilitySession";
-import { isStorageFull, memoryPersistence, openPersistence, STORAGE_FULL, type Persistence, type StorageKind } from "./persistence";
+import { isStorageFull, memoryPersistence, openPersistence, STORAGE_FULL, type Damage, type Loaded, type Persistence, type StorageKind } from "./persistence";
 import { INITIAL, safeReducer, type Action, type AppState } from "./reducer";
 
 /** Shown when a tap or timer step failed inside the app; nothing was changed. */
@@ -19,6 +21,8 @@ export interface AppStore extends AppState {
   clearActionError: () => void;
   /** Data isn't going where the user expects (memory only, or device instead of account). */
   storageWarning: string | null;
+  /** The saved setup is there but can't be read: what's left of it, until it's replaced. */
+  damagedCore: { text: string | null } | null;
   /** One-off notice, e.g. data reloaded after a change on another device. */
   notice: string | null;
   clearNotice: () => void;
@@ -32,7 +36,9 @@ export function useAppStore(): AppStore {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
+  const [damageWarning, setDamageWarning] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [damagedCore, setDamagedCore] = useState<{ text: string | null } | null>(null);
   const persistence = useRef<Persistence | null>(null);
   const saved = useRef<AppData>(EMPTY_DATA);
   const current = useRef<AppData>(EMPTY_DATA);
@@ -42,6 +48,17 @@ export function useAppStore(): AppStore {
    * wipe it. Stays false when the saved data couldn't be opened: the session waits for a reload.
    */
   const mobilityRead = useRef(false);
+
+  /** Bring loaded data up to date, noting anything saved that couldn't be read. */
+  const take = useCallback((raw: Loaded): AppData => {
+    const data = withoutFinished(migrateData(raw));
+    // Readable as a file but not as a setup (migrate gave up on it) counts as damaged too.
+    const damage: Damage = { ...raw.damage };
+    if (raw.core && !data.core) damage.core = { text: JSON.stringify(raw.core) };
+    setDamagedCore(damage.core ?? null);
+    setDamageWarning(damageMessage(damage));
+    return data;
+  }, []);
 
   // An action threw and changed nothing: keep a note of it on the device and say so.
   useEffect(() => {
@@ -56,11 +73,11 @@ export function useAppStore(): AppStore {
   const reload = useCallback(async (message?: string) => {
     const p = persistence.current;
     if (!p) return;
-    const data = migrateData(await p.load());
+    const data = take(await p.load());
     saved.current = data;
     dispatch({ type: "loaded", data });
     if (message) setNotice(message);
-  }, []);
+  }, [take]);
 
   useEffect(() => {
     let cancelled = false;
@@ -72,7 +89,7 @@ export function useAppStore(): AppStore {
       try {
         p = await openPersistence();
         const raw = await p.load();
-        data = migrateData(raw);
+        data = take(raw);
         behind = storedVersionBehind(raw);
       } catch {
         opened = false;
@@ -107,7 +124,7 @@ export function useAppStore(): AppStore {
     return () => {
       cancelled = true;
     };
-  }, [reload]);
+  }, [reload, take]);
 
   // A mobility session under way is kept on this device, so a reload picks it up where it was.
   useEffect(() => {
@@ -121,13 +138,18 @@ export function useAppStore(): AppStore {
     const prev = saved.current;
     const cur = state.data;
     if (cur.core !== prev.core) p.saveCore(cur.core);
+    if (damagedCore && cur.core) {
+      // Set up again: a workout left from the lost setup doesn't belong to the new one.
+      if (!cur.active) p.saveActive(null);
+      setDamagedCore(null);
+    }
     if (cur.active !== prev.active) p.saveActive(cur.active);
     if (cur.history !== prev.history) {
       const before = new Map(prev.history.map((r) => [r.id, r]));
       for (const r of cur.history) if (before.get(r.id) !== r) p.saveRecord(r);
     }
     saved.current = cur;
-  }, [state.data, state.ready]);
+  }, [state.data, state.ready, damagedCore]);
 
   // Push pending writes out when the app is hidden (phone locked, app switched), and pick
   // up changes from another device when it comes back, unless a session is under way here.
@@ -167,6 +189,11 @@ export function useAppStore(): AppStore {
           dispatch({ type: "loaded", data });
         });
       }
+      // The iPhone holds the reminders itself, so they follow what was restored, or go with a reset.
+      if (IS_NATIVE && !(await syncReminders(saved.current.core))) {
+        dispatch({ type: "settings", settings: {}, drop: ["reminders"] });
+        setNotice("Notifications are off for RepCurve, so the reminders in that backup aren't on. Allow them in the iPhone's Settings, then turn reminders on again here.");
+      }
     },
     [reload],
   );
@@ -179,7 +206,8 @@ export function useAppStore(): AppStore {
     clearSaveError: () => setSaveError(null),
     actionError,
     clearActionError: () => setActionError(null),
-    storageWarning,
+    storageWarning: storageWarning ?? damageWarning,
+    damagedCore,
     notice,
     clearNotice: () => setNotice(null),
     replaceAll,
@@ -209,6 +237,29 @@ export function useStore(): AppStore {
   const s = React.useContext(StoreContext);
   if (!s) throw new Error("StoreContext missing");
   return s;
+}
+
+/**
+ * A workout still under way although it's in the history: the app closed while finishing it. Counted
+ * already, it's done; not counted yet, it's put back so finishing it again counts it once.
+ */
+export function withoutFinished(data: AppData): AppData {
+  const { core, active, history } = data;
+  if (!core || !active || !history.some((r) => r.id === active.id)) return data;
+  return core.nextIndex > active.index ? { ...data, active: null } : { ...data, history: history.filter((r) => r.id !== active.id) };
+}
+
+/** Training-day notifications to match the settings just loaded, or the setting off when they're not allowed. */
+export async function syncReminders(core: Core | null, schedule = scheduleReminders): Promise<boolean> {
+  const r = core?.settings.reminders ?? null;
+  return (await schedule(r, core?.profile.minutesPerSession ?? 0)) || r === null;
+}
+
+/** What to say about workouts that couldn't be read. A lost setup gets its own screen. */
+export function damageMessage(d: Damage): string | null {
+  if (d.sessions) return "Some of your past workouts couldn't be read, so they're missing here. If you have a backup, restore it in Settings.";
+  if (d.active && !d.core) return "The workout you had under way couldn't be read, so it's gone. Your plan and finished workouts are still here.";
+  return null;
 }
 
 /** Whether stored data was last saved by an older version than this one. */

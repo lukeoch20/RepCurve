@@ -1,4 +1,5 @@
 import { createStore, del, get, set } from "idb-keyval";
+import { withoutHealthWeight } from "../model/healthWeight";
 import type { AppData } from "../model/types";
 import { STORAGE_PREFIX } from "./channel";
 
@@ -17,7 +18,9 @@ const db = () => (store ??= createStore(`${STORAGE_PREFIX}-safety`, "copy"));
 
 export async function keepSafetyCopy(data: AppData, now: number): Promise<boolean> {
   try {
-    await set(KEY, JSON.parse(JSON.stringify({ savedAt: now, data })) as SafetyCopy, db());
+    // Kept in the app's own storage, which iPhone backups include: no weight from Apple Health.
+    const copy = { savedAt: now, data: { ...data, core: data.core && withoutHealthWeight(data.core) } };
+    await set(KEY, JSON.parse(JSON.stringify(copy)) as SafetyCopy, db());
     return true;
   } catch {
     return false;

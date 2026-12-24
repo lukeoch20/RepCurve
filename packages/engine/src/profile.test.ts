@@ -1,5 +1,6 @@
+import { EXERCISES } from "@repcurve/exercises";
 import { describe, expect, it } from "vitest";
-import { applyProfile, bringBack, buildProfile, cautionAreasFor, clearPainChecks, resetWorkingWeight, swapSticks, type FeedbackSession } from "./profile.js";
+import { applyProfile, bringBack, buildProfile, cautionAreasFor, cautionFor, clearPainChecks, resetWorkingWeight, swapSticks, type FeedbackSession } from "./profile.js";
 import { alternativesFor, applyState, initialTrainingState, preferExercise, prescriptionsOf, recordSession, resolveExercise, swapPrescription } from "./state.js";
 import type { SessionPlan } from "./types.js";
 import { logSession, onTarget, referenceContext, sets } from "./testkit.js";
@@ -44,9 +45,30 @@ describe("the training profile", () => {
     expect(again.cautions[0]).toMatchObject({ reports: 2, painFreeSessions: 0, active: true });
   });
 
-  it("keeps areas no exercise is marked for, without changing the plan", () => {
-    const p = buildProfile(initialTrainingState(), [hurt(T0, "db_curl", "Elbow")], T0 + DAY);
-    expect(p.cautions).toMatchObject([{ area: "Elbow", injury: null }]);
+  it("cautions exercises that work a sore hip, elbow or neck, and lifts it the same way", () => {
+    const works = (area: string, from: string, ids: string[]) => {
+      const p = buildProfile(initialTrainingState(), [hurt(T0, from, area)], T0 + DAY);
+      return ids.map((id) => cautionFor(p, id)?.area ?? null);
+    };
+    expect(works("Hip", "goblet_squat", ["barbell_back_squat", "db_rdl", "glute_bridge", "db_curl"])).toEqual(["Hip", "Hip", "Hip", null]);
+    expect(works("Elbow", "db_curl", ["push_up", "one_arm_db_row", "band_triceps_pressdown", "goblet_squat"])).toEqual(["Elbow", "Elbow", "Elbow", null]);
+    expect(works("Neck", "db_overhead_press", ["pull_up", "db_lateral_raise", "leg_press"])).toEqual(["Neck", "Neck", null]);
+    const later = buildProfile(initialTrainingState(), [hurt(T0, "db_curl", "Elbow"), fine(T0 + 2 * DAY, "push_up"), fine(T0 + 4 * DAY, "band_curl")], T0 + 5 * DAY);
+    expect(later.cautions[0]!.active).toBe(false);
+  });
+
+  it("cautions exercises like the one that hurt when the spot has no name", () => {
+    const p = buildProfile(initialTrainingState(), [hurt(T0, "db_calf_raise", "Somewhere else"), hurt(T0 + DAY, "db_curl", "Somewhere else")], T0 + 2 * DAY);
+    expect(p.cautions).toMatchObject([{ families: ["calf", "biceps"], reports: 2 }]);
+    expect(["seated_machine_calf_raise", "band_curl", "push_up"].map((id) => cautionFor(p, id) !== undefined)).toEqual([true, true, false]);
+  });
+
+  it("knows every kind of exercise its areas name", () => {
+    const kinds = new Set(EXERCISES.map((e) => e.family));
+    for (const area of ["Hip", "Elbow", "Neck"]) {
+      const [c] = buildProfile(initialTrainingState(), [hurt(T0, "db_curl", area)], T0).cautions;
+      expect(c!.families.filter((f) => !kinds.has(f)), area).toEqual([]);
+    }
   });
 
   it("remembers why exercises were swapped, and makes a repeated reason stick", () => {
