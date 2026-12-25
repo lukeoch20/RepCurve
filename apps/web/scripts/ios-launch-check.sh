@@ -34,6 +34,8 @@ report="$data/Library/Caches/launch-check.json"
 
 fail() {
   echo "::error::$1"
+  echo "Saved files, to show how far loading got:"
+  ls -lRT "$data/Library/repcurve" || true
   xcrun simctl io "$device" screenshot "$shots/launch-check.png" || true
   exit 1
 }

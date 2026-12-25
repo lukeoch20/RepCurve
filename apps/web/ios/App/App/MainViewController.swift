@@ -22,8 +22,14 @@ class MainViewController: CAPBridgeViewController {
         const cap = window.Capacitor;
         if (!cap?.nativePromise || (!text.includes(expected) && !last)) return "";
         const ask = (plugin) => cap.nativePromise(plugin, "isAvailable", {}).then((r) => typeof r.available === "boolean", () => false);
+        // How long the app has been open and one file check takes, to tell a slow phone from a stuck one.
+        const asked = performance.now();
+        const stat = cap.nativePromise("Filesystem", "stat", { path: "repcurve", directory: "LIBRARY" }).then(() => true, () => true);
+        const answered = await Promise.race([stat, new Promise((r) => setTimeout(() => r(false), 10000))]);
         return JSON.stringify({
           found: text.includes(expected),
+          openMs: Math.round(asked),
+          fileCheckMs: answered ? Math.round(performance.now() - asked) : null,
           text: text.slice(0, 400),
           plugins: (cap.PluginHeaders ?? []).map((p) => p.name),
           answers: { RepCurveHealth: await ask("RepCurveHealth"), RestActivity: await ask("RestActivity") },
