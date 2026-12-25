@@ -24,6 +24,28 @@ describe("progression: loaded exercises", () => {
     expect(r.next.timesPerformed).toBe(1);
   });
 
+  it("builds presses to 15 reps before a jump over 25%, then starts the new weight in the usual range", () => {
+    // 10 to 15 lb is 50% more.
+    let p = progress("db_overhead_press", { loadKg: lb(10), repRange: [6, 12], targetReps: 12 });
+    let r = progressExercise(p, sets("db_overhead_press", lb(10), [12, 12, 12], 2), ctx);
+    expect(r.action).toBe("widen_range");
+    expect(r.next).toMatchObject({ repRange: [6, 15], targetReps: 13 });
+    p = { ...r.next, rightStreak: 2 };
+    r = progressExercise(p, sets("db_overhead_press", lb(10), [15, 15, 15], 2), ctx);
+    expect(r.action).toBe("load_up");
+    expect(r.next.repRange[1]).toBeLessThanOrEqual(15);
+    expect(r.next.targetReps).toBe(6);
+  });
+
+  it("doesn't push presses past 15 or arm exercises past 20", () => {
+    for (const [id, hi] of [["db_overhead_press", 15], ["db_lateral_raise", 20]] as const) {
+      const p = progress(id, { loadKg: lb(10), repRange: [8, hi], targetReps: hi });
+      const r = progressExercise(p, sets(id, lb(10), [hi, hi, hi], 2), ctx);
+      expect(r.action).toBe("hold");
+      expect(r.next.repRange[1]).toBe(hi);
+    }
+  });
+
   it("asks for one more rep however easy it was, short of the top", () => {
     const r = progressExercise(goblet, sets("goblet_squat", lb(20), [10, 10, 10], 4), ctx);
     expect(r.action).toBe("add_rep");
@@ -156,8 +178,8 @@ describe("progression: loaded exercises", () => {
 
 describe("progression: bodyweight and holds", () => {
   it("moves up the push-up ladder when the range is owned three times (push-ups are over 25% harder)", () => {
-    const p = progress("incline_push_up", { repRange: [8, 20], targetReps: 20, rightStreak: 2 });
-    const r = progressExercise(p, sets("incline_push_up", null, [20, 20, 20], 2), ctx);
+    const p = progress("incline_push_up", { repRange: [8, 25], targetReps: 25, rightStreak: 2 });
+    const r = progressExercise(p, sets("incline_push_up", null, [25, 25, 25], 2), ctx);
     expect(r.action).toBe("ladder_up");
     expect(r.next.exerciseId).toBe("push_up");
     expect(r.next.targetReps).toBe(8);
@@ -170,6 +192,13 @@ describe("progression: bodyweight and holds", () => {
     expect(r.action).toBe("ladder_down");
     // Knee push-ups are a parallel option, not a rung below push-ups.
     expect(r.next.exerciseId).toBe("incline_push_up");
+  });
+
+  it("builds push-ups to 25 before a rung that is over 25% harder", () => {
+    const p = progress("incline_push_up", { repRange: [8, 20], targetReps: 20 });
+    const r = progressExercise(p, sets("incline_push_up", null, [20, 20, 20], 2), ctx);
+    expect(r.action).toBe("widen_range");
+    expect(r.next).toMatchObject({ repRange: [8, 25], targetReps: 21 });
   });
 
   it("lengthens holds in 15-second steps", () => {

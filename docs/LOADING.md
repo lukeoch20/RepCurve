@@ -37,12 +37,12 @@ Almost every exact number is a J: a product default, not a published figure. A t
 | 36 | Every other step up | Next session | J | `progression.ts` |
 | 37–39 | Benchmark set | 18–64: 3 good sessions and 7 days. 65–74: 3 and 14. 75+: 5 and 21 | J | `benchmarkGate` |
 | 40 | No benchmark | Under 18, coming back, pain or lost form not settled, unsuitable exercises | I | `benchmarkAllowed` |
-| 41 | Screening before cardio, untrained 65+ | **Not built:** the questions aren't decided | I | — |
+| 41 | Health questions, untrained 65+ | Before the first session; see below | I | `model/health.ts` |
 | 42–44 | Intervals, untrained 65+ | Sessions 1–6 at 4 (max 5), 7–12 at 5 (max 6), then 6 (max 7, optional) | J | `gentleEffort` |
 
 ### After a break
 
-Days since the last session of that kind of training. Injury, surgery and illness need their own path, which isn't built.
+Days since the last strength session. After illness, injury or surgery it's gentler; see below.
 
 | Days off | Weight | Sets | For |
 |---|---|---|---|
@@ -72,7 +72,49 @@ Checked top to bottom.
 - A new weight starts at the bottom of the rep range. If it doesn't work out, the old one comes back.
 - A **good session** is every planned set in range, Easy or Right, with no pain or lost form. One per exercise per day counts.
 - Moving to a harder version of a bodyweight exercise follows the same 25% rule, by the share of body weight lifted.
+
+### Reps before a step over 25%
+
+Approved by Luke 2026-12-25 on condition that it was checked against current practice and could differ by exercise. More reps are asked for only where they are normal for the exercise (`repsBeforeBigStep`):
+
+| Exercise | Builds to | Usual top |
+|---|---|---|
+| Presses, rows, squats and hinges with weights | 15 | 12 or 15 |
+| Arms, side raises, calves | 20 | 20 |
+| Two-sided bodyweight (push-ups) | 25 | 20 |
+| One side at a time | 12 | 12 |
+
+Then the usual 2 easy or 3 right sessions, and the new weight starts at the bottom of the usual range. If it doesn't work out, the old weight comes back.
+
+- Reps instead of weight is a sound way to progress for a while (Plotkin 2022), and light and heavy sets build similar muscle (Schoenfeld 2021). Very long sets feel harder and more unpleasant, so there's no gain in asking for 25 on a press.
+- Standard advice is to add 2 to 10% at a time (ACSM 2009), which home dumbbells can't do. The size of these steps is why the extra care is here.
+- A jump between dumbbells sounds bigger than it is, because the arms are part of the load. For a 185 lb person each arm is about 9 lb, so pressing 15 lb instead of 10 is roughly 25 to 30% more, not 50%. An estimate from body-segment tables, not a measurement.
+- The exact numbers are J.
 - With "Count reps left" on (Settings), reps left stand in for the feedback.
+
+## Health questions and medical breaks
+
+Approved by Luke 2026-12-25. **A clinician hasn't checked the wording or the rules. [verify]**
+
+People who start out untrained at 65 or over get three yes-or-no questions on Today before their first session: a diagnosed heart, kidney or metabolic condition; chest pain, dizziness, fainting or unusual breathlessness; a doctor's limit on exercise.
+
+| Answers | What happens |
+|---|---|
+| All no | The plan as normal, intervals from 4 out of 10 |
+| Any yes | No sessions until they say a doctor has cleared them. Yes to symptoms also says to call emergency services if it's happening now |
+| Not now | Strength and steady cardio; no intervals until answered |
+
+After 14 days or more off, everyone is asked what kept them away.
+
+| Answer | What happens |
+|---|---|
+| Life got busy | The table above |
+| Illness, injury or surgery, not cleared yet | No sessions until they say they've been cleared |
+| Illness, injury or surgery, cleared | The next longer tier, and at least the 8 to 16 week one. Areas affected join their injuries. No benchmark sets until the return is done |
+
+## Counts
+
+Settings → "How the plan is working" counts, from the person's own log: sessions, exercises swapped because the lightest weight was too heavy, weights that came down mid-session, increases that went back down, sets that hurt, and soreness. Nothing is sent. They can save or share the text, which has no name, age, weight or dates (`model/counts.ts`).
 
 ## Choices made while building
 
@@ -86,10 +128,13 @@ Checked top to bottom.
 
 ## Sources
 
-Checked on 2026-12-24 from search extracts, not full papers:
+Checked on 2026-12-24 and 25 from search extracts, not full papers:
 
 - **Body weight and strength:** Zoeller et al. (2008), *Eur J Appl Physiol* 104:701–710, PMID 18648848. 183 women; biceps strength rose with body weight to the power 1.48 at a normal weight and 0.35 above it. Supports a cap in principle. The line it draws is a BMI of 25, not 30, and one muscle.
 - **Judging reps left:** Halperin et al. (2022), *Sports Med* 52:377–390, PMID 34542869. 414 people; off by about one rep, on the cautious side.
+- **Reps or weight:** Plotkin et al. (2022), *PeerJ* 10:e14142. 43 trained people, 8 weeks; adding reps and adding weight worked about equally well.
+- **Rep ranges:** Schoenfeld et al. (2021), *Sports* 9(2):32. Muscle growth is similar across light and heavy weights; strength favours heavier; light sets feel harder.
+- **Size of steps:** ACSM (2009), *Med Sci Sports Exerc*, PMID 19204579. 2 to 10% once someone can do one or two reps over target.
 - **Intervals in older adults:** Moreira et al. (2026), *J Clin Med* 15(17):6701, PMID 42739706. Helps fitness; harms are reported inconsistently.
 
 Named in the plan but **not confirmed**: detraining (PMID 10949019), ageing and strength (PMID 11320101), youth training (AAP, *Pediatrics* 145(6):e20201011), retraining (doi 10.1111/sms.14724). For the last, the study found was Halonen et al. (2024), doi 10.1111/sms.14739: a 10-week break was made up in about 5 weeks. The plan's number may be a typo.

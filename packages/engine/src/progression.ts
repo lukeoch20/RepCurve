@@ -1,7 +1,7 @@
 import { STARTING_LOAD_RATIO, getExercise } from "@repcurve/exercises";
 import { e1RM, formatLoad, nextOwnedLoad, prevOwnedLoad, repsAtLoad, roundDownToOwned } from "@repcurve/shared";
 import type { Exercise, Feel, Profile, Rir, SetLog } from "@repcurve/shared";
-import { MAX_OVER, UNLOCK_SESSIONS, benchmarkGate } from "./care.js";
+import { MAX_OVER, UNLOCK_SESSIONS, benchmarkGate, repsBeforeBigStep } from "./care.js";
 import type { EngineContext } from "./context.js";
 import { lighterOptions } from "./entry.js";
 import { isLoaded, repRangeFor, startingLoadKg, startingPoint } from "./loads.js";
@@ -273,9 +273,12 @@ function stepSize(from: Exercise, to: Exercise): number {
   return Infinity;
 }
 
+/** A step up this much harder needs more proof first. */
+const isBigStep = (step: number): boolean => step > MAX_OVER - 1 + 1e-6;
+
 /** Sessions in a row at the top of the range before a step up: fewer when they felt easy, more for a big step. */
 export function sessionsNeeded(step: number): { easy: number; right: number } {
-  return step > MAX_OVER - 1 + 1e-6 ? { easy: 2, right: 3 } : { easy: 1, right: 2 };
+  return isBigStep(step) ? { easy: 2, right: 3 } : { easy: 1, right: 2 };
 }
 
 /** Seconds a hold grows by, where a rep would be added. */
@@ -371,6 +374,11 @@ export function progressExercise(saved: ExerciseProgress, logs: SetLog[], ctx: E
     const back = progress.standsFor !== undefined ? (ctx.pool.exercises.find((x) => x.id === progress.standsFor) ?? null) : null;
     const up = heavier === null && !e.assisted ? (back ?? ladderNeighbour(e, ctx, 1)) : null;
     const step = heavier !== null ? heavier / workingLoad! - 1 : up ? stepSize(e, up) : 0;
+    const peak = repsBeforeBigStep(e, hi);
+    if (isBigStep(step) && Number.isFinite(step) && hi < peak) {
+      return same({ repRange: [progress.repRange[0], peak], targetReps: hi + 1 }, "widen_range",
+        `Top of the range, but the next step is a big one: build up to ${peak} reps first.`);
+    }
     const need = sessionsNeeded(step);
     if (easyStreak < need.easy && rightStreak < need.right) {
       const more = need.right - rightStreak;
@@ -384,7 +392,8 @@ export function progressExercise(saved: ExerciseProgress, logs: SetLog[], ctx: E
         "Top of the range: use a little less help next time (a lighter band, or less assistance on the machine) and build back up from the bottom of the range.");
     }
     if (heavier !== null) {
-      return same({ loadKg: heavier, targetReps: lo }, "load_up", `Top of the range: up to ${formatLoad(heavier, e.loadType, units)}, starting at ${lo} reps.`);
+      // Reps built up for a big step go back to the usual range at the new weight.
+      return same({ loadKg: heavier, repRange: [lo, Math.min(hi, repRangeFor(e, ctx.level)[1])], targetReps: lo }, "load_up", `Top of the range: up to ${formatLoad(heavier, e.loadType, units)}, starting at ${lo} reps.`);
     }
     if (up) {
       const why = isLoaded(e) ? "you've maxed out your weights here" : "you own this rep range";

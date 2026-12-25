@@ -83,6 +83,10 @@ export interface Core {
   profileOverrides?: ProfileOverrides;
   /** The "still sore" check-in answered for the next session. Missing means not asked yet. */
   soreCheck?: SoreCheck;
+  /** The health questions, for people starting out at 65 or over. Missing means not asked yet. */
+  health?: HealthCheck;
+  /** Why they were away, asked after two weeks or more. Applies until the next strength session. */
+  away?: AwayAnswer;
   /** The next session regenerated with other exercises ("not feeling it"). Missing means as planned. */
   regenerated?: Regenerated;
   /** Mobility: the block in progress, finished sessions and choices. Missing means none yet. */
@@ -92,6 +96,33 @@ export interface Core {
    * Missing on setups from before changes were recorded (see scheduleOf).
    */
   schedule?: { from: number; daysPerWeek: number }[];
+}
+
+/** Yes to any of these means checking with a doctor before training. */
+export interface HealthAnswers {
+  /** A doctor has named a heart, kidney or metabolic condition. */
+  condition: boolean;
+  /** Chest pain, dizziness, fainting or unusual breathlessness. */
+  symptoms: boolean;
+  /** A doctor has said to limit exercise, or to do it only with supervision. */
+  limited: boolean;
+}
+
+/** The health questions for people starting out at 65 or over. Without answers they were put off. */
+export interface HealthCheck {
+  at: number;
+  answers?: HealthAnswers;
+  /** Epoch ms when they said a doctor has cleared them. */
+  clearedAt?: number;
+}
+
+/** What kept someone away for two weeks or more. */
+export interface AwayAnswer {
+  /** Epoch ms when answered, or when they said they'd been cleared. */
+  at: number;
+  reason: "busy" | "medical";
+  /** Cleared to exercise by a doctor or physical therapist. Only for "medical". */
+  cleared?: boolean;
 }
 
 /** A regenerated session: the plan for one upcoming session, leaving out these exercises. */

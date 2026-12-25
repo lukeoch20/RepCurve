@@ -75,10 +75,10 @@ describe("recordSession", () => {
   it("moves every slot that used an exercise when it ladders up, without duplicating", () => {
     let state = initialTrainingState();
     state.exercises["incline_push_up"] = {
-      exerciseId: "incline_push_up", loadKg: null, repRange: [8, 20], targetRir: 2, targetReps: 20,
+      exerciseId: "incline_push_up", loadKg: null, repRange: [8, 25], targetRir: 2, targetReps: 25,
       e1rmKg: null, bestE1rmKg: null, calibrated: true, timesPerformed: 4, rightStreak: 2,
     };
-    state = train(state, 4, (p) => ({ reps: p.exerciseId === "incline_push_up" ? 20 : p.targetReps, rir: 2 })).state;
+    state = train(state, 4, (p) => ({ reps: p.exerciseId === "incline_push_up" ? 25 : p.targetReps, rir: 2 })).state;
     expect(resolveExercise(state, "incline_push_up")).toBe("push_up");
 
     const a = applyState(planSessionWith(ctx, 8), state, ctx);

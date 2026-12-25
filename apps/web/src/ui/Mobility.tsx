@@ -3,6 +3,7 @@ import { mobilityDose, mobilityMinutes } from "@repcurve/engine";
 import { MOBILITY_FACTS, MOBILITY_SOURCES, ROUTINES, findDrill, findExercise, findRoutine, type MobilityFact, type Routine } from "@repcurve/exercises";
 import { dayLabel, plural } from "../model/format";
 import { blockStatus, handsFreeOn, mobilityTotals, routinePlan, stoppedForPain, trainedFamilies, type BlockStatus } from "../model/mobility";
+import { holdReason } from "../model/health";
 import type { Core, SessionRecord } from "../model/types";
 import { unlockAudio } from "../platform/device";
 import { useStore } from "../store/useAppStore";
@@ -275,6 +276,11 @@ function RoutineSheet(props: { core: Core; trained: string[]; routine: Routine; 
         <div className="banner adjust" role="status">
           <b>Nothing left to do</b>
           Every drill of this routine is left out. Bring one back below to start it.
+        </div>
+      ) : holdReason(core) ? (
+        <div className="banner adjust" role="status">
+          <b>On hold</b>
+          Sessions wait until you've been cleared to exercise. Today has the details.
         </div>
       ) : mine && (mine.paused || mine.reviewDue) ? null : (
         <button type="button" className={`btn big${routine.kind === "block" && !mine ? "" : " primary"}`} onClick={() => start(mine !== null)}>

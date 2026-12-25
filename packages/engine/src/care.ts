@@ -59,6 +59,18 @@ export const MAX_OVER = 1.25;
 export const firstTimeSetCap = (p: Pick<Profile, "age" | "trainingHistory">, timesPerformed: number): number =>
   firstTimer(p) && timesPerformed < 2 ? timesPerformed + 1 : Infinity;
 
+/**
+ * Most reps a set builds to at the current weight before a step over MAX_OVER. A big jump needs reps in
+ * hand, but not endless ones: arm and shoulder exercises top out at 20 as they always do, presses, rows,
+ * squats and hinges with weights at 15, and two-sided bodyweight ones (push-ups) at 25. One-sided sets
+ * stay in their own range. Judgement calls; see docs/LOADING.md. [verify]
+ */
+export function repsBeforeBigStep(e: Pick<Exercise, "pattern" | "loadType" | "unilateral" | "assisted">, usual: number): number {
+  if (e.unilateral || e.assisted || e.loadType === "time" || e.loadType === "band" || e.pattern === "core") return usual;
+  if (e.pattern === "isolation") return usual;
+  return Math.max(usual, e.loadType === "bodyweight" ? 25 : 15);
+}
+
 /** Good sessions in a row on an easier entry version before the planned exercise takes over (rule 13). */
 export const UNLOCK_SESSIONS = 2;
 
@@ -85,8 +97,18 @@ export interface ReturnPlan {
   reestimate: boolean;
 }
 
-/** The plan for a break of this many days, or null under two weeks. */
-export function returnPlan(daysAway: number, age: number): ReturnPlan | null {
+/** First day of each tier in returnPlan. */
+const TIER_DAYS = [COMEBACK_DAYS, 28, 56, 112, 182, 365];
+
+/**
+ * The plan for a break of this many days, or null under two weeks. After an illness, injury or surgery
+ * (`medical`) it's the next longer tier's, and at least the 8 to 16 week one's: a judgement call. [verify]
+ */
+export function returnPlan(daysAway: number, age: number, medical = false): ReturnPlan | null {
+  if (medical && daysAway >= COMEBACK_DAYS) {
+    const next = TIER_DAYS.find((d) => d > daysAway) ?? daysAway;
+    return returnPlan(Math.max(56, next), age);
+  }
   const extra = age >= 65 && daysAway >= 112 ? 0.05 : 0;
   const plan = (cut: number, share: number | null, sessions: number, reestimate = false): ReturnPlan => ({ cut: cut + extra, share, sessions, reestimate });
   if (daysAway >= 365) return plan(0.4, 0.5, 4, true);

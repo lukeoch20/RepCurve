@@ -23,6 +23,8 @@ export interface PlanOptions {
   lastCardioEffort?: number;
   /** Interval sessions done well so far, for people building up slowly. */
   intervalSessions?: number;
+  /** Cardio without intervals (health questions not answered yet). */
+  steadyOnly?: boolean;
   /** The cardio activity the user prefers, used whenever the equipment and format allow it. */
   cardioActivity?: CardioActivity;
   /**
@@ -182,6 +184,7 @@ export function planSessionWith(ctx: EngineContext, index: number, opts: PlanOpt
       cardioPerWeek: ctx.template.filter((k) => k === "cardio").length,
       ...(opts.lastCardioEffort !== undefined ? { lastEffort: opts.lastCardioEffort } : {}),
       ...(opts.intervalSessions !== undefined ? { intervalSessions: opts.intervalSessions } : {}),
+      ...(opts.steadyOnly ? { steadyOnly: true } : {}),
       ...(opts.cardioActivity ? { activity: opts.cardioActivity } : {}),
     });
   }

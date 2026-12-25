@@ -244,6 +244,16 @@ describe("coming back after a break", () => {
     expect(back("db_curl", 400, 25, [20, 25]).id, "20 lb is over 60% of 25").toBe("self_resisted_curl");
   });
 
+  it("is one tier gentler after illness, injury or surgery, at least the 8 to 16 week one", () => {
+    expect(returnPlan(13, 40, true)).toBeNull();
+    // Under eight weeks off takes the 8 to 16 week tier.
+    for (const d of [14, 30, 55]) expect(returnPlan(d, 40, true)).toEqual(returnPlan(56, 40));
+    expect(returnPlan(60, 40, true)).toEqual(returnPlan(112, 40));
+    expect(returnPlan(120, 70, true)).toEqual(returnPlan(182, 70));
+    expect(returnPlan(200, 40, true)).toEqual(returnPlan(365, 40));
+    expect(returnPlan(400, 40, true)).toEqual(returnPlan(400, 40));
+  });
+
   it("isn't over until the sessions go well", () => {
     let state = trained();
     const first = applyState(strength[0]!, state, ctx, { daysSinceLastStrength: 30 });

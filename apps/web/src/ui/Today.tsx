@@ -20,6 +20,8 @@ import { useTip } from "./tips";
 import { ChallengeCard } from "./Trophies";
 import { badges, monthChallenge, RETURN_GAP_DAYS } from "../model/gamify";
 import { SessionGlyph, WeekStrip } from "./Week";
+import { asksAway, asksHealth, healthPending, holdReason } from "../model/health";
+import { AwayQuestion, HealthQuestions, OnHold } from "./HealthGate";
 import { SoreCheckCard } from "./SoreCheck";
 import { MobilityToday } from "./Mobility";
 
@@ -72,6 +74,8 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
     const to = [...choices].reverse().find((m) => m + session <= usual);
     return to === undefined ? null : { minutes: to, usual };
   }, [core, history, hour, minutes, choices, usual]);
+  // Something to settle before training: a doctor's go-ahead, the health questions, or what kept them away.
+  const gate = holdReason(core) ? <OnHold core={core} /> : asksHealth(core) ? <HealthQuestions /> : asksAway(core, history, plan.kind, now) ? <AwayQuestion /> : null;
   const benchmarks = plan.kind === "strength" && [...plan.supersets.flatMap((s) => s.items)].some((p) => p.benchmarkSet);
 
   return (
@@ -132,7 +136,18 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
         </div>
       ) : null}
 
-      {plan.kind === "strength" ? <SoreCheckCard core={core} history={history} plan={plan} now={now} /> : null}
+      {gate}
+      {!gate && plan.kind === "cardio" && healthPending(core) ? (
+        <div className="banner info">
+          <b>Steady for now</b>
+          Harder minutes wait until you've answered three health questions.
+          <div className="row-wrap" style={{ marginTop: 10 }}>
+            <button type="button" className="btn small" onClick={() => dispatch({ type: "healthAgain" })}>Answer them</button>
+          </div>
+        </div>
+      ) : null}
+
+      {!gate && plan.kind === "strength" ? <SoreCheckCard core={core} history={history} plan={plan} now={now} /> : null}
 
       <section className="card stack" style={{ gap: 14 }}>
         <div className="spread">
@@ -164,55 +179,57 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
         {plan.kind === "strength" ? <Lineup plan={plan} units={loadUnitsFor(core.profile, core.equipment)} tips /> : <CardioLineup plan={plan} />}
       </section>
 
-      <div className="stack">
-        <button
-          type="button"
-          className="btn primary big"
-          onClick={() => {
-            unlockAudio();
-            // App Store app: ask once for notifications, so a rest can call you back to a locked phone.
-            if (IS_NATIVE) void notificationsAllowed(true);
-            dispatch({ type: "start", now: Date.now(), minutes });
-          }}
-        >
-          Start session
-          <Icon name="arrowRight" size={20} />
-        </button>
-        <div className="time-adjust" ref={timeTip}>
-          <div className="stack" style={{ gap: 2 }}>
-            <span className="label">Adjust time</span>
-            {minutes !== null ? (
-              <button type="button" className="link-btn" onClick={() => setMinutes(null)}>Back to usual ({usual} min)</button>
-            ) : (
-              <span className="meta small">Your usual length</span>
-            )}
-          </div>
-          <Stepper
-            label="Time"
-            value={String(chosen)}
-            unit="min"
-            onDec={() => less !== undefined && setTime(less)}
-            onInc={() => more !== undefined && setTime(more)}
-            decDisabled={less === undefined}
-            incDisabled={more === undefined}
-          />
-        </div>
-        {more === undefined && chosen < 60 ? <p className="meta small" style={{ textAlign: "center" }}>That's everything today's session can add.</p> : null}
-        {skipAsk ? (
-          <div className="banner adjust">
-            <b>Skip this session?</b>
-            It's marked as skipped and the next one comes up. Your weights don't change.
-            <div className="row" style={{ marginTop: 10 }}>
-              <button type="button" className="btn" onClick={() => setSkipAsk(false)}>Keep it</button>
-              <button type="button" className="btn danger" onClick={() => { setSkipAsk(false); dispatch({ type: "skip", now: Date.now() }); }}>Skip it</button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" className="btn ghost" style={{ alignSelf: "center" }} onClick={() => setSkipAsk(true)}>
-            Skip this one
+      {gate ? null : (
+        <div className="stack">
+          <button
+            type="button"
+            className="btn primary big"
+            onClick={() => {
+              unlockAudio();
+              // App Store app: ask once for notifications, so a rest can call you back to a locked phone.
+              if (IS_NATIVE) void notificationsAllowed(true);
+              dispatch({ type: "start", now: Date.now(), minutes });
+            }}
+          >
+            Start session
+            <Icon name="arrowRight" size={20} />
           </button>
-        )}
-      </div>
+          <div className="time-adjust" ref={timeTip}>
+            <div className="stack" style={{ gap: 2 }}>
+              <span className="label">Adjust time</span>
+              {minutes !== null ? (
+                <button type="button" className="link-btn" onClick={() => setMinutes(null)}>Back to usual ({usual} min)</button>
+              ) : (
+                <span className="meta small">Your usual length</span>
+              )}
+            </div>
+            <Stepper
+              label="Time"
+              value={String(chosen)}
+              unit="min"
+              onDec={() => less !== undefined && setTime(less)}
+              onInc={() => more !== undefined && setTime(more)}
+              decDisabled={less === undefined}
+              incDisabled={more === undefined}
+            />
+          </div>
+          {more === undefined && chosen < 60 ? <p className="meta small" style={{ textAlign: "center" }}>That's everything today's session can add.</p> : null}
+          {skipAsk ? (
+            <div className="banner adjust">
+              <b>Skip this session?</b>
+              It's marked as skipped and the next one comes up. Your weights don't change.
+              <div className="row" style={{ marginTop: 10 }}>
+                <button type="button" className="btn" onClick={() => setSkipAsk(false)}>Keep it</button>
+                <button type="button" className="btn danger" onClick={() => { setSkipAsk(false); dispatch({ type: "skip", now: Date.now() }); }}>Skip it</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="btn ghost" style={{ alignSelf: "center" }} onClick={() => setSkipAsk(true)}>
+              Skip this one
+            </button>
+          )}
+        </div>
+      )}
 
       {remindInstall ? (
         <div className="banner adjust">
@@ -251,13 +268,13 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
       </section>
 
       {history.some((r) => !r.skipped) ? <ReminderPrompt core={core} /> : null}
-      <MobilityToday
+      {gate ? null : <MobilityToday
         core={core}
         history={history}
         workout={{ name: plan.name, minutes: plan.kind === "strength" ? plan.estimatedMinutes : (plan.cardio?.totalMinutes ?? plan.budgetMinutes) }}
         trainedToday={last !== undefined && new Date(last.finishedAt).toDateString() === new Date(now).toDateString()}
         fit={mobilityFit ? { ...mobilityFit, apply: () => setTime(mobilityFit.minutes) } : null}
-      />
+      />}
 
       {last ? (
         <section className="card flat">

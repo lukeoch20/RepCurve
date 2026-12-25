@@ -2,15 +2,17 @@ import { IS_NATIVE } from "../platform/runtime";
 import { ProSettings } from "./Pro";
 import { SUBSCRIPTION_ENABLED } from "../platform/subscription";
 import { healthAvailable, healthBodyWeightKg, healthOn, setHealthOn } from "../platform/healthSync";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { parseBackup, previewBackup } from "../model/backup";
 import { BackupPreviewList } from "./BackupPreview";
+import { countLines, countsFrom } from "../model/counts";
 import { clock } from "../model/format";
 import { routesText } from "../model/looks";
 import { EMPTY_DATA, REST_CHOICES, TRANSITION_CHOICES, type AppData, type Core, type SessionRecord } from "../model/types";
 import { markBackedUp } from "../platform/backupReminder";
 import { patsOn, setPatsOn } from "../platform/pats";
 import { clearCrashLog } from "../platform/crashLog";
+import { saveTextFile } from "../platform/download";
 import { dropSafetyCopy, keepSafetyCopy, safetyCopy } from "../platform/safetyCopy";
 import { applyStyle, FAMILIES, familyOf, loadStyle, saveStyle, type StyleFamily, type StyleId } from "../platform/style";
 import { useStore } from "../store/useAppStore";
@@ -179,6 +181,15 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         </button>
         <p className="meta small">Your progress is kept when you change these.</p>
         <KnowsLink />
+        {core.health ? (
+          <div className="field">
+            <span className="label">Health questions</span>
+            <button type="button" className="btn" onClick={() => {
+              dispatch({ type: "healthAgain" });
+              setMsg({ tone: "good", text: "You'll get the questions again on Today." });
+            }}>Answer them again</button>
+          </div>
+        ) : null}
       </section>
 
       <InstallCard />
@@ -256,6 +267,8 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         ) : null}
       </section>
 
+      <CountsSettings history={data.history} />
+
       <div className="jump-target" id="set-privacy"><PrivacySettings /></div>
       <ErrorLogSettings />
 
@@ -289,6 +302,33 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
       </section>
 
     </div>
+  );
+}
+
+/** Counts from this person's own log, for them to share if they want to. */
+function CountsSettings(props: { history: SessionRecord[] }): React.ReactElement | null {
+  const [open, setOpen] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const lines = useMemo(() => (open ? countLines(countsFrom(props.history)) : []), [open, props.history]);
+  if (!props.history.some((r) => !r.skipped)) return null;
+  const share = async () => {
+    const r = await saveTextFile("repcurve-counts.txt", `RepCurve counts\n\n${lines.join("\n")}\n`, "RepCurve counts");
+    setResult(r === "failed" ? "Couldn't make a file here. You can copy the counts above." : r === "declined" ? null : "Done. Only the counts above are in it.");
+  };
+  return (
+    <section className="card stack">
+      <h2 className="h3">How the plan is working</h2>
+      <p className="meta">Simple counts from your log, like how often a weight was too heavy. They stay with your data unless you share them.</p>
+      <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide the counts" : "Show the counts"}</button>
+      {open ? (
+        <>
+          <ul className="howto-list" aria-label="Counts">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+          <button type="button" className="btn" onClick={() => void share()}>Save or share the counts</button>
+          <p className="meta small">No name, age, body weight or dates are included.</p>
+        </>
+      ) : null}
+      {result ? <p className="meta small" role="status">{result}</p> : null}
+    </section>
   );
 }
 

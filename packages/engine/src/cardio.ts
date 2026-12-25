@@ -18,6 +18,8 @@ export interface CardioSessionInput {
   lastEffort?: number;
   /** Interval sessions done well so far, for someone building up slowly (see gentleEffort). */
   intervalSessions?: number;
+  /** Leave intervals out: every session is steady (health questions not answered yet). */
+  steadyOnly?: boolean;
   /** The activity the user prefers, when the equipment and format allow it. */
   activity?: CardioActivity;
 }
@@ -140,7 +142,7 @@ export function buildCardioSession(input: CardioSessionInput): SessionPlan {
   const gentle = gentleCardio(input.profile);
   // Someone 65 or over who has never trained: nothing goes past the effort they've worked up to.
   const gentleTo = gentle ? gentleEffort(input.intervalSessions ?? 0) : null;
-  const intervals = !firstWeekNovice && ((input.cardioPerWeek ?? 2) > 1 ? input.cardioIndex % 2 === 1 : input.week % 2 === 0);
+  const intervals = !firstWeekNovice && !input.steadyOnly && ((input.cardioPerWeek ?? 2) > 1 ? input.cardioIndex % 2 === 1 : input.week % 2 === 0);
 
   const segments: CardioSegment[] = [];
   let plan: CardioPlan;

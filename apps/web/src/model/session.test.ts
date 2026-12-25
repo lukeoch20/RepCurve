@@ -371,7 +371,7 @@ describe("cardio for someone starting at 65 or over", () => {
   const older = { ...profile, age: 70, trainingHistory: "never" as const };
   const intervals = (done: number) => {
     const base = newCore(older, equipment, T0);
-    const core: Core = { ...base, state: { ...base.state, intervalSessions: done } };
+    const core: Core = { ...base, health: { at: T0, answers: { condition: false, symptoms: false, limited: false } }, state: { ...base.state, intervalSessions: done } };
     for (let i = 0; i < 24; i++) {
       const active = startSession({ ...core, nextIndex: i }, [], T0, null);
       if (active.plan.cardio?.segments.some((s) => s.intent === "hard")) return { core: { ...core, nextIndex: i }, active };

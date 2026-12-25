@@ -115,6 +115,8 @@ export interface SessionPlan {
     first: boolean;
     /** Days away, on the first session back. */
     days?: number;
+    /** The break was for illness, injury or surgery. On the first session back. */
+    medical?: boolean;
     /** Share taken off working weights. */
     cut: number;
     /** Most good sessions any of today's exercises still needs at reduced sets, this one included. */

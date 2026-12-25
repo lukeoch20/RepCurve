@@ -11,7 +11,7 @@ import { shareFile as nativeShare } from "./native";
  * - "declined": they closed the share sheet or the save prompt.
  * - "failed": the caller should show the text for copying instead.
  */
-export async function saveTextFile(filename: string, text: string): Promise<"saved" | "downloaded" | "declined" | "failed"> {
+export async function saveTextFile(filename: string, text: string, title = "RepCurve backup"): Promise<"saved" | "downloaded" | "declined" | "failed"> {
   if (insideClaude()) {
     const dl = await useCapability<{ save(r: { filename: string; data: string }): Promise<void> }>("downloads", 4000);
     if (!dl) return "failed";
@@ -23,13 +23,13 @@ export async function saveTextFile(filename: string, text: string): Promise<"sav
     }
   }
   if (IS_NATIVE) {
-    const r = await nativeShare(filename, text, "RepCurve backup");
+    const r = await nativeShare(filename, text, title);
     return r === "shared" ? "saved" : r === "cancelled" ? "declined" : "failed";
   }
-  const shared = await shareFile(filename, text);
+  const shared = await shareFile(filename, text, title);
   if (shared !== "unavailable") return shared;
   try {
-    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const url = URL.createObjectURL(new Blob([text], { type: typeOf(filename) }));
     const a = document.createElement("a");
     a.href = url;
     a.download = filename;
@@ -86,13 +86,15 @@ export async function shareOrSaveFile(file: File, title: string): Promise<"saved
 
 export const backupFilename =(now = new Date()): string => `repcurve-backup-${now.toISOString().slice(0, 10)}.json`;
 
+const typeOf = (filename: string): string => (filename.endsWith(".txt") ? "text/plain" : "application/json");
+
 /** The share sheet with the file attached, on touch devices that can share files. */
-async function shareFile(filename: string, text: string): Promise<"saved" | "declined" | "unavailable"> {
+async function shareFile(filename: string, text: string, title: string): Promise<"saved" | "declined" | "unavailable"> {
   try {
     if (typeof navigator.share !== "function" || !window.matchMedia?.("(pointer: coarse)").matches) return "unavailable";
-    const file = new File([text], filename, { type: "application/json" });
+    const file = new File([text], filename, { type: typeOf(filename) });
     if (!navigator.canShare?.({ files: [file] })) return "unavailable";
-    await navigator.share({ files: [file], title: "RepCurve backup" });
+    await navigator.share({ files: [file], title });
     return "saved";
   } catch (e) {
     return (e as { name?: string })?.name === "AbortError" ? "declined" : "unavailable";

@@ -206,8 +206,8 @@ function afterBreak(p: ExerciseProgress, plan: ReturnPlan, ctx: EngineContext): 
  * down once, and each exercise does fewer sets until it has had a few good sessions. Any deload under
  * way is over, since the break was rest enough. Unchanged for a break under two weeks.
  */
-export function beginReturn(state: TrainingState, daysAway: number, ctx: EngineContext): TrainingState {
-  const plan = returnPlan(daysAway, ctx.profile.age);
+export function beginReturn(state: TrainingState, daysAway: number, ctx: EngineContext, medical = false): TrainingState {
+  const plan = returnPlan(daysAway, ctx.profile.age, medical);
   if (!plan) return state;
   const next = cloneState(state);
   for (const p of Object.values(state.exercises)) {
@@ -340,6 +340,8 @@ export function fitToBudget(session: SessionPlan): SessionPlan {
 export interface ApplyOptions {
   /** Days since the last logged strength session; a break of two weeks or more eases you back in. */
   daysSinceLastStrength?: number;
+  /** The break was for illness, injury or surgery: coming back is gentler (see returnPlan). */
+  medicalBreak?: boolean;
   /** Epoch ms now, for benchmark sets that wait a number of days. Without it there are none. */
   now?: number;
   /** Describe a settled week: no first-time or coming-back set reductions. */
@@ -353,8 +355,8 @@ export interface ApplyOptions {
 export function applyState(session: SessionPlan, saved: TrainingState, ctx: EngineContext, opts: ApplyOptions = {}): SessionPlan {
   if (session.kind !== "strength") return session;
   const away = saved.strengthSessionsLogged > 0 ? (opts.daysSinceLastStrength ?? 0) : 0;
-  const back = opts.settled ? null : returnPlan(away, ctx.profile.age);
-  const state = back ? beginReturn(saved, away, ctx) : saved;
+  const back = opts.settled ? null : returnPlan(away, ctx.profile.age, opts.medicalBreak);
+  const state = back ? beginReturn(saved, away, ctx, opts.medicalBreak) : saved;
   const inPool = new Set(ctx.pool.exercises.map((e) => e.id));
   const used = new Set<string>();
   const usable = (id: string) => inPool.has(id) && !used.has(id);
@@ -421,7 +423,7 @@ export function applyState(session: SessionPlan, saved: TrainingState, ctx: Engi
   }
   const comeback = back !== null || left(done) > 0;
   const easeBack: SessionPlan["easeBack"] = comeback
-    ? { first: back !== null, ...(back ? { days: away } : {}), cut: back?.cut ?? 0, left: Math.max(left(done), back?.sessions ?? 0) }
+    ? { first: back !== null, ...(back ? { days: away, ...(opts.medicalBreak ? { medical: true } : {}) } : {}), cut: back?.cut ?? 0, left: Math.max(left(done), back?.sessions ?? 0) }
     : undefined;
   const deloadReason = deload ? (state.deloadReason ?? "strain") : undefined;
   return fitToBudget({ ...session, ...done, deload, comeback, ...(easeBack ? { easeBack } : {}), ...(deloadReason ? { deloadReason } : {}) });
@@ -534,7 +536,7 @@ export const STRAINED_SESSIONS_FOR_DELOAD = 3;
 export function recordSession(state: TrainingState, session: SessionPlan, logs: SetLog[], ctx: EngineContext): RecordResult {
   if (session.kind !== "strength") return { state, changes: [], deloadStarted: false, deloadFinished: false };
   // The first session back brings every weight down, the ones not trained today included.
-  const next = cloneState(session.easeBack?.days !== undefined ? beginReturn(state, session.easeBack.days, ctx) : state);
+  const next = cloneState(session.easeBack?.days !== undefined ? beginReturn(state, session.easeBack.days, ctx, session.easeBack.medical) : state);
   const times = logs.flatMap((l) => (l.at !== undefined ? [l.at] : []));
   const at = times.length > 0 ? Math.max(...times) : undefined;
   const changes: ExerciseChange[] = [];

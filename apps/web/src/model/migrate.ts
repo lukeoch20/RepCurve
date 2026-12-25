@@ -6,6 +6,7 @@ import type { Band, Dumbbells, Equipment, Feel, Goal, Injury, Profile, Rir, Trai
 import { validTime, type Reminders } from "./calendar";
 import { upgradeEquipment } from "./equipment";
 import { MAX_ADDED_SETS } from "./session";
+import { migrateAway, migrateHealth } from "./health";
 import { migrateMobility } from "./mobility";
 import { migrateOverrides } from "./profile";
 import { migrateSoreCheck, migrateSoreness } from "./soreness";
@@ -279,6 +280,8 @@ export function migrateCore(c: unknown): Core | null {
   return withValid(core, {
     profileOverrides: migrateOverrides(c["profileOverrides"]),
     soreCheck: migrateSoreCheck(c["soreCheck"]),
+    health: migrateHealth(c["health"]),
+    away: migrateAway(c["away"]),
     regenerated: migrateRegenerated(c["regenerated"]),
     mobility: migrateMobility(c["mobility"]),
     schedule: migrateSchedule(c["schedule"]),

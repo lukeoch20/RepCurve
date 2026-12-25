@@ -19,6 +19,7 @@ import type { Equipment, Profile } from "@repcurve/shared";
 import { withProfile } from "./profile";
 import { currentSoreness } from "./soreness";
 import { DATA_VERSION, DEFAULT_SETTINGS, type Core, type RecentWeight, type SessionRecord, type Settings } from "./types";
+import { currentAway, healthPending } from "./health";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -112,6 +113,7 @@ export function planFor(core: Core, index: number, minutes?: number | null, last
     restSec: core.settings.restSec,
     transitionSec: core.settings.transitionSec,
     intervalSessions: core.state.intervalSessions ?? 0,
+    ...(healthPending(core) ? { steadyOnly: true } : {}),
     ...(minutes ? { minutes } : {}),
     ...(lastCardioEffort !== undefined ? { lastCardioEffort } : {}),
     ...(core.settings.cardioActivity ? { cardioActivity: core.settings.cardioActivity } : {}),
@@ -177,7 +179,7 @@ export function doneThisWeek(core: Core, history: SessionRecord[]): SessionPlan[
 export function todayPlan(core: Core, history: SessionRecord[], now: number, minutes?: number | null): SessionPlan {
   const ctx = contextFor(core);
   const days = daysSinceLastStrength(history, now);
-  const plan = applyState(planFor(core, core.nextIndex, minutes, lastCardioEffort(history), doneThisWeek(core, history)), core.state, ctx, { now, ...(days !== undefined ? { daysSinceLastStrength: days } : {}) });
+  const plan = applyState(planFor(core, core.nextIndex, minutes, lastCardioEffort(history), doneThisWeek(core, history)), core.state, ctx, { now, ...(days !== undefined ? { daysSinceLastStrength: days } : {}), ...(currentAway(core, history, now)?.reason === "medical" ? { medicalBreak: true } : {}) });
   return applySoreness(withProfile(plan, core, history, now), currentSoreness(core, now));
 }
 
