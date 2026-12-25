@@ -220,7 +220,7 @@ export function nativePersistence(fs: Fs, root: string, legacy?: () => Promise<A
     return withHealthWeight(core, f.value.kg);
   };
 
-  const replaceAll = async (next: AppData): Promise<void> => {
+  const replaceAll = async (next: AppData, firstLaunch = false): Promise<void> => {
     await writer.flush();
     const dir = `${root}/next`;
     await fs.remove(dir);
@@ -232,7 +232,7 @@ export function nativePersistence(fs: Fs, root: string, legacy?: () => Promise<A
     if (next.core || next.history.length > 0) {
       // Best effort: the new data is already in place.
       for (const name of [...unread]) await setAside(name, `${root}/old`).catch(() => {});
-    } else {
+    } else if (!firstLaunch) {
       // A reset deletes everything, kept damaged files included.
       for (const name of ["core.json", "active.json", ...Array.from({ length: SHARDS }, (_, n) => shardName(n))]) await fs.remove(`${root}/damaged-${name}`);
     }
@@ -258,7 +258,7 @@ export function nativePersistence(fs: Fs, root: string, legacy?: () => Promise<A
       if (!(await fs.exists(data))) {
         const old = legacy ? await legacy().catch(() => null) : null;
         const start = old && (old.core || old.history.length > 0) ? old : EMPTY_DATA;
-        await replaceAll(start);
+        await replaceAll(start, true);
         return start;
       }
       unread.clear();
@@ -313,7 +313,7 @@ export function nativePersistence(fs: Fs, root: string, legacy?: () => Promise<A
       shards.set(n, (shards.get(n) ?? new Map()).set(record.id, JSON.parse(plain(record)) as SessionRecord));
       change(shardName(n), plain([...shards.get(n)!.values()]));
     },
-    replaceAll,
+    replaceAll: (next) => replaceAll(next),
     flush: () => writer.flush(),
     onError(fn) {
       report = fn;

@@ -16,7 +16,7 @@ class MainViewController: CAPBridgeViewController {
     #if DEBUG
     /// For apps/web/scripts/ios-launch-check.sh, in debug builds only: waits for the page to show
     /// `expected`, then writes what it shows and which plugins answer to Library/Caches/launch-check.json.
-    private func launchCheck(expecting expected: String, triesLeft: Int = 90) {
+    private func launchCheck(expecting expected: String, until deadline: Date = Date().addingTimeInterval(240)) {
         let look = """
         const text = document.getElementById("root")?.textContent ?? "";
         const cap = window.Capacitor;
@@ -35,14 +35,15 @@ class MainViewController: CAPBridgeViewController {
           answers: { RepCurveHealth: await ask("RepCurveHealth"), RestActivity: await ask("RestActivity") },
         });
         """
+        let last = Date() >= deadline
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
             guard let self = self, let webView = self.webView else { return }
-            webView.callAsyncJavaScript(look, arguments: ["expected": expected, "last": triesLeft == 0], in: nil, in: .page) { result in
+            webView.callAsyncJavaScript(look, arguments: ["expected": expected, "last": last], in: nil, in: .page) { result in
                 if case .success(let value) = result, let report = value as? String, !report.isEmpty {
                     let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
                     try? report.write(to: caches.appendingPathComponent("launch-check.json"), atomically: true, encoding: .utf8)
-                } else if triesLeft > 0 {
-                    self.launchCheck(expecting: expected, triesLeft: triesLeft - 1)
+                } else if !last {
+                    self.launchCheck(expecting: expected, until: deadline)
                 }
             }
         }
