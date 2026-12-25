@@ -1,6 +1,9 @@
 import {
   adviseNextSet,
+  feelOf,
   fitToBudget,
+  gentleCardio,
+  gentleEffort,
   preferExercise,
   prescriptionsOf,
   primeMovers,
@@ -16,7 +19,7 @@ import {
   verySore,
 } from "@repcurve/engine";
 import { findExercise } from "@repcurve/exercises";
-import type { Rir } from "@repcurve/shared";
+import type { Feel, Rir } from "@repcurve/shared";
 import { contextFor, todayPlan } from "./plan";
 import { currentSoreness } from "./soreness";
 import type { ActiveSession, CardioProgress, CardioResult, Core, LoggedSet, SessionRecord, TimerState } from "./types";
@@ -112,9 +115,9 @@ export function nextUp(active: ActiveSession): SetRef | null {
 }
 
 /** What a set's inputs start with: coaching from the previous set, else the last load used, else the plan. */
-export function prefill(active: ActiveSession, slot: string, setIndex: number): { loadKg: number | null; reps: number; rir: Rir } {
+export function prefill(active: ActiveSession, slot: string, setIndex: number): { loadKg: number | null; reps: number; rir: Rir; feel: Feel | null } {
   const done = loggedSet(active, slot, setIndex);
-  if (done) return { loadKg: done.loadKg, reps: done.reps, rir: done.rir };
+  if (done) return { loadKg: done.loadKg, reps: done.reps, rir: done.rir, feel: feelOf(done) };
   const p = prescriptionAt(active.plan, slot);
   const override = active.nextSet[slot];
   const prev = setsForSlot(active, slot).filter((s) => s.setIndex < setIndex).at(-1);
@@ -122,6 +125,8 @@ export function prefill(active: ActiveSession, slot: string, setIndex: number): 
     loadKg: override ? override.loadKg : prev ? prev.loadKg : (p?.loadKg ?? null),
     reps: override ? override.reps : (p?.targetReps ?? 10),
     rir: p?.targetRir ?? 2,
+    // Never filled in for you: how it felt is what moves weights up or down.
+    feel: null,
   };
 }
 
@@ -136,6 +141,8 @@ export interface SetValues {
   loadKg: number | null;
   reps: number;
   rir: Rir;
+  /** How the set felt; null when it wasn't said. Left out, the reps left speak for it. */
+  feel?: Feel | null;
   /** true flags pain, false clears it, undefined keeps what an edited set had. */
   painFlag?: boolean;
 }
@@ -183,6 +190,7 @@ export function logSet(active: ActiveSession, ref: SetRef, v: SetValues, core: C
     at: now,
     activeMs: elapsedMs(active, now),
   };
+  if (v.feel !== undefined) set.feel = v.feel;
   if (v.painFlag) set.painFlag = true;
   if (ref.setIndex >= p.sets) set.extra = true;
   const sets = [...active.sets.filter((s) => !(s.slot === ref.slot && s.setIndex === ref.setIndex)), set];
@@ -195,6 +203,8 @@ export function editSet(active: ActiveSession, slot: string, setIndex: number, v
   const existing = loggedSet(active, slot, setIndex);
   if (!existing) return active;
   const updated: LoggedSet = { ...existing, loadKg: existing.loadKg === null ? null : v.loadKg, reps: Math.max(0, Math.round(v.reps)), rir: v.rir };
+  if (v.feel !== undefined) updated.feel = v.feel;
+  else delete updated.feel;
   // A pain report stays unless the user explicitly clears it.
   if (v.painFlag === true) updated.painFlag = true;
   else if (v.painFlag === false) delete updated.painFlag;
@@ -287,12 +297,13 @@ export function swapExercise(
   reason?: SwapReason,
   /** The training profile, so an exercise swapped in keeps any caution on the area it loads. */
   profile?: TrainingProfile,
+  now?: number,
 ): { active: ActiveSession; core: Core } {
   const p = prescriptionAt(active.plan, slot);
   if (!p || setsForSlot(active, slot).length > 0) return { active, core };
   const ctx = contextFor(core);
   const state = permanent ? preferExercise(core.state, p.exerciseId, exerciseId) : core.state;
-  const np = withSoreness(p, swapPrescription(p, exerciseId, state, ctx, profile), active.soreness);
+  const np = withSoreness(p, swapPrescription(p, exerciseId, state, ctx, profile, now), active.soreness);
   const replace = (x: Prescription) => (x.slot === slot ? np : x);
   const plan: SessionPlan = {
     ...active.plan,
@@ -566,9 +577,24 @@ export function finishSession(active: ActiveSession, core: Core, now: number, ca
     const result = recordSessionWithExtras(core.state, plan, active.sets, contextFor(core), recordSoreSession);
     state = result.state;
     changes = result.changes;
+  } else if (cardio && active.index >= core.nextIndex && intervalsWentWell(active, core, cardio)) {
+    state = { ...state, intervalSessions: (state.intervalSessions ?? 0) + 1 };
   }
   const record: SessionRecord = { ...baseRecord(active, now, Math.min(endedAt, now)), plan, changes, cardio: cardio ?? null, skipped: false };
   return { core: { ...core, state, nextIndex: Math.max(core.nextIndex, active.index + 1) }, record };
+}
+
+/** Share of an interval session that has to be done for it to count. */
+const INTERVALS_DONE = 0.8;
+
+/**
+ * Whether an interval session counts towards harder ones, for someone building up slowly: most of it
+ * done, no harder overall than planned, and no worrying symptoms.
+ */
+function intervalsWentWell(active: ActiveSession, core: Core, r: CardioResult): boolean {
+  const c = active.plan.cardio;
+  if (!c || !gentleCardio(core.profile) || !c.segments.some((s) => s.intent === "hard")) return false;
+  return r.symptoms !== true && r.minutes >= c.totalMinutes * INTERVALS_DONE && r.effort <= gentleEffort(core.state.intervalSessions ?? 0).max;
 }
 
 /** The plan with each exercise's skipped sets marked, so progression holds those exercises. */

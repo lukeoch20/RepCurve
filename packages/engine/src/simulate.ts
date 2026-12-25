@@ -52,11 +52,13 @@ export function simulateTraining(ctx: EngineContext, weeks: number, lifter: Virt
     return Math.floor(((relative * strength(i)) / frac - 1) * 30) - setIndex;
   };
 
+  /** Sessions spread evenly over the week. */
+  const at = (i: number) => Math.round((i * 7 * 86_400_000) / days);
   let state = initialTrainingState();
   const sessions: SimulatedSession[] = [];
   const changes: ExerciseChange[] = [];
   for (let i = 0; i < weeks * days; i++) {
-    const plan = applyState(planSessionWith(ctx, i), state, ctx);
+    const plan = applyState(planSessionWith(ctx, i), state, ctx, { now: at(i) });
     if (plan.kind !== "strength") {
       sessions.push({ plan, logs: [], changes: [] });
       continue;
@@ -70,7 +72,7 @@ export function simulateTraining(ctx: EngineContext, weeks: number, lifter: Virt
         else if (p.benchmarkSet && s === 0) reps = Math.max(1, Math.min(20, cap - 2));
         else reps = Math.max(1, Math.min(p.targetReps, cap - 1));
         const rir = Math.max(0, Math.min(4, cap - reps)) as Rir;
-        return { exerciseId: p.exerciseId, slot: p.slot, setIndex: s, loadKg: p.loadKg, reps, rir };
+        return { exerciseId: p.exerciseId, slot: p.slot, setIndex: s, loadKg: p.loadKg, reps, rir, at: at(i) };
       });
     });
     const r = recordSession(state, plan, logs, ctx);

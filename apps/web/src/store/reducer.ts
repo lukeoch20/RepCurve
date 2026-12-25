@@ -1,8 +1,9 @@
 import type { SoreLevel, SwapReason } from "@repcurve/engine";
 import { findRoutine } from "@repcurve/exercises";
-import type { Equipment, Muscle, Profile } from "@repcurve/shared";
+import type { Equipment, Injury, Muscle, Profile } from "@repcurve/shared";
 import { addActivity, removeActivity } from "../model/activity";
 import { atLocation } from "../model/equipment";
+import { answerAway, answerHealth, askHealthAgain, clearedToTrain, holdReason } from "../model/health";
 import { SAME_WEIGHT_KG, withHealthWeight } from "../model/healthWeight";
 import {
   anotherRound,
@@ -60,7 +61,7 @@ import {
   type SetRef,
   type SetValues,
 } from "../model/session";
-import type { AppData, CardioResult, ExtraActivity, Location, Locations, SessionRecord, Settings } from "../model/types";
+import type { AppData, AwayAnswer, CardioResult, ExtraActivity, HealthAnswers, Location, Locations, RecentWeight, SessionRecord, Settings } from "../model/types";
 
 export interface AppState {
   data: AppData;
@@ -84,7 +85,7 @@ export interface ActionFailure {
 export type Action =
   | { type: "loaded"; data: AppData }
   /** `locations` replaces the places the user trains; leave it out to keep them. */
-  | { type: "setup"; profile: Profile; equipment: Equipment; locations?: Locations; now: number }
+  | { type: "setup"; profile: Profile; equipment: Equipment; locations?: Locations; /** A weight they've used lately; only a first setup takes it. */ recent?: RecentWeight; now: number }
   /** Train somewhere else today: the plan follows that place's equipment. */
   | { type: "location"; at: Location }
   | { type: "settings"; settings: Partial<Settings>; /** Optional settings to remove, such as reminders turned off. */ drop?: (keyof Settings)[] }
@@ -97,7 +98,14 @@ export type Action =
   | { type: "healthWeight"; kg: number }
   | { type: "cautionFine"; area: string; now: number }
   | { type: "forgetSwaps"; exerciseId: string; now: number }
-  | { type: "retest"; exerciseId: string }
+  | { type: "retest"; exerciseId: string; now: number }
+  /** The health questions: answered, or put off with null. */
+  | { type: "health"; answers: HealthAnswers | null; now: number }
+  | { type: "healthAgain" }
+  /** What kept them away, and the areas affected. */
+  | { type: "away"; answer: Omit<AwayAnswer, "at">; areas: Injury[]; now: number }
+  /** A doctor has cleared them to train. */
+  | { type: "cleared"; now: number }
   /** Not feeling today's session: the same day with other exercises, or back to the original. */
   | { type: "regenerate"; now: number; minutes: number | null }
   | { type: "originalToday" }
@@ -186,7 +194,7 @@ export function reducer(s: AppState, a: Action): AppState {
       const locations = a.locations ?? core?.locations;
       const here = locations ? atLocation(locations, locations.at) : null;
       const equipment = here && a.locations ? here.equipment : a.equipment;
-      const nextCore = core ? rescheduled(core, a.profile, equipment, a.now) : freshCore(a.profile, equipment, a.now, s.data.history);
+      const nextCore = core ? rescheduled(core, a.profile, equipment, a.now) : freshCore(a.profile, equipment, a.now, s.data.history, a.recent);
       if (locations) {
         // The place being trained at keeps the equipment just saved.
         nextCore.locations = { ...locations, [locations.at]: equipment };
@@ -224,7 +232,15 @@ export function reducer(s: AppState, a: Action): AppState {
     case "forgetSwaps":
       return core && !active ? { ...s, data: { ...s.data, core: forgetSwaps(core, history, a.exerciseId, a.now) } } : s;
     case "retest":
-      return core && !active ? { ...s, data: { ...s.data, core: retest(core, a.exerciseId) } } : s;
+      return core && !active ? { ...s, data: { ...s.data, core: retest(core, a.exerciseId, a.now) } } : s;
+    case "health":
+      return core && !active ? withCore(answerHealth(core, a.answers, a.now)) : s;
+    case "healthAgain":
+      return core && !active ? withCore(askHealthAgain(core)) : s;
+    case "away":
+      return core && !active ? withCore(answerAway(core, a.answer, a.areas, a.now)) : s;
+    case "cleared":
+      return core ? withCore(clearedToTrain(core, a.now)) : s;
     case "regenerate": {
       if (!core || active) return s;
       const next = regenerateToday(core, history, a.now, a.minutes);
@@ -233,13 +249,13 @@ export function reducer(s: AppState, a: Action): AppState {
     case "originalToday":
       return core && !active && core.regenerated ? { ...s, data: { ...s.data, core: originalToday(core) } } : s;
     case "start":
-      if (!core || active || s.mobility) return s;
+      if (!core || active || s.mobility || holdReason(core)) return s;
       return { ...s, data: { ...s.data, active: startSession(core, history, a.now, a.minutes) } };
     case "dismissFinished":
       return { ...s, finished: null };
     case "mobilityStart": {
       const routine = findRoutine(a.routine);
-      if (!core || active || s.mobility || !routine) return s;
+      if (!core || active || s.mobility || !routine || holdReason(core)) return s;
       const plan = routinePlan(core, routine, a.level, trainedFamilies(core, history, a.now));
       if (plan.steps.length === 0) return s;
       return { ...s, mobility: startMobility(plan, { block: a.block, handsFree: handsFreeOn(core) }, a.now), mobilityDone: null };
@@ -320,7 +336,7 @@ export function reducer(s: AppState, a: Action): AppState {
     case "unskipSet":
       return withActive(unskipSet(active, a.slot, a.setIndex));
     case "swap": {
-      const r = swapExercise(active, core, a.slot, a.exerciseId, a.permanent, a.reason, profileFor(core, s.data.history, a.now ?? Date.now()));
+      const r = swapExercise(active, core, a.slot, a.exerciseId, a.permanent, a.reason, profileFor(core, s.data.history, a.now ?? Date.now()), a.now ?? Date.now());
       return { ...s, data: { ...s.data, active: r.active, core: r.core } };
     }
     case "warmup":

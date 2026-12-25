@@ -241,6 +241,9 @@ export interface Exercise {
 
 export type Rir = 0 | 1 | 2 | 3 | 4;
 
+/** How a set felt, in the words the app asks with. Pain is `painFlag`. */
+export type Feel = "easy" | "right" | "hard" | "form";
+
 export interface SetLog {
   exerciseId: string;
   /** Position in the session plan, e.g. "A.squat". */
@@ -250,6 +253,10 @@ export interface SetLog {
   loadKg: number | null;
   reps: number;
   rir: Rir;
+  /** How it felt, or null when it was logged without saying. Missing (older sets, or reps left counted instead): read from `rir`. */
+  feel?: Feel | null;
+  /** Epoch ms when the set was logged. */
+  at?: number;
   painFlag?: boolean;
   /** A set added beyond the plan: it counts like any other, but progression judges the planned sets. */
   extra?: boolean;

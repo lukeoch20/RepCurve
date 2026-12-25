@@ -2,6 +2,7 @@ import { areaName, type ExerciseChange, type Prescription } from "@repcurve/engi
 import { findExercise } from "@repcurve/exercises";
 import { formatLoad } from "@repcurve/shared";
 import type { LoadType, Units } from "@repcurve/shared";
+import { easeBackText } from "./format";
 import type { ActiveSession, SessionRecord } from "./types";
 
 const nameOf = (id: string) => findExercise(id)?.name ?? id;
@@ -42,24 +43,28 @@ function because(change: ExerciseChange, loadType: LoadType): string {
   }
 }
 
+/** Why an easier exercise is standing in for the planned one. */
+export function insteadText(x: NonNullable<Prescription["insteadOf"]>): string {
+  return x.why === "entry"
+    ? `This comes before ${x.name}: same movement, easier to learn. After two good sessions in a row you move on.`
+    : `Your lightest weight is too heavy to start ${x.name} with, so this builds you up to it.`;
+}
+
 /**
  * Where an exercise's prescribed load and reps came from, in a few short lines: a benchmark still
  * to do, or the last session's result and what it changed, then anything adjusting it today
- * (a swap, a deload, a comeback, a recent pain).
+ * (an easier version first, a swap, a deload, a comeback, a recent pain).
  */
 export function whyThisLoad(p: Prescription, active: ActiveSession, history: SessionRecord[], units: Units): string[] {
   const lines: string[] = [];
   const fmt = (kg: number) => formatLoad(kg, p.loadType, units);
   const swap = [...(active.swaps ?? [])].reverse().find((s) => s.slot === p.slot && s.to === p.exerciseId);
   if (swap) lines.push(`Swapped in for ${nameOf(swap.from)} today.`);
+  if (p.insteadOf) lines.push(insteadText(p.insteadOf));
   if (p.benchmarkSet) {
-    // A re-test of an exercise already done starts from its working weight, not a first guess.
-    const doneBefore = history.some((r) => r.sets.some((x) => x.exerciseId === p.exerciseId));
     lines.push(
-      p.loadKg !== null && doneBefore
-        ? `Re-test: ${fmt(p.loadKg)} is your current working weight. Your first set, as many clean reps as you can with about 2 left, resets it.`
-        : p.loadKg !== null
-        ? `Benchmark: ${fmt(p.loadKg)} is a first guess from your body weight, experience and equipment. Your first set, as many clean reps as you can with about 2 left, sets your working weight.`
+      p.loadKg !== null
+        ? `Benchmark: ${fmt(p.loadKg)} is your current working weight. Your first set, as many clean reps as you can with about 2 left, sets the next one.`
         : "Benchmark: your first set, as many clean reps as you can with about 2 left, sets your target from here.",
     );
     return lines;
@@ -67,7 +72,9 @@ export function whyThisLoad(p: Prescription, active: ActiveSession, history: Ses
   const last = lastChangeFor(p.exerciseId, history);
   if (!last) {
     lines.push(
-      p.loadKg !== null
+      p.loadKg !== null && !p.coldStart
+        ? `${fmt(p.loadKg)} is where you are with this one, from what you entered or did before.`
+        : p.loadKg !== null
         ? `First time: ${fmt(p.loadKg)} is a first guess from your body weight, experience and equipment. Change it if it feels off; it adjusts from what you do.`
         : `First time: ${p.targetReps} ${p.loadType === "time" ? "seconds" : "reps"} is a starting point. Change it if it feels off; it adjusts from what you do.`,
     );
@@ -77,13 +84,8 @@ export function whyThisLoad(p: Prescription, active: ActiveSession, history: Ses
     lines.push(because(last.change, p.loadType));
   }
   if (active.plan.deload) lines.push("Deload week: a step lighter and one set fewer while you recover.");
-  else if (active.plan.easeBack) {
-    lines.push(
-      active.plan.easeBack.first
-        ? `Welcome back: about ${Math.round(active.plan.easeBack.cut * 100)}% lighter after the break, where your equipment allows, and one set fewer.`
-        : "Easing back in after the break: the weight stays put and there's one set fewer.",
-    );
-  } else if (active.plan.comeback) lines.push("Welcome back: a step lighter after the break.");
+  else if (active.plan.easeBack) lines.push(`${active.plan.easeBack.first ? "Welcome back. " : "Easing back in. "}${easeBackText(active.plan.easeBack)}`);
+  else if (active.plan.comeback) lines.push("Welcome back: a step lighter after the break.");
   else if (last && p.loadKg !== null && last.change.next.loadKg !== null && Math.abs(p.loadKg - last.change.next.loadKg) > 1e-6) {
     lines.push(`${fmt(p.loadKg)} is the nearest your equipment allows.`);
   }

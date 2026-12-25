@@ -166,7 +166,7 @@ export function Knows(props: { core: Core; history: SessionRecord[]; onClose: ()
                 className="btn small"
                 aria-label={`Re-test ${w.name}`}
                 onClick={() => {
-                  dispatch({ type: "retest", exerciseId: w.exerciseId });
+                  dispatch({ type: "retest", exerciseId: w.exerciseId, now: Date.now() });
                   setMsg(`Next time, ${w.name} starts with a test set.`);
                 }}
               >

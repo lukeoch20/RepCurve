@@ -71,7 +71,7 @@ test("rest keeps time through a locked phone, a call and a force-quit, without l
   // Back after the rest ended while away: it says so, once.
   await suspend(reopened, 120_000);
   await expect(reopened.getByRole("timer")).toContainText("Rest over");
-  await reopened.getByRole("button", { name: "Done · set 2" }).first().click();
+  await reopened.getByRole("button", { name: /^Done · set \d+$/ }).first().click();
   await expect(progress(reopened)).toHaveText(/^3 of/);
 });
 

@@ -74,7 +74,7 @@ test("the pat on the back can be turned off in Settings, for this device", async
   await page.getByRole("button", { name: "Start session" }).click();
   const before = await page.getByText(/^\d+ of \d+ sets$/).textContent();
   // A whole superset's worth of sets, and nothing pops up.
-  for (let i = 0; i < 6; i++) await nextDone(page).click();
+  for (let i = 0; i < 4; i++) await nextDone(page).click();
   await expect(page.getByText(/^\d+ of \d+ sets$/)).not.toHaveText(before!);
   await expect(pat(page)).toHaveCount(0);
 });

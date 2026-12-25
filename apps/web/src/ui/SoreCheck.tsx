@@ -29,10 +29,8 @@ export function SoreCheckCard(props: { core: Core; history: SessionRecord[]; pla
 
   return (
     <section className="card stack" aria-labelledby="sore-q">
-      <div className="stack" style={{ gap: 4 }}>
-        <h2 className="h3" id="sore-q">Still sore from {soreFrom(question.since, now)}?</h2>
-        <p className="meta small">Today works your {list(asked.map((g) => SORE_GROUP_NAME[g].toLowerCase()))} again.</p>
-      </div>
+      <h2 className="h3" id="sore-q">Still sore from {soreFrom(question.since, now)}?</h2>
+      <p className="meta small">Today works your {list(asked.map((g) => SORE_GROUP_NAME[g].toLowerCase()))} again.</p>
       <Seg
         label="How sore"
         value={level}

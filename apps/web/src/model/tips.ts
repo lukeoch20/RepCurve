@@ -73,8 +73,8 @@ export const TIPS = [
   {
     id: "run.effort",
     kind: "lifting",
-    title: "Reps left in the tank",
-    body: "After each set, ask: how many more good reps could I have done? \"2 left\" is the sweet spot: hard, but clean. \"Max\" means you couldn't do another. This is how RepCurve knows when to add weight.",
+    title: "Say how it felt",
+    body: "Right is the sweet spot: hard but clean, with a few good reps left. Easy at the top of the range moves you up. Too hard, or Form broke, brings the next set down a step. If you don't say, nothing changes.",
   },
   {
     id: "run.done",

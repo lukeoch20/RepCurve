@@ -73,12 +73,8 @@ describe.each(fixtures)("program for $name", (fx) => {
     }
   });
 
-  it("week 1 flags benchmark sets on loaded exercises at every level", () => {
-    const w1 = program.sessions.filter((s) => s.week === 1 && s.kind === "strength");
-    const loaded = w1.flatMap((s) => s.supersets.flatMap((ss) => ss.items)).filter((p) => p.loadKg !== null);
-    for (const p of loaded) expect(p.benchmarkSet, p.exerciseId).toBe(true);
-    const w2 = program.sessions.filter((s) => s.week === 2);
-    for (const p of w2.flatMap((s) => s.supersets.flatMap((ss) => ss.items))) expect(p.benchmarkSet).toBe(false);
+  it("plans no benchmark sets: they wait for good sessions (see benchmarkReady)", () => {
+    for (const p of program.sessions.flatMap((s) => s.supersets.flatMap((ss) => ss.items))) expect(p.benchmarkSet, p.exerciseId).toBe(false);
   });
 });
 

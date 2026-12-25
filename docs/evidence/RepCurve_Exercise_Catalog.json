@@ -4,11 +4,11 @@
   "purpose": "Proposed exercise catalog and decision metadata; not a deployed app configuration or clinical rehabilitation protocol.",
   "counts": {
     "current_strength_records": 44,
-    "proposed_additions": 73,
-    "total_strength_records": 117,
-    "selectable_strength_records": 116,
+    "proposed_additions": 78,
+    "total_strength_records": 122,
+    "selectable_strength_records": 121,
     "retired_legacy_records": 1,
-    "P1_additions": 46,
+    "P1_additions": 51,
     "P2_additions": 27,
     "cardio_modalities": 8
   },
@@ -4080,6 +4080,177 @@
       "progression": "same_variant_then_load_or_leverage; optional_branches_not_global_rank",
       "selection_note": "Include for conventional-deadlift goals; not a required hypertrophy or beginner exercise.",
       "evidence_basis": "pattern_and_practical_extrapolation",
+      "direct_trial_references": [],
+      "context_references": [
+        "R01"
+      ],
+      "evidence_scope_note": "References support only the stated pattern or tested variation; no universal superiority or injury-safety claim."
+    },
+    {
+      "id": "supported_staggered_hinge",
+      "name": "Supported staggered hinge",
+      "origin": "proposed",
+      "priority": "P1",
+      "selectable": true,
+      "default_pool": true,
+      "primary_display_group": "Hamstrings",
+      "prime_movers": [
+        "hamstrings",
+        "gluteus_maximus"
+      ],
+      "secondary_movers": [],
+      "stabilizers": [
+        "spinal_erectors",
+        "trunk_muscles"
+      ],
+      "movement_pattern": "hip_hinge",
+      "equipment_options_all_of": [
+        [
+          "standing_space",
+          "stable_hand_support"
+        ]
+      ],
+      "laterality": "unilateral",
+      "rep_count_convention": "per_side",
+      "tracking": "reps_and_leverage",
+      "progression": "same_variant_then_load_or_leverage; optional_branches_not_global_rank",
+      "selection_note": "First step toward the single-leg hinge: no weight, a hand on something solid and the back foot helping with balance. Added with the starting-weight plan v1.0 (2026-12-24); not reviewed by a trainer yet.",
+      "evidence_basis": "practical_movement_coverage",
+      "direct_trial_references": [],
+      "context_references": [
+        "R01"
+      ],
+      "evidence_scope_note": "References support only the stated pattern or tested variation; no universal superiority or injury-safety claim."
+    },
+    {
+      "id": "unloaded_lateral_raise",
+      "name": "Unloaded lateral raise",
+      "origin": "proposed",
+      "priority": "P1",
+      "selectable": true,
+      "default_pool": true,
+      "primary_display_group": "Shoulders",
+      "prime_movers": [
+        "lateral_deltoid"
+      ],
+      "secondary_movers": [],
+      "stabilizers": [
+        "trunk_muscles"
+      ],
+      "movement_pattern": "shoulder_abduction",
+      "equipment_options_all_of": [
+        [
+          "standing_space"
+        ]
+      ],
+      "laterality": "bilateral",
+      "rep_count_convention": "total",
+      "tracking": "reps_and_leverage",
+      "progression": "same_variant_then_load_or_leverage; optional_branches_not_global_rank",
+      "selection_note": "For when the lightest weight owned is still too heavy to raise to the side. Added with the starting-weight plan v1.0 (2026-12-24); not reviewed by a trainer yet.",
+      "evidence_basis": "practical_movement_coverage",
+      "direct_trial_references": [],
+      "context_references": [
+        "R01"
+      ],
+      "evidence_scope_note": "References support only the stated pattern or tested variation; no universal superiority or injury-safety claim."
+    },
+    {
+      "id": "self_resisted_curl",
+      "name": "Self-resisted curl",
+      "origin": "proposed",
+      "priority": "P1",
+      "selectable": true,
+      "default_pool": true,
+      "primary_display_group": "Biceps",
+      "prime_movers": [
+        "elbow_flexors"
+      ],
+      "secondary_movers": [],
+      "stabilizers": [
+        "trunk_muscles"
+      ],
+      "movement_pattern": "elbow_flexion",
+      "equipment_options_all_of": [
+        [
+          "standing_space"
+        ]
+      ],
+      "laterality": "unilateral",
+      "rep_count_convention": "per_side",
+      "tracking": "reps_and_leverage",
+      "progression": "same_variant_then_load_or_leverage; optional_branches_not_global_rank",
+      "selection_note": "The other hand gives the resistance, so it suits any strength and needs no equipment. Added with the starting-weight plan v1.0 (2026-12-24); not reviewed by a trainer yet.",
+      "evidence_basis": "practical_movement_coverage",
+      "direct_trial_references": [],
+      "context_references": [
+        "R01"
+      ],
+      "evidence_scope_note": "References support only the stated pattern or tested variation; no universal superiority or injury-safety claim."
+    },
+    {
+      "id": "unloaded_overhead_press",
+      "name": "Unloaded overhead press",
+      "origin": "proposed",
+      "priority": "P1",
+      "selectable": true,
+      "default_pool": true,
+      "primary_display_group": "Shoulders",
+      "prime_movers": [
+        "anterior_deltoid",
+        "lateral_deltoid"
+      ],
+      "secondary_movers": [
+        "triceps"
+      ],
+      "stabilizers": [
+        "trunk_muscles"
+      ],
+      "movement_pattern": "vertical_push",
+      "equipment_options_all_of": [
+        [
+          "standing_space"
+        ]
+      ],
+      "laterality": "bilateral",
+      "rep_count_convention": "total",
+      "tracking": "reps_and_leverage",
+      "progression": "same_variant_then_load_or_leverage; optional_branches_not_global_rank",
+      "selection_note": "For when the lightest weight owned is still too heavy to press overhead. Added with the starting-weight plan v1.0 (2026-12-24); not reviewed by a trainer yet.",
+      "evidence_basis": "practical_movement_coverage",
+      "direct_trial_references": [],
+      "context_references": [
+        "R01"
+      ],
+      "evidence_scope_note": "References support only the stated pattern or tested variation; no universal superiority or injury-safety claim."
+    },
+    {
+      "id": "wall_triceps_extension",
+      "name": "Wall triceps extension",
+      "origin": "proposed",
+      "priority": "P1",
+      "selectable": true,
+      "default_pool": true,
+      "primary_display_group": "Triceps",
+      "prime_movers": [
+        "triceps"
+      ],
+      "secondary_movers": [],
+      "stabilizers": [
+        "trunk_muscles"
+      ],
+      "movement_pattern": "elbow_extension",
+      "equipment_options_all_of": [
+        [
+          "wall"
+        ]
+      ],
+      "laterality": "bilateral",
+      "rep_count_convention": "total",
+      "tracking": "reps_and_leverage",
+      "progression": "same_variant_then_load_or_leverage; optional_branches_not_global_rank",
+      "selection_note": "For when the lightest weight owned is still too heavy for the triceps. Feet closer to the wall makes it easier. Added with the starting-weight plan v1.0 (2026-12-24); not reviewed by a trainer yet.",
+      "evidence_basis": "practical_movement_coverage",
       "direct_trial_references": [],
       "context_references": [
         "R01"

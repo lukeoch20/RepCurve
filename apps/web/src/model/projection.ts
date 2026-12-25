@@ -1,10 +1,10 @@
-import { generateProgram, initialTrainingState, project, type LiftObservation, type Program, type Projection } from "@repcurve/engine";
+import { applyState, generateProgram, initialTrainingState, project, type LiftObservation, type Prescription, type Program, type Projection, type SessionPlan } from "@repcurve/engine";
 import { findExercise } from "@repcurve/exercises";
 import { e1RM } from "@repcurve/shared";
 import type { Equipment, Profile } from "@repcurve/shared";
-import { currentProgram } from "./plan";
+import { contextFor, currentProgram, startingState } from "./plan";
 import { plannedBetween, scheduleOf } from "./schedule";
-import { DEFAULT_SETTINGS, type Core, type SessionRecord, type Settings } from "./types";
+import { DEFAULT_SETTINGS, type Core, type RecentWeight, type SessionRecord, type Settings } from "./types";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -29,6 +29,19 @@ export function previewProgram(profile: Profile, equipment: Equipment, settings:
     { profile, equipment },
     { weeks: 2, createdAt: "preview", restSec: settings.restSec, transitionSec: settings.transitionSec, ...(logged > 0 ? { state: { ...initialTrainingState(), strengthSessionsLogged: logged } } : {}) },
   );
+}
+
+/** The first strength session of a new programme as it will be done, with any easier versions, first-time sets and recent weight. */
+export function previewFirstSession(program: Program, profile: Profile, equipment: Equipment, recent?: RecentWeight): SessionPlan | undefined {
+  const first = program.sessions.find((s) => s.kind === "strength");
+  return first && applyState(first, startingState(profile, equipment, recent), contextFor({ profile, equipment }));
+}
+
+/** Weighted exercises in the first weeks of a programme: the ones worth knowing a recent weight for. */
+export function weightedExercises(program: Program): Prescription[] {
+  const out = new Map<string, Prescription>();
+  for (const s of program.sessions) for (const p of s.supersets.flatMap((ss) => ss.items)) if (p.loadKg !== null && !out.has(p.exerciseId)) out.set(p.exerciseId, p);
+  return [...out.values()];
 }
 
 /** Best estimated 1RM per loaded exercise per session, timed in weeks since the start. */

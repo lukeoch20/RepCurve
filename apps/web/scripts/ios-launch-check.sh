@@ -34,6 +34,8 @@ report="$data/Library/Caches/launch-check.json"
 
 fail() {
   echo "::error::$1"
+  echo "Saved files, to show how far loading got:"
+  ls -lRT "$data/Library/repcurve" || true
   xcrun simctl io "$device" screenshot "$shots/launch-check.png" || true
   exit 1
 }
@@ -44,7 +46,8 @@ opens() {
   xcrun simctl terminate "$device" "$id" 2>/dev/null || true
   rm -f "$report"
   SIMCTL_CHILD_REPCURVE_LAUNCH_CHECK="$2" xcrun simctl launch "$device" "$id"
-  for _ in $(seq 150); do
+  # The first launch after the simulator starts can take minutes on a busy Mac. The app reports by 4.
+  for _ in $(seq 300); do
     if [ -s "$report" ]; then break; fi
     sleep 1
   done

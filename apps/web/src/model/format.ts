@@ -1,5 +1,5 @@
 import { displayLoad, formatLoad } from "@repcurve/shared";
-import type { LoadType, Rir, Units } from "@repcurve/shared";
+import type { Feel, LoadType, Rir, SetLog, Units } from "@repcurve/shared";
 import type { CardioActivity, CardioPlan, SessionPlan } from "@repcurve/engine";
 
 /** Short names for choosing an activity. */
@@ -30,6 +30,26 @@ export const EFFORT_OPTIONS: { rir: Rir; label: string; hint: string }[] = [
   { rir: 1, label: "1 left", hint: "Maybe 1 more" },
   { rir: 0, label: "Max", hint: "Nothing left" },
 ];
+
+/** How a set felt, for people who don't count reps left. */
+export const FEEL_OPTIONS: { feel: Feel; label: string; hint: string }[] = [
+  { feel: "easy", label: "Easy", hint: "You had 4 or more good reps left" },
+  { feel: "right", label: "Right", hint: "Hard but clean, with 1 to 3 good reps left" },
+  { feel: "hard", label: "Too hard", hint: "You couldn't have done another" },
+  { feel: "form", label: "Form broke", hint: "The last reps got sloppy. The next set drops a step" },
+];
+
+/** Reps left that stand for each answer, for strength estimates. */
+export const FEEL_RIR: Record<Feel, Rir> = { easy: 4, right: 2, hard: 0, form: 0 };
+
+const FEEL_SHORT: Record<Feel, string> = { easy: "Easy", right: "Right", hard: "Hard", form: "Form" };
+
+/** How a logged set felt, short enough for a table cell; in reps left for someone who logs those. */
+export function setFeelLabel(s: Pick<SetLog, "feel" | "rir">, repsLeft: boolean): string {
+  if (s.feel === null) return "–";
+  if (s.feel === "form") return FEEL_SHORT.form;
+  return repsLeft || s.feel === undefined ? effortLabel(s.rir) : FEEL_SHORT[s.feel];
+}
 
 export function effortLabel(rir: Rir): string {
   return EFFORT_OPTIONS.find((o) => o.rir === rir)?.label ?? `${rir} left`;
@@ -69,10 +89,13 @@ export function dayLabel(t: number, now: number): string {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-/** What follows an easier session after a long break. */
-export function easeBackLeft(e: NonNullable<SessionPlan["easeBack"]>): string {
-  const after = e.left - 1;
-  const then = e.retest ? "a benchmark set then finds your working weights again" : "then the weights build again from what you lift";
-  if (after === 0) return `This is the last easier session: ${then}.`;
-  return `${after} more easier session${after === 1 ? "" : "s"} after this one: ${then}.`;
+/** What's easier today after a break, and for how long. */
+export function easeBackText(e: NonNullable<SessionPlan["easeBack"]>): string {
+  const fewer = "fewer sets where there were several";
+  const what = !e.first
+    ? `Weights stay where they are, with ${fewer}.`
+    : e.cut > 0
+      ? `Weights are about ${Math.round(e.cut * 100)}% lighter where your equipment allows, with ${fewer}.`
+      : `Same weights, with ${fewer}.`;
+  return `${what} Each exercise is back to normal after ${plural(e.left, "good session")}.`;
 }

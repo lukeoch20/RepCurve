@@ -6,14 +6,13 @@ import {
   PROMOTION_SESSIONS,
   SORE_GROUP_NAME,
   volumeTarget,
-  BENCHMARK_MIN_AGE,
   type ExerciseChange,
 } from "@repcurve/engine";
 import { findExercise } from "@repcurve/exercises";
 import { loadUnitsFor, type Muscle, type TrainingLevel } from "@repcurve/shared";
 import { loadText, plural } from "./format";
 import { contextFor, currentProgram } from "./plan";
-import { profileFor } from "./profile";
+import { canRetest, profileFor } from "./profile";
 import type { Core, SessionRecord } from "./types";
 
 /** Everything the "What RepCurve knows" screen shows, in plain words, with what each line can undo. */
@@ -126,14 +125,14 @@ export function whatRepCurveKnows(core: Core, history: SessionRecord[], now: num
       const e = findExercise(p.exerciseId)!;
       const reps = e.loadType === "time" ? `${p.targetReps} s` : `${p.targetReps} reps`;
       const load = p.loadKg !== null ? `${loadText(p.loadKg, e.loadType, units)} × ` : "";
-      const isRetesting = retesting.has(p.exerciseId) || p.retest === true;
+      const isRetesting = retesting.has(p.exerciseId);
       return {
         exerciseId: p.exerciseId,
         name: e.name,
         now: `${load}${reps}${e.unilateral ? " per side" : ""} · range ${p.repRange[0]}–${p.repRange[1]}`,
         trend: isRetesting ? "Re-testing on your next full session" : (TREND[lastChange.get(p.exerciseId)?.action ?? "hold"] ?? "Holding steady"),
         retesting: isRetesting,
-        canRetest: e.loadType !== "time" && !isRetesting && core.profile.age >= BENCHMARK_MIN_AGE,
+        canRetest: !isRetesting && canRetest(core, p.exerciseId, now),
       };
     });
 

@@ -15,7 +15,7 @@ test("a set can be added to an exercise, logged like the others, and taken back 
   await block.getByRole("button", { name: `Add a set of ${name}` }).click();
   await expect(setsDone(page)).toHaveText(`0 of ${before + 1} sets`);
   await expect(block.locator(".set")).toHaveCount(planned + 1);
-  await expect(block.locator(".block-target").first()).toContainText(`${planned} sets + 1 added`);
+  await expect(block.locator(".block-target").first()).toContainText(`${planned} set${planned === 1 ? "" : "s"} + 1 added`);
 
   // Not logged yet: it can go again.
   await block.getByRole("button", { name: `Remove set ${planned + 1}` }).click();
@@ -38,8 +38,8 @@ test("each exercise says why it has this weight", async ({ page }) => {
   await expect(why).toHaveAttribute("aria-expanded", "false");
   await why.click();
   await expect(why).toHaveAttribute("aria-expanded", "true");
-  // Week one starts with a benchmark set.
-  await expect(block.locator(".why-panel")).toContainText("Benchmark");
+  // Nothing is known yet: week one starts from a cautious guess.
+  await expect(block.locator(".why-panel")).toContainText("First time");
   await why.click();
   await expect(block.locator(".why-panel")).toHaveCount(0);
 });
