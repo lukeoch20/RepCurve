@@ -25,6 +25,8 @@ export interface PlanOptions {
   intervalSessions?: number;
   /** Cardio without intervals (health questions not answered yet). */
   steadyOnly?: boolean;
+  /** First cardio after two weeks or more without any: one steady, easy session. */
+  cardioEaseBack?: boolean;
   /** The cardio activity the user prefers, used whenever the equipment and format allow it. */
   cardioActivity?: CardioActivity;
   /**
@@ -185,6 +187,7 @@ export function planSessionWith(ctx: EngineContext, index: number, opts: PlanOpt
       ...(opts.lastCardioEffort !== undefined ? { lastEffort: opts.lastCardioEffort } : {}),
       ...(opts.intervalSessions !== undefined ? { intervalSessions: opts.intervalSessions } : {}),
       ...(opts.steadyOnly ? { steadyOnly: true } : {}),
+      ...(opts.cardioEaseBack ? { easeBack: true } : {}),
       ...(opts.cardioActivity ? { activity: opts.cardioActivity } : {}),
     });
   }

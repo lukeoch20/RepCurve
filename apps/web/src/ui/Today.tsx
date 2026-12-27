@@ -56,7 +56,7 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
   // Safari can clear a website's data after a week without a visit; a Home Screen app keeps it.
   const remindInstall = storage === "device" && isIOS() && canSuggestInstall() && history.some((r) => !r.skipped);
   const remindBackup = backupDue(storage, history.filter((r) => !r.skipped).map((r) => r.finishedAt), now);
-  const { week, slots } = useMemo(() => weekSlots(core, history), [core, history]);
+  const { week, slots } = useMemo(() => weekSlots(core, history, hour * 3_600_000), [core, history, hour]);
   const last = [...history].reverse().find((r) => !r.skipped);
   // Days since the last session, once it's been a week or more: coming back gets a warm welcome and a badge.
   const away = last && now - last.finishedAt >= RETURN_GAP_DAYS * DAY_MS ? Math.floor((now - last.finishedAt) / DAY_MS) : null;
@@ -119,7 +119,13 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
         <div className="banner good">
           <b>Welcome back</b>
           {plan.easeBack ? `It's been ${plural(Math.floor(away / 7), "week")}. ${easeBackText(plan.easeBack)} ` : plan.comeback ? "It's been a couple of weeks, so today eases you back in. " : `It's been ${away} days. `}
+          {plan.cardio?.easeBack ? "Today is steady cardio at an easy effort, with nothing hard in it. " : ""}
           Coming back after a break is the habit that matters most{returnBadge ? `, and finishing today earns the ${returnBadge} badge` : ""}.
+        </div>
+      ) : plan.cardio?.easeBack ? (
+        <div className="banner info">
+          <b>Easing back into cardio</b>
+          It's been a couple of weeks or more since your last cardio, so today is steady at an easy effort, with nothing hard in it.
         </div>
       ) : null}
       {plan.kind === "cardio" && (plan.cardio?.options?.length ?? 0) > 1 ? (

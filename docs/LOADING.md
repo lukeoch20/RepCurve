@@ -54,6 +54,8 @@ Days since the last strength session. After illness, injury or surgery it's gent
 | 182–364 | 70% (65% at 65+) | 50% | 4 |
 | 365+ | lower of a fresh estimate and 60% (55% at 65+) | 50% | 4 |
 
+Cardio: after 14 days or more without any, the first session is steady at effort 5/10 or below, with no intervals and no strong finish (`cardioReturn`, `CARDIO_RETURN_EFFORT`). Strength done in between doesn't count. The next one carries on as planned. A judgement call (J).
+
 ## Moving up and down
 
 Checked top to bottom.

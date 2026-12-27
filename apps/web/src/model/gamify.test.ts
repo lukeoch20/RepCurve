@@ -38,6 +38,8 @@ describe("weight in everyday objects", () => {
   it("compares with the biggest object that fits, in halves", () => {
     expect(equivalent(lbToKg(5))).toBeNull();
     expect(equivalent(lbToKg(1_050))).toBe("about a grand piano");
+    expect(equivalent(lbToKg(1_200))).toBe("about a grand piano");
+    expect(equivalent(lbToKg(1_300))).toBe("about 1.5 grand pianos");
     expect(equivalent(lbToKg(2_500))).toBe("about 2.5 grand pianos");
     expect(equivalent(lbToKg(13_500))).toBe("about an African elephant");
   });

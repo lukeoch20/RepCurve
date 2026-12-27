@@ -85,6 +85,9 @@ export function benchmarkGate(age: number): { sessions: number; days: number } |
 /** Days off after which training eases back in. */
 export const COMEBACK_DAYS = 14;
 
+/** Hardest effort (1–10) in the first cardio session after COMEBACK_DAYS without any. */
+export const CARDIO_RETURN_EFFORT = 5;
+
 /** How training resumes after a break (rules 17 to 24). */
 export interface ReturnPlan {
   /** Share taken off working weights, once. */

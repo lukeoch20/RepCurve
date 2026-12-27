@@ -128,3 +128,24 @@ describe("cardio activities are separate from the format", () => {
     expect(buildCardioSession(input({ equipment: gymish, week: 3, activity: "jump_rope" })).cardio!.activity).toBe("walking");
   });
 });
+
+describe("the first cardio after two weeks or more without any", () => {
+  const all = [15, 20, 30, 45].flatMap((minutes) => [1, 2, 3, 8, 12].flatMap((week) => [1, 2].flatMap((cardioPerWeek) => [0, 1].map((cardioIndex) => ({ minutes, week, cardioPerWeek, cardioIndex })))));
+
+  it("is steady at effort 5 or below, with no strong finish, whatever was due and however easy the last one felt", () => {
+    for (const over of all) {
+      for (const lastEffort of [undefined, 3, 6, 10]) {
+        const s = buildCardioSession(input({ ...over, easeBack: true, ...(lastEffort ? { lastEffort } : {}) }));
+        expect(s.cardio!.style).not.toBe("intervals");
+        expect(Math.max(...s.cardio!.segments.map((x) => x.effort)), JSON.stringify({ ...over, lastEffort })).toBeLessThanOrEqual(5);
+        expect(minutes(s)).toBe(over.minutes);
+        expect(s.cardio!.easeBack).toBe(true);
+      }
+    }
+  });
+
+  it("keeps the most someone starting out at 65 or over is asked for at 5 too", () => {
+    const s = buildCardioSession(input({ easeBack: true, week: 12, intervalSessions: 20, profile: { ...referenceProfile, age: 70, trainingHistory: "never" } }));
+    for (const x of s.cardio!.segments) expect(Math.max(x.effort, x.maxEffort ?? 0)).toBeLessThanOrEqual(5);
+  });
+});
