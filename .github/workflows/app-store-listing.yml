@@ -1,0 +1,80 @@
+name: App Store listing
+
+# Fills in RepCurve's App Store Connect listing through Apple's API: text, URLs, category, age
+# rating, review notes, screenshots and the build, and can submit it for review. Runs on Linux in
+# about a minute, so it never waits for a Mac. Everything comes from docs/app-store/ (see
+# docs/app-store/asc-listing.mjs). The App Privacy answers can't be set through the API.
+#
+# Run it from the Actions tab (works on a phone: Actions → App Store listing → Run workflow).
+# Uses the same secrets as ios.yml: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Build number to attach, or "latest" for the newest processed 1.0 build
+        default: latest
+      submit:
+        description: Submit for review after filling everything in
+        type: boolean
+        default: false
+      release:
+        description: When to go live once Apple approves
+        type: choice
+        options: [AFTER_APPROVAL, MANUAL]
+        default: AFTER_APPROVAL
+      dry_run:
+        description: Only read and report; change nothing
+        type: boolean
+        default: false
+      contact_first:
+        description: Review contact first name (left as is when empty)
+        required: false
+      contact_last:
+        description: Review contact last name (left as is when empty)
+        required: false
+      contact_phone:
+        description: Review contact phone, with country code (left as is when empty)
+        required: false
+      contact_email:
+        description: Review contact email (left as is when empty)
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-listing
+  cancel-in-progress: false
+
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Hide the review contact from the log
+        env:
+          A: ${{ inputs.contact_first }}
+          B: ${{ inputs.contact_last }}
+          C: ${{ inputs.contact_phone }}
+          D: ${{ inputs.contact_email }}
+        run: |
+          for v in "$A" "$B" "$C" "$D"; do [ -n "$v" ] && echo "::add-mask::$v"; done; true
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Fill in App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUILD: ${{ inputs.build }}
+          SUBMIT: ${{ inputs.submit }}
+          RELEASE: ${{ inputs.release }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          CONTACT_FIRST: ${{ inputs.contact_first }}
+          CONTACT_LAST: ${{ inputs.contact_last }}
+          CONTACT_PHONE: ${{ inputs.contact_phone }}
+          CONTACT_EMAIL: ${{ inputs.contact_email }}
+        run: node docs/app-store/asc-listing.mjs

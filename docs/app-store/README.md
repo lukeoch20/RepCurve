@@ -1,7 +1,7 @@
 # App Store submission kit
 
 Everything App Store Connect asks for, ready to paste, for RepCurve 1.0 on iPhone. Nothing here
-has been submitted to Apple. Work through it top to bottom on the Mac.
+has been submitted to Apple. Work through it top to bottom in App Store Connect (a browser is enough; no Mac or Xcode needed).
 
 **Launch decisions (Luke, 20 Dec 2026):** the app is **free** with no subscription, published as
 an individual (no company), **available in the United States only**, and the "not medical advice"
@@ -16,7 +16,7 @@ disclaimer is front and center: the first lines of the description, and in the a
 | 5. Answer the age rating questions | App Information → Age Rating | [age-rating.md](age-rating.md) |
 | 6. Upload screenshots (6.9" iPhone, 1320 × 2868) | Version page → iPhone | [screenshots/](screenshots) |
 | 7. Paste review notes | Version page → App Review Information | [review-notes.md](review-notes.md) |
-| 8. Archive in Xcode, upload and add the build | Xcode → Product → Archive | [../ios.md](../ios.md) |
+| 8. Add the build: the iOS release workflow uploads one from every push to `main` (build number = run number); pick the newest processed one | Version page → Build | [../ios.md](../ios.md) |
 
 ## Public pages
 
@@ -42,6 +42,5 @@ The build must match what the listing declares. Check these every release:
   Apple's crash reporting sharing in TestFlight, that's Apple's collection, not the app's.
 - **Backups:** made only when the person exports one, to a place they pick.
 - **Health:** off by default; usage strings are in Info.plist; Health data is never sent anywhere.
-- **Privacy report:** in Xcode, Organizer → the archive → right-click → Generate Privacy Report.
-  It should list only Capacitor's manifests and RepCurve's (File Timestamp, C617.1), with no
+- **Privacy report:** the release workflow's "List the privacy manifests in the build" step should list only Capacitor's manifests and RepCurve's (File Timestamp, C617.1), with no
   collected data types.
