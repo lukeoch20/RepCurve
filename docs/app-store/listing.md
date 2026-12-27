@@ -30,7 +30,7 @@ in `ios/App/App/Info.plist`), which is fine as long as it stays close to the sto
 >
 > RepCurve builds a strength plan around you, then coaches you through every set. Free, with no account and no ads.
 >
-> Tell it your age, experience, goal, how many days and minutes you have, and what equipment you can use, at home or at the gym. RepCurve picks each exercise, weight and rep target, and adjusts the next session from how this one felt.
+> Tell it your age, experience, goal, how many days and minutes you have, and what equipment you can use, at home or at the gym. RepCurve picks each exercise, weight and rep target, starting gently and rounding down to the weights you own, and adjusts the next session from how this one felt.
 >
 > PLANS THAT FIT YOUR LIFE
 > • 10 to 60 minutes, 2 to 6 days a week
@@ -40,7 +40,8 @@ in `ios/App/App/Info.plist`), which is fine as long as it stays close to the sto
 >
 > COACHING IN EVERY SET
 > • Pre-filled weight and reps; one tap to log a set
-> • Tell it how many reps you had left, and it picks the next weight
+> • Say how each set felt (Easy, Right, Too hard or Form broke) and the next weight follows. Experienced lifters can count reps left instead
+> • First-time lifters start with fewer sets, and coming back after a break starts lighter
 > • Rest timers with haptics, and a notification when rest is over with your phone locked
 > • Swap any exercise for one your equipment allows, and see how to do it
 > • Flag pain on a set and RepCurve works around it next time
@@ -66,9 +67,9 @@ isn't claimed because the RestTimerWidget target isn't in the build yet; add the
 
 **Privacy Policy URL:** https://lukeoch20.github.io/RepCurve/privacy.html
 
-**Copyright:** `2026 Luke` (use your legal name or business name as it appears on your developer account)
+**Copyright:** `2026 John Lucas Och`
 
-**Version:** 1.0 · **Build:** from Xcode (CURRENT_PROJECT_VERSION)
+**Version:** 1.0 · **Build:** the newest build the iOS release workflow uploaded from `main` (build number = workflow run number)
 
 **Screenshots:** `screenshots/01-today.png` … `04-plan.png`, 1320 × 2868 (6.9" iPhone). App Store
 Connect scales them for smaller iPhones. iPad screenshots aren't needed: the app is iPhone only.
