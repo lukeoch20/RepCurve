@@ -9,6 +9,9 @@ name: App Store listing
 # Uses the same secrets as ios.yml: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8.
 
 on:
+  # TEMPORARY: read-only check from this branch; not for merging.
+  push:
+    branches: [claude/project-thread-r71c1u]
   workflow_dispatch:
     inputs:
       build:
@@ -72,7 +75,7 @@ jobs:
           BUILD: ${{ inputs.build }}
           SUBMIT: ${{ inputs.submit }}
           RELEASE: ${{ inputs.release }}
-          DRY_RUN: ${{ inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name == 'push' || inputs.dry_run }}
           CONTACT_FIRST: ${{ inputs.contact_first }}
           CONTACT_LAST: ${{ inputs.contact_last }}
           CONTACT_PHONE: ${{ inputs.contact_phone }}
