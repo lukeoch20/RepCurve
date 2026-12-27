@@ -31,6 +31,9 @@ export {
   freshProgress,
   ladderNeighbour,
   convertLoad,
+  feelOf,
+  benchmarkAllowed,
+  progressFromRecent,
 } from "./progression.js";
 export type { ExerciseProgress, ProgressionAction, ProgressionResult } from "./progression.js";
 export {
@@ -45,7 +48,7 @@ export {
   alternativesFor,
   type SwapReason,
   swapPrescription,
-  COMEBACK_DAYS,
+  beginReturn,
   STRAIN_THRESHOLD,
   STRAINED_SESSIONS_FOR_DELOAD,
   SCHEDULED_DELOAD_WEEKS,
@@ -56,7 +59,7 @@ export { adviseNextSet } from "./advice.js";
 export type { SetAdvice } from "./advice.js";
 export { weeklyVolume, hardSets, MUSCLES, ceilingVolume, weeklyDeltHeads, deltHeadSets, isDeltRaise, DELT_HEADS } from "./volume.js";
 export type { DeltHead } from "./volume.js";
-export { BENCHMARK_MIN_AGE, benchmarkDelayWeeks, returnPlan } from "./care.js";
+export { ADULT_AGE, COMEBACK_DAYS, firstTimer, gentleCardio, gentleEffort, returnPlan } from "./care.js";
 export type { ReturnPlan } from "./care.js";
 export { startingLoadKg, repRangeFor, isLoaded } from "./loads.js";
 export { TARGET_RIR, defaultTargetReps } from "./prescribe.js";

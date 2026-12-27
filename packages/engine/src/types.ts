@@ -23,6 +23,10 @@ export interface Prescription {
   targetRir: Rir;
   /** First set is "as many good reps as you can, stop with 2 left, cap 20". */
   benchmarkSet: boolean;
+  /** First time on this exercise from an estimated weight: one step up is allowed within the session. */
+  coldStart?: boolean;
+  /** Done in place of this planned exercise: an easier version to learn on, or lighter than the lightest weight owned. */
+  insteadOf?: { id: string; name: string; why: "entry" | "too_heavy" };
   /** It hurt last time: ask how it feels before starting, and offer to skip or swap. */
   painCheck?: boolean;
   /** The recently painful area this exercise loads (e.g. "Shoulder"), when the check-in is for that. */
@@ -62,6 +66,8 @@ export interface CardioSegment {
   intent: CardioIntent;
   /** 1–10 perceived effort. */
   effort: number;
+  /** The hardest it should get, for people building up slowly. */
+  maxEffort?: number;
   note?: string;
 }
 
@@ -103,16 +109,18 @@ export interface SessionPlan {
   /** Why a deload session is lighter: recent grinds, or a planned light week. Set only when `deload` is. */
   deloadReason?: "strain" | "scheduled";
   comeback: boolean;
-  /** The easier weeks after a break of four weeks or more. Set only when `comeback` is. */
+  /** Coming back after a break. Set only when `comeback` is. */
   easeBack?: {
-    /** The first session back, whose loads are cut; later ones build on what was lifted then. */
+    /** The first session back, when weights come down once. */
     first: boolean;
+    /** Days away, on the first session back. */
+    days?: number;
+    /** The break was for illness, injury or surgery. On the first session back. */
+    medical?: boolean;
     /** Share taken off working weights. */
     cut: number;
-    /** Easier sessions left, this one included. */
+    /** Most good sessions any of today's exercises still needs at reduced sets, this one included. */
     left: number;
-    /** A new benchmark follows the easier sessions. */
-    retest: boolean;
   };
   /** Plain-language notes about compromises in this session, e.g. settings that leave little room. */
   notes?: string[];

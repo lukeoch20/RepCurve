@@ -253,7 +253,7 @@ export function swapSticks(profile: TrainingProfile, exerciseId: string, reason:
 export function resetWorkingWeight(state: TrainingState, exerciseId: string): TrainingState {
   const p = state.exercises[exerciseId];
   if (!p) return state;
-  return { ...state, exercises: { ...state.exercises, [exerciseId]: { ...p, calibrated: false, stalls: 0, topStreak: 0 } } };
+  return { ...state, exercises: { ...state.exercises, [exerciseId]: { ...p, calibrated: false, easyStreak: 0, rightStreak: 0 } } };
 }
 
 /**

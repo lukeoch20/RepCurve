@@ -3,9 +3,9 @@ import { loadUnitsFor } from "@repcurve/shared";
 import type { Equipment, Exercise, Muscle, Pattern, Profile, Split, TrainingLevel } from "@repcurve/shared";
 import { deltHeadCeiling, deltHeadTarget, volumeCeiling, volumeTarget } from "./level.js";
 import { DELT_HEADS, MUSCLES, deltHeadSets, emptyVolume, isDeltRaise, type DeltHead } from "./volume.js";
-import { repRangeFor, startingLoadKg, startingTargetReps } from "./loads.js";
+import { repRangeFor, startingLoadKg, startingPoint, startingTargetReps } from "./loads.js";
 import { pickExercise } from "./pool.js";
-import { TARGET_RIR, buildPrescription, defaultTargetReps } from "./prescribe.js";
+import { TARGET_RIR, buildPrescription } from "./prescribe.js";
 import {
   RAMP_SET_SEC,
   TRANSITION_SEC,
@@ -218,7 +218,6 @@ export interface StrengthSessionInput {
   restSec?: number;
   /** Seconds between exercises within a round. Defaults to TRANSITION_SEC. */
   transitionSec?: number;
-  benchmark: boolean;
   e1rmByExercise: Record<string, number>;
   /**
    * Hard sets per muscle the rest of the week already has. The session fills toward the muscles
@@ -254,13 +253,13 @@ interface Chosen {
 
 function choose(exercise: Exercise, slot: string, input: StrengthSessionInput, alternateOf?: string): Chosen {
   const repRange = repRangeFor(exercise, input.level);
-  const targetReps = input.e1rmByExercise[exercise.id] ? startingTargetReps(repRange) : defaultTargetReps(repRange, exercise.loadType);
+  const targetReps = input.e1rmByExercise[exercise.id] ? startingTargetReps(repRange) : startingPoint(exercise, input.profile, input.equipment, input.level, repRange).targetReps;
   return { exercise, repRange, targetReps, slot, ...(alternateOf ? { alternateOf } : {}) };
 }
 
 const timed = (c: Chosen) => ({ exercise: c.exercise, repRange: c.repRange, reps: c.targetReps });
 
-function prescribe(c: Chosen, input: StrengthSessionInput, sets: number, benchmark: boolean): Prescription {
+function prescribe(c: Chosen, input: StrengthSessionInput, sets: number): Prescription {
   const e1rm = input.e1rmByExercise[c.exercise.id];
   const loadKg = startingLoadKg(c.exercise, input.profile, input.equipment, input.level, c.repRange, TARGET_RIR, e1rm);
   const targetReps = c.targetReps;
@@ -271,7 +270,7 @@ function prescribe(c: Chosen, input: StrengthSessionInput, sets: number, benchma
     repRange: c.repRange,
     targetReps,
     loadKg,
-    benchmarkSet: benchmark && c.exercise.loadType !== "time" && !e1rm,
+    benchmarkSet: false,
     units: loadUnitsFor(input.profile, input.equipment),
   });
   if (c.alternateOf) p.alternateOf = c.alternateOf;
@@ -517,7 +516,7 @@ export function buildStrengthSession(input: StrengthSessionInput): SessionPlan {
       used.add(core.id);
       const c = choose(core, `${variant.key}.core`, input);
       const sets = finisherSets(core, c.repRange, budget, c.targetReps);
-      finisher = prescribe(c, input, sets, false);
+      finisher = prescribe(c, input, sets);
       finisherSec = finisherSeconds(core, c.repRange, sets, c.targetReps);
     }
   }
@@ -581,7 +580,7 @@ export function buildStrengthSession(input: StrengthSessionInput): SessionPlan {
     supersets.push({
       label: String.fromCharCode("A".charCodeAt(0) + supersets.length),
       rounds,
-      items: chosen.map((c) => prescribe(c, input, rounds, input.benchmark)),
+      items: chosen.map((c) => prescribe(c, input, rounds)),
       transitionSec,
       restSec,
       estimatedSec: 0,

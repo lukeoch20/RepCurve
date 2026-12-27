@@ -1,9 +1,11 @@
 import { getExercise } from "@repcurve/exercises";
 import { e1RM, formatLoad, nextOwnedLoad, prevOwnedLoad, repsAtLoad } from "@repcurve/shared";
 import type { SetLog } from "@repcurve/shared";
+import { MAX_OVER } from "./care.js";
 import type { EngineContext } from "./context.js";
+import { easierVersion, feelOf } from "./progression.js";
 import { isLoaded } from "./loads.js";
-import { clamp, maxRepsFor } from "./prescribe.js";
+import { clamp } from "./prescribe.js";
 import type { Prescription } from "./types.js";
 
 export interface SetAdvice {
@@ -16,8 +18,9 @@ export interface SetAdvice {
 }
 
 /**
- * In-workout coaching after each logged set: keep going, change the dumbbell,
- * or stop. Benchmark sets recalibrate the remaining sets straight away.
+ * In-workout coaching after each logged set: keep going, a step lighter straight away, or stop. The
+ * weight only goes up within a session once, the first time an exercise is done from an estimated
+ * weight and by no more than a quarter; every other increase waits for the next session.
  */
 export function adviseNextSet(p: Prescription, done: SetLog[], ctx: EngineContext): SetAdvice {
   const sets = done.filter((s) => s.exerciseId === p.exerciseId).sort((a, b) => a.setIndex - b.setIndex);
@@ -38,51 +41,40 @@ export function adviseNextSet(p: Prescription, done: SetLog[], ctx: EngineContex
   const rirT = p.targetRir;
   const fmt = (w: number) => formatLoad(w, e.loadType, units);
   const unit = e.loadType === "time" ? "seconds" : "reps";
-  const cap = maxRepsFor(e);
   const owned = ctx.loadsFor(e);
+
+  const feel = feelOf(last);
+  const tooHard = feel === "form" ? "Your form went." : feel === "hard" ? "That was too hard." : last.reps < lo ? `That's under ${lo} ${unit}.` : null;
+  const bench = p.benchmarkSet && sets.length === 1;
 
   if (isLoaded(e) && last.loadKg !== null) {
     const e1 = e1RM(last.loadKg, last.reps, last.rir);
-    const fit = (w: number) => repsAtLoad(e1, w) - rirT;
-    if (p.benchmarkSet && sets.length === 1) {
-      let chosen: number | null = null;
-      for (const w of owned) if (fit(w) >= lo) chosen = w;
-      const load = chosen ?? owned[0] ?? last.loadKg;
-      const target = clamp(fit(load), lo, hi);
-      if (Math.abs(load - last.loadKg) < 1e-6) {
-        return { loadKg: load, targetReps: target, tone: "good", message: `Benchmark logged. Stay at ${fmt(load)} and aim for ${target} reps.` };
-      }
-      return { loadKg: load, targetReps: target, tone: "adjust", message: `Benchmark logged. Use ${fmt(load)} for the rest and aim for ${target} reps.` };
-    }
-    if (last.reps < lo && last.rir <= 1) {
+    const fit = (w: number) => clamp(repsAtLoad(e1, w) - rirT, lo, hi);
+    const same = { loadKg: last.loadKg, tone: "good" as const };
+    if (tooHard) {
       const prev = prevOwnedLoad(last.loadKg, owned);
-      if (prev !== null) {
-        return { loadKg: prev, targetReps: clamp(fit(prev), lo, hi), tone: "adjust", message: `That was a grind. Drop to ${fmt(prev)} for the next set.` };
-      }
-      return { loadKg: last.loadKg, targetReps: Math.max(1, last.reps), tone: "adjust", message: "That was a grind. Same weight, and fewer reps is fine. Keep the form clean." };
+      if (prev !== null) return { loadKg: prev, targetReps: fit(prev), tone: "adjust", message: `${tooHard} Drop to ${fmt(prev)} for the next set.` };
+      return { ...same, targetReps: Math.max(1, Math.min(last.reps, lo)), tone: "adjust", message: nothingLighter(tooHard, easierVersion(e, ctx)?.name) };
     }
-    if (last.rir >= 4 && last.reps >= hi) {
-      const up = nextOwnedLoad(last.loadKg, owned);
-      if (up !== null && fit(up) >= lo) {
-        return { loadKg: up, targetReps: clamp(fit(up), lo, hi), tone: "adjust", message: `Too easy. Try ${fmt(up)} next set.` };
-      }
-      return { loadKg: last.loadKg, targetReps: Math.min(cap, last.reps + 2), tone: "good", message: "Easy one. Add a couple of reps or slow the lowering down." };
+    if (bench) return { ...same, targetReps: fit(last.loadKg), message: `Benchmark logged. Stay at ${fmt(last.loadKg)} today; your next session uses the new working weight.` };
+    const up = nextOwnedLoad(last.loadKg, owned);
+    const first = sets[0]!.loadKg;
+    const raised = first !== null && last.loadKg > first + 1e-6;
+    if (p.coldStart && sets.length < p.sets && !raised && feel === "easy" && last.reps >= hi && up !== null && up <= last.loadKg * MAX_OVER + 1e-6) {
+      return { loadKg: up, targetReps: lo, tone: "adjust", message: `Easy, so the first guess was light. Try ${fmt(up)} for the next set.` };
     }
-    const target = last.rir >= rirT ? clamp(last.reps, lo, hi) : clamp(last.reps - 1, lo, hi);
-    return { loadKg: last.loadKg, targetReps: target, tone: "good", message: "Good set. Same weight next round." };
+    return { ...same, targetReps: clamp(last.reps, lo, hi), message: feel === null ? "Logged. Same again next round." : "Good set. Same weight next round." };
   }
 
-  if (p.benchmarkSet && sets.length === 1) {
+  if (tooHard) return { loadKg: null, targetReps: Math.max(1, Math.min(last.reps, lo)), tone: "adjust", message: nothingLighter(tooHard, easierVersion(e, ctx)?.name) };
+  if (bench) {
     const target = clamp(last.reps + last.rir - rirT, lo, hi);
     return { loadKg: null, targetReps: target, tone: "good", message: `Benchmark logged. Aim for ${target} ${unit} on the rest.` };
   }
-  if (last.reps < lo && last.rir <= 1) {
-    return { loadKg: null, targetReps: Math.max(1, last.reps), tone: "adjust", message: `Tough one. Fewer ${unit} is fine; keep the form clean.` };
-  }
-  if (last.rir >= 4 && last.reps >= hi) {
-    const step = e.loadType === "time" ? 10 : 2;
-    return { loadKg: null, targetReps: Math.min(cap, last.reps + step), tone: "good", message: `Strong. Add a few ${unit}; next session we'll make it harder.` };
-  }
-  const target = last.rir >= rirT ? clamp(last.reps, lo, hi) : clamp(last.reps - 1, lo, hi);
-  return { loadKg: null, targetReps: target, tone: "good", message: "Good set. Same again next round." };
+  return { loadKg: null, targetReps: clamp(last.reps, lo, hi), tone: "good", message: "Good set. Same again next round." };
+}
+
+/** After a set that was too much with no lighter weight to go to. */
+function nothingLighter(why: string, easier: string | undefined): string {
+  return `${why} There's nothing lighter, so do fewer clean reps, or skip the rest.${easier ? ` Next time you'll do ${easier} instead.` : ""}`;
 }

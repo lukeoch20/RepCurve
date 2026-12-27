@@ -1,58 +1,137 @@
-import type { Profile } from "@repcurve/shared";
+import type { Exercise, Profile, TrainingLevel } from "@repcurve/shared";
 
 /**
- * Extra care with where people start and how they come back after a break. The limits only lower
- * first loads and returns; from there loads follow what the person logs, as for everyone else.
- *
- * The numbers are approved product decisions (2026-12-24), not published figures. [verify]
+ * Where people start and how they come back after a break: the numbers of the starting-weight and
+ * progression plan (docs/LOADING.md, approved 2026-12-24; rule numbers refer to it). Most of the exact
+ * values are product decisions, not published figures. [verify]
  */
+
+const EPS = 1e-9;
 
 /** Body weight counts towards first loads up to this BMI: past it, more weight isn't more strength. */
 export const LOAD_BMI_CAP = 30;
 
-/** The body weight first loads are worked out from. */
+/** The body weight first loads are worked out from (rule 4). */
 export function loadBodyweightKg(p: Pick<Profile, "bodyweightKg" | "heightCm">): number {
   const m = p.heightCm / 100;
   return m > 0 ? Math.min(p.bodyweightKg, LOAD_BMI_CAP * m * m) : p.bodyweightKg;
 }
 
-/** Share of the usual first load for a person's age. */
-export function ageLoadFactor(age: number): number {
-  if (age >= 75) return 0.6;
-  if (age >= 65) return 0.75;
+export const ADULT_AGE = 18;
+
+/** Never trained, or under 18: starts as a first-time lifter on anything without a recorded weight (rules 6 and 8). */
+export const firstTimer = (p: Pick<Profile, "age" | "trainingHistory">): boolean => p.trainingHistory === "never" || p.age < ADULT_AGE;
+
+/** A first-time lifter who starts on the easiest movements: 65 or over, or BMI 35 or more (rule 12). */
+export function needsEasiestEntry(p: Pick<Profile, "age" | "trainingHistory" | "bodyweightKg" | "heightCm">): boolean {
+  const m = p.heightCm / 100;
+  return firstTimer(p) && (p.age >= 65 || (m > 0 && p.bodyweightKg / (m * m) >= 35 - EPS));
+}
+
+type Kind = Pick<Exercise, "pattern" | "family">;
+
+/** Squats, lunges, hinges, deadlifts, bridges and hip thrusts. */
+export const isLowerCompound = (e: Kind): boolean => e.pattern === "squat" || e.pattern === "hinge";
+
+const LOWER_ISOLATION = new Set(["knee_extension", "knee_flexion", "calf", "hip_abduction", "hip_adduction"]);
+const isLowerBody = (e: Kind): boolean => isLowerCompound(e) || LOWER_ISOLATION.has(e.family);
+
+/** Rule 7. */
+export const LEVEL_LOAD_MULTIPLIER: Record<TrainingLevel, number> = { novice: 1, intermediate: 1.2, advanced: 1.4 };
+
+/** Share of the usual first load for a person's training background (rules 6 to 8). */
+export function experienceLoadFactor(p: Pick<Profile, "age" | "trainingHistory">, level: TrainingLevel, e: Kind): number {
+  if (firstTimer(p)) return isLowerCompound(e) ? 0.7 : 0.85;
+  return LEVEL_LOAD_MULTIPLIER[level];
+}
+
+/** Share of the usual first load for a person's age, by the part of the body trained (rule 9). */
+export function ageLoadFactor(age: number, e: Kind): number {
+  if (age >= 75) return isLowerBody(e) ? 0.6 : 0.7;
+  if (age >= 65) return isLowerBody(e) ? 0.7 : 0.8;
   return 1;
 }
 
-/** Under this age there are no benchmark sets (as many reps as possible). */
-export const BENCHMARK_MIN_AGE = 18;
+/** A first weight may be this much over its target when nothing lighter is owned (rules 15 and 16), and one increase this big needs more proof (rule 35). */
+export const MAX_OVER = 1.25;
 
-/** Weeks of training before the first benchmark sets, or null for no benchmark sets at all. */
-export function benchmarkDelayWeeks(age: number): number | null {
-  if (age < BENCHMARK_MIN_AGE) return null;
-  if (age >= 75) return 4;
-  if (age >= 65) return 2;
-  return 0;
+/** Most working sets of an exercise a first-time lifter does, by how often they've done it before (rule 31). */
+export const firstTimeSetCap = (p: Pick<Profile, "age" | "trainingHistory">, timesPerformed: number): number =>
+  firstTimer(p) && timesPerformed < 2 ? timesPerformed + 1 : Infinity;
+
+/**
+ * Most reps a set builds to at the current weight before a step over MAX_OVER. A big jump needs reps in
+ * hand, but not endless ones: arm and shoulder exercises top out at 20 as they always do, presses, rows,
+ * squats and hinges with weights at 15, and two-sided bodyweight ones (push-ups) at 25. One-sided sets
+ * stay in their own range. Judgement calls; see docs/LOADING.md. [verify]
+ */
+export function repsBeforeBigStep(e: Pick<Exercise, "pattern" | "loadType" | "unilateral" | "assisted">, usual: number): number {
+  if (e.unilateral || e.assisted || e.loadType === "time" || e.loadType === "band" || e.pattern === "core") return usual;
+  if (e.pattern === "isolation") return usual;
+  return Math.max(usual, e.loadType === "bodyweight" ? 25 : 15);
 }
 
-/** Someone 65 or over who has never trained: steady cardio first, then gentler intervals. */
-export const gentleCardio = (p: Pick<Profile, "age" | "trainingHistory">): boolean => p.age >= 65 && p.trainingHistory === "never";
-/** Weeks of steady cardio before a gentle starter's first intervals. */
-export const STEADY_CARDIO_WEEKS = 4;
+/** Good sessions in a row on an easier entry version before the planned exercise takes over (rule 13). */
+export const UNLOCK_SESSIONS = 2;
 
-/** How a return after a long break is eased. */
+/** Good sessions, and days since the first, before a benchmark set (rules 37 to 39). Null: never (under 18). */
+export function benchmarkGate(age: number): { sessions: number; days: number } | null {
+  if (age < ADULT_AGE) return null;
+  if (age >= 75) return { sessions: 5, days: 21 };
+  if (age >= 65) return { sessions: 3, days: 14 };
+  return { sessions: 3, days: 7 };
+}
+
+/** Days off after which training eases back in. */
+export const COMEBACK_DAYS = 14;
+
+/** How training resumes after a break (rules 17 to 24). */
 export interface ReturnPlan {
-  /** Share taken off working weights. */
+  /** Share taken off working weights, once. */
   cut: number;
-  /** Weeks of easier sessions, the first one back included. */
-  weeks: number;
-  /** Working weights get a new benchmark set once the easier weeks are done. */
-  retest: boolean;
+  /** Share of the usual sets, or null for one set fewer where there are three or more. */
+  share: number | null;
+  /** Good sessions of each exercise at the reduced sets before it's back to normal. */
+  sessions: number;
+  /** Weights are worked out afresh, never above the cut one. */
+  reestimate: boolean;
 }
 
-/** The plan for a break of this many days, or null under four weeks (see COMEBACK_DAYS for those). */
-export function returnPlan(daysAway: number): ReturnPlan | null {
-  if (daysAway > 26 * 7) return { cut: 0.4, weeks: 2, retest: true };
-  if (daysAway >= 8 * 7) return { cut: 0.2, weeks: 2, retest: false };
-  if (daysAway >= 4 * 7) return { cut: 0.1, weeks: 1, retest: false };
+/** First day of each tier in returnPlan. */
+const TIER_DAYS = [COMEBACK_DAYS, 28, 56, 112, 182, 365];
+
+/**
+ * The plan for a break of this many days, or null under two weeks. After an illness, injury or surgery
+ * (`medical`) it's the next longer tier's, and at least the 8 to 16 week one's: a judgement call. [verify]
+ */
+export function returnPlan(daysAway: number, age: number, medical = false): ReturnPlan | null {
+  if (medical && daysAway >= COMEBACK_DAYS) {
+    const next = TIER_DAYS.find((d) => d > daysAway) ?? daysAway;
+    return returnPlan(Math.max(56, next), age);
+  }
+  const extra = age >= 65 && daysAway >= 112 ? 0.05 : 0;
+  const plan = (cut: number, share: number | null, sessions: number, reestimate = false): ReturnPlan => ({ cut: cut + extra, share, sessions, reestimate });
+  if (daysAway >= 365) return plan(0.4, 0.5, 4, true);
+  if (daysAway >= 182) return plan(0.3, 0.5, 4);
+  if (daysAway >= 112) return plan(0.2, 0.5, 3);
+  if (daysAway >= 56) return plan(0.15, 0.75, 2);
+  if (daysAway >= 28) return plan(0.1, 0.75, 2);
+  if (daysAway >= COMEBACK_DAYS) return plan(0, null, 1);
   return null;
+}
+
+/** Sets while coming back: halves round up, and there's always one (rule 25). */
+export function returnSets(sets: number, share: number | null): number {
+  if (share === null) return sets >= 3 ? sets - 1 : sets;
+  return Math.max(1, Math.floor(sets * share + 0.5 + EPS));
+}
+
+/** Someone 65 or over who has never trained: low-impact cardio, and intervals that build up slowly. */
+export const gentleCardio = (p: Pick<Profile, "age" | "trainingHistory">): boolean => p.age >= 65 && p.trainingHistory === "never";
+
+/** Effort for a gentle starter's cardio, by interval sessions done well so far (rules 42 to 44). */
+export function gentleEffort(intervalsDone: number): { target: number; max: number } {
+  if (intervalsDone < 6) return { target: 4, max: 5 };
+  if (intervalsDone < 12) return { target: 5, max: 6 };
+  return { target: 6, max: 7 };
 }

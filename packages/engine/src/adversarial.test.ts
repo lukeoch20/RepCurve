@@ -646,11 +646,11 @@ describe("6. deload fix", () => {
       return { ...ss, rounds: n, items: ss.items.map((p) => ({ ...p, sets: n })) };
     }),
   });
-  const expectRoundOff = (planned: SessionPlan, applied: SessionPlan, where: string) => {
+  const expectRoundOff = (planned: SessionPlan, applied: SessionPlan, where: string, keepUpTo = 0) => {
     for (const ss of applied.supersets) {
       const before = planned.supersets.find((x) => x.label === ss.label)!;
       expect(before, `${where} ${ss.label}`).toBeDefined();
-      const cap = Math.max(1, before.rounds - 1);
+      const cap = before.rounds <= keepUpTo ? before.rounds : Math.max(1, before.rounds - 1);
       expect(ss.rounds, `${where} ${ss.label}: planned ${before.rounds}`).toBeLessThanOrEqual(cap);
       for (const p of ss.items) expect(p.sets, `${where} ${ss.label} ${p.exerciseId}`).toBeLessThanOrEqual(cap);
     }
@@ -666,20 +666,20 @@ describe("6. deload fix", () => {
             const planned = withRounds(s, pattern);
             const where = `${split} ${minutes}min day ${s.dayIndex + 1} ${pattern.join("/")}`;
             expectRoundOff(planned, applyState(planned, deloadState(), ctx), `${where} deload`);
-            expectRoundOff(planned, applyState(planned, comebackState(), ctx, COMEBACK), `${where} comeback`);
+            expectRoundOff(planned, applyState(planned, comebackState(), ctx, COMEBACK), `${where} comeback`, 2);
           }
         }
       }
     }
   });
 
-  it("every planned session in the sweep loses a round per superset in a deload and a comeback", () => {
+  it("every planned session in the sweep loses a round per superset in a deload, and in a comeback where there are three or more", () => {
     for (const pw of sweep()) {
       if (pw.week !== 2) continue;
       for (const s of strengthOf(pw.sessions)) {
         const where = `${pw.scenario.label} day ${s.dayIndex + 1}`;
         expectRoundOff(s, applyState(s, deloadState(), pw.ctx), `${where} deload`);
-        expectRoundOff(s, applyState(s, comebackState(), pw.ctx, COMEBACK), `${where} comeback`);
+        expectRoundOff(s, applyState(s, comebackState(), pw.ctx, COMEBACK), `${where} comeback`, 2);
       }
     }
   });
@@ -831,58 +831,6 @@ describe("8. level progression", () => {
 });
 
 // =============================================================================================
-// 9. Fast start
-// =============================================================================================
-
-describe("9. fast start", () => {
-  const novice = contextMod.makeContext({ ...referenceProfile, trainingHistory: "never" }, adjustableEquipment);
-  const intermediate = contextMod.makeContext({ ...referenceProfile, trainingHistory: "regular" }, adjustableEquipment);
-  const MOVES = ["load_up", "ladder_up", "widen_range"];
-  const goblet = (ctx: EngineContext, timesPerformed: number): ExerciseProgress => ({
-    ...freshProgress(getExercise("goblet_squat"), ctx),
-    loadKg: lbToKg(20),
-    repRange: [8, 15],
-    targetReps: 15,
-    timesPerformed,
-    calibrated: true,
-  });
-  const topSets = (id: string, loadKg: number | null, hi: number, rir: Rir) => logSets(id, loadKg, [hi, hi, hi], rir);
-
-  it("a novice's first sessions move on after one session at the top of the range", () => {
-    for (const t of [0, 1, 5]) {
-      for (const rir of [2, 3] as Rir[]) {
-        const r = progressExercise(goblet(novice, t), topSets("goblet_squat", lbToKg(20), 15, rir), novice);
-        expect(MOVES, `timesPerformed ${t} rir ${rir}: ${r.action}`).toContain(r.action);
-      }
-    }
-    // Bodyweight ladders too.
-    const pu = { ...freshProgress(getExercise("incline_push_up"), novice), timesPerformed: 2, calibrated: true };
-    const r = progressExercise(pu, topSets("incline_push_up", null, pu.repRange[1], 2), novice);
-    expect(MOVES, r.action).toContain(r.action);
-  });
-
-  // Spec amended after code review: the fast start is for the novice stage; once promoted, new
-  // exercises (a block's alternates included) follow the two-in-a-row rule.
-  it("a promoted novice (60 sessions logged) no longer gets the fast start", () => {
-    const promoted = makeContext3({ ...referenceProfile, trainingHistory: "never" }, adjustableEquipment, { strengthSessionsLogged: 60 });
-    const r = progressExercise(goblet(promoted, 0), topSets("goblet_squat", lbToKg(20), 15, 2), promoted);
-    expect(r.action).toBe("hold");
-  });
-
-  it("from the 6th time, or for an intermediate, one top session is a hold (two in a row rule)", () => {
-    for (const t of [6, 7, 20]) expect(progressExercise(goblet(novice, t), topSets("goblet_squat", lbToKg(20), 15, 2), novice).action, `t=${t}`).toBe("hold");
-    for (const t of [0, 3]) expect(progressExercise(goblet(intermediate, t), topSets("goblet_squat", lbToKg(20), 15, 2), intermediate).action, `intermediate t=${t}`).toBe("hold");
-  });
-
-  it("no fast start without reps to spare, short of the top, or on a pain check", () => {
-    expect(progressExercise(goblet(novice, 0), topSets("goblet_squat", lbToKg(20), 15, 1), novice).action).not.toMatch(/load_up|ladder_up|widen_range/);
-    expect(progressExercise(goblet(novice, 0), logSets("goblet_squat", lbToKg(20), [15, 14, 13], 2), novice).action).toBe("add_rep");
-    const pain = { ...goblet(novice, 0), painCheck: true };
-    expect(progressExercise(pain, topSets("goblet_squat", lbToKg(20), 15, 2), novice).action).toBe("hold");
-  });
-});
-
-// =============================================================================================
 // 10. Rotation
 // =============================================================================================
 
@@ -974,28 +922,6 @@ describe("10. rotation", () => {
   it("a promoted novice (60 sessions) does rotate", () => {
     const ctx = ctxFor({ ...regularFB, trainingHistory: "never" }, fullGym, 60);
     expect(strengthOf(planWeek(ctx, 8)).map(sortedIds)).not.toEqual(strengthOf(planWeek(ctx, 2)).map(sortedIds));
-  });
-
-  it("new exercises in week 7 carry a benchmark on their first appearance (full body), and week 9 has none", () => {
-    const ctx = ctxFor(regularFB);
-    const seen = new Set([1, 2, 3, 4, 5, 6].flatMap((w) => strengthOf(planWeek(ctx, w)).flatMap(idsOf)));
-    const fresh = strengthOf(planWeek(ctx, 7)).flatMap(items).filter((p) => !seen.has(p.exerciseId) && p.loadType !== "time");
-    expect(fresh.length, "week 7 should bring new exercises").toBeGreaterThan(0);
-    for (const p of fresh) expect(p.benchmarkSet, p.exerciseId).toBe(true);
-    for (const p of strengthOf(planWeek(ctx, 9)).flatMap(items)) expect(p.benchmarkSet, `week 9 ${p.exerciseId}`).toBe(false);
-  });
-
-  it("splits benchmark new exercises at their first appearance in weeks 7-8", () => {
-    for (const split of ["push_pull", "upper_lower", "ppl"] as Split[]) {
-      const ctx = ctxFor({ ...regularFB, split, daysPerWeek: 4 });
-      const seen = new Set([1, 2, 3, 4, 5, 6].flatMap((w) => strengthOf(planWeek(ctx, w)).flatMap(idsOf)));
-      const firsts = new Map<string, Prescription>();
-      for (const s of strengthOf([...planWeek(ctx, 7), ...planWeek(ctx, 8)])) {
-        for (const p of items(s)) if (!seen.has(p.exerciseId) && p.loadType !== "time" && !firsts.has(p.exerciseId)) firsts.set(p.exerciseId, p);
-      }
-      expect(firsts.size, `${split}: weeks 7-8 should bring new exercises`).toBeGreaterThan(0);
-      for (const [id, p] of firsts) expect(p.benchmarkSet, `${split} ${id}`).toBe(true);
-    }
   });
 
   it("an exercise with a known e1RM is never benchmarked, rotation or not", () => {

@@ -56,6 +56,14 @@ describe("iPhone file storage", () => {
     expect(b.history.map((r) => r.id)).toEqual(d.history.map((r) => r.id));
   });
 
+  it("opens a new install in a few file calls, since each waits for the last", async () => {
+    const { fs } = memFs();
+    let calls = 0;
+    const counted = new Proxy(fs, { get: (t, k: keyof Fs) => (...a: string[]) => (calls++, (t[k] as (...x: string[]) => unknown)(...a)) });
+    await nativePersistence(counted, "rc").load();
+    expect(calls).toBeLessThan(20);
+  });
+
   it("spreads sessions over a fixed set of small files", () => {
     const used = new Set(Array.from({ length: 500 }, (_, i) => shardOf(`id-${i}`)));
     expect(used.size).toBe(SHARDS);

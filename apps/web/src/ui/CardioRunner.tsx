@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
+import { gentleCardio, type CardioSegment } from "@repcurve/engine";
 import { cardioLabel, clock } from "../model/format";
 import { cardioMinutesDone, cardioRemainingMs, elapsedMs } from "../model/session";
 import type { ActiveSession, Core } from "../model/types";
 import { beep, keepAwake, unlockAudio } from "../platform/device";
 import { haptic } from "../platform/haptics";
 import { useNow, useStore } from "../store/useAppStore";
-import { Sheet, TimerRing } from "./common";
+import { Sheet, TimerRing, Toggle } from "./common";
 import { useTip } from "./tips";
 
 const INTENT: Record<string, string> = { warmup: "Warm-up", easy: "Easy", steady: "Steady", hard: "Hard", cooldown: "Cool-down" };
@@ -67,7 +68,7 @@ export function CardioRunner(props: { core: Core; active: ActiveSession }): Reac
         </div>
         <div style={{ minWidth: 0 }}>
           <div className="dock-label">
-            {INTENT[seg.intent]} · effort {seg.effort}/10
+            {INTENT[seg.intent]} · effort {effortText(seg)}
           </div>
           <div className="dock-next" style={{ marginTop: 4 }}>{seg.note ?? effortWords(seg.effort)}</div>
         </div>
@@ -99,7 +100,7 @@ export function CardioRunner(props: { core: Core; active: ActiveSession }): Reac
           <div key={i} className={`segment${i === c.segmentIndex && !c.finished ? " now" : ""}${i < c.segmentIndex || c.finished ? " past" : ""}${s.intent === "hard" ? " hard" : ""}`}>
             <span className="m">{s.minutes} min</span>
             <span>{INTENT[s.intent]}{s.note ? <span className="meta small"> · {s.note}</span> : null}</span>
-            <span className="e">{s.effort}/10</span>
+            <span className="e">{effortText(s)}</span>
           </div>
         ))}
       </section>
@@ -124,9 +125,14 @@ export function CardioRunner(props: { core: Core; active: ActiveSession }): Reac
         </div>
       ) : null}
 
-      {finishOpen ? <CardioFinish haptics={core.settings.haptics} active={active} now={now} onClose={() => setFinishOpen(false)} /> : null}
+      {finishOpen ? <CardioFinish haptics={core.settings.haptics} gentle={gentleCardio(core.profile)} active={active} now={now} onClose={() => setFinishOpen(false)} /> : null}
     </main>
   );
+}
+
+/** "4/10", or "4–5/10" where there's a ceiling to stay under. */
+function effortText(s: CardioSegment): string {
+  return s.maxEffort && s.maxEffort > s.effort ? `${s.effort}–${s.maxEffort}/10` : `${s.effort}/10`;
 }
 
 function effortWords(effort: number): string {
@@ -135,9 +141,11 @@ function effortWords(effort: number): string {
   return "Hard: a few words at a time.";
 }
 
-function CardioFinish(props: { active: ActiveSession; now: number; haptics: boolean; onClose: () => void }): React.ReactElement {
+function CardioFinish(props: { active: ActiveSession; now: number; haptics: boolean; gentle: boolean; onClose: () => void }): React.ReactElement {
   const { dispatch } = useStore();
-  const [effort, setEffort] = useState(6);
+  // Starts at what was planned for someone building up slowly.
+  const [effort, setEffort] = useState(props.gentle ? Math.max(...props.active.plan.cardio!.segments.map((s) => s.effort)) : 6);
+  const [symptoms, setSymptoms] = useState(false);
   const [notes, setNotes] = useState("");
   const minutes = cardioMinutesDone(props.active, props.now);
   return (
@@ -157,12 +165,21 @@ function CardioFinish(props: { active: ActiveSession; now: number; haptics: bool
         <label htmlFor="cardio-notes">Speed, incline, anything to remember</label>
         <input id="cardio-notes" className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="3.4 mph, 8% incline" />
       </div>
+      {props.gentle ? (
+        <Toggle id="cardio-symptoms" label="Something felt wrong" hint="Chest pain or pressure, faintness, dizziness, or much more breathless than expected" checked={symptoms} onChange={setSymptoms} />
+      ) : null}
+      {symptoms ? (
+        <div className="banner stop" role="status">
+          <b>Stop here for now</b>
+          Get medical help right away for chest pain, fainting or trouble breathing that doesn't settle. Talk to a doctor before your next workout, even if it passed.
+        </div>
+      ) : null}
       <button
         type="button"
         className="btn go big"
         onClick={() => {
           if (props.haptics) haptic("session");
-          dispatch({ type: "finish", now: Date.now(), cardio: { minutes, effort, notes } });
+          dispatch({ type: "finish", now: Date.now(), cardio: { minutes, effort, notes, ...(props.gentle ? { symptoms } : {}) } });
         }}
       >
         Save
