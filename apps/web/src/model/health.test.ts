@@ -1,10 +1,11 @@
+import type { SessionPlan } from "@repcurve/engine";
 import type { Equipment, Profile } from "@repcurve/shared";
 import { describe, expect, it } from "vitest";
 import { INITIAL, reducer, type AppState } from "../store/reducer";
 import { countLines, countsFrom } from "./counts";
 import { answerAway, answerHealth, asksAway, asksHealth, clearedToTrain, holdReason } from "./health";
 import { migrateCore } from "./migrate";
-import { newCore, planFor, todayPlan } from "./plan";
+import { cardioReturn, newCore, planFor, todayPlan, weekSessions } from "./plan";
 import { finishSession, logSet, nextUp, startSession } from "./session";
 import type { Core, SessionRecord } from "./types";
 
@@ -132,5 +133,47 @@ describe("counts for sharing", () => {
     const text = countLines(c).join("\n");
     expect(text).toContain("second session: yes");
     expect(text).not.toMatch(/2026|84|178/);
+  });
+});
+
+describe("cardio after two weeks or more without any", () => {
+  const start = newCore({ ...regular, goal: "both", daysPerWeek: 4 }, equipment, T0);
+  const hardest = (p: SessionPlan) => Math.max(...p.cardio!.segments.map((s) => s.effort));
+  /** Three weeks of training, stopping where the next session is of this kind and, for cardio, harder than an easy one. */
+  const upTo = (kind: "strength" | "cardio") => {
+    let s: { core: Core; history: SessionRecord[] } = { core: start, history: [] };
+    let now = T0;
+    for (let i = 0; i < 30; i++) {
+      const plan = todayPlan(s.core, s.history, now);
+      if (i >= 8 && plan.kind === kind && (kind === "strength" || hardest(plan) > 5)) break;
+      s = train(s.core, s.history, now);
+      now += 2 * DAY;
+    }
+    return { ...s, last: now - 2 * DAY };
+  };
+
+  it("starts with one steady, easy session, then carries on as planned", () => {
+    const { core, history, last } = upTo("cardio");
+    const lastCardio = Math.max(...history.filter((r) => r.kind === "cardio").map((r) => r.finishedAt));
+    expect(hardest(todayPlan(core, history, lastCardio + 13 * DAY))).toBeGreaterThan(5);
+    const back = todayPlan(core, history, last + 14 * DAY);
+    expect(back.cardio).toMatchObject({ easeBack: true });
+    expect(hardest(back)).toBeLessThanOrEqual(5);
+    const after = train(core, history, last + 14 * DAY);
+    expect(cardioReturn(after.history, last + 16 * DAY)).toBe(false);
+  });
+
+  it("still counts when strength comes first, and only the first cardio of the week is the easy one", () => {
+    const { core, history, last } = upTo("strength");
+    const now = last + 21 * DAY;
+    const cardio = weekSessions(core, history, now).sessions.filter((s) => s.kind === "cardio" && s.status !== "done");
+    expect(cardio.filter((s) => s.plan.cardio?.easeBack)).toHaveLength(Math.min(1, cardio.length));
+    const after = train(core, history, now);
+    expect(after.history.at(-1)!.kind).toBe("strength");
+    expect(cardioReturn(after.history, now + DAY)).toBe(true);
+  });
+
+  it("isn't for someone who has just started", () => {
+    expect(cardioReturn([], T0)).toBe(false);
   });
 });

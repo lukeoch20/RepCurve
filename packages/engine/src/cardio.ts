@@ -1,5 +1,5 @@
 import type { Equipment, Profile, TrainingLevel } from "@repcurve/shared";
-import { gentleCardio, gentleEffort } from "./care.js";
+import { CARDIO_RETURN_EFFORT, gentleCardio, gentleEffort } from "./care.js";
 import type { CardioActivity, CardioPlan, CardioSegment, SessionPlan } from "./types.js";
 
 export interface CardioSessionInput {
@@ -20,6 +20,8 @@ export interface CardioSessionInput {
   intervalSessions?: number;
   /** Leave intervals out: every session is steady (health questions not answered yet). */
   steadyOnly?: boolean;
+  /** The first cardio session after two weeks or more without any: steady, at CARDIO_RETURN_EFFORT or below, with no strong finish. */
+  easeBack?: boolean;
   /** The activity the user prefers, when the equipment and format allow it. */
   activity?: CardioActivity;
 }
@@ -142,7 +144,7 @@ export function buildCardioSession(input: CardioSessionInput): SessionPlan {
   const gentle = gentleCardio(input.profile);
   // Someone 65 or over who has never trained: nothing goes past the effort they've worked up to.
   const gentleTo = gentle ? gentleEffort(input.intervalSessions ?? 0) : null;
-  const intervals = !firstWeekNovice && !input.steadyOnly && ((input.cardioPerWeek ?? 2) > 1 ? input.cardioIndex % 2 === 1 : input.week % 2 === 0);
+  const intervals = !firstWeekNovice && !input.steadyOnly && !input.easeBack && ((input.cardioPerWeek ?? 2) > 1 ? input.cardioIndex % 2 === 1 : input.week % 2 === 0);
 
   const segments: CardioSegment[] = [];
   let plan: CardioPlan;
@@ -181,13 +183,14 @@ export function buildCardioSession(input: CardioSessionInput): SessionPlan {
     const main = budget - 4;
     // A strong finish that grows week by week (a minute a week, up to a third of the
     // session), held back after a session that felt very hard and pushed after an easy one.
-    const push = input.week === 1 || gentleTo ? 0 : Math.max(0, Math.min(Math.floor(main / 3), input.week - 1 + nudge));
+    const push = input.week === 1 || gentleTo || input.easeBack ? 0 : Math.max(0, Math.min(Math.floor(main / 3), input.week - 1 + nudge));
+    const effort = Math.min(input.week === 1 || nudge < 0 ? 5 : 6, gentleTo?.target ?? 6, input.easeBack ? CARDIO_RETURN_EFFORT : 6);
     segments.push({ minutes: 2, intent: "warmup", effort: 3 });
     segments.push({
       minutes: main - push,
       intent: "steady",
-      effort: Math.min(input.week === 1 || nudge < 0 ? 5 : 6, gentleTo?.target ?? 6),
-      ...(gentleTo ? { maxEffort: gentleTo.max } : {}),
+      effort,
+      ...(gentleTo ? { maxEffort: input.easeBack ? Math.min(gentleTo.max, CARDIO_RETURN_EFFORT) : gentleTo.max } : {}),
       note: gentleTo ? "A pace you could keep talking at, low impact" : style === "incline_walk" ? "Incline 5–10%, pace you could hold a short conversation at" : notes.steady,
     });
     if (push > 0) {
@@ -199,7 +202,7 @@ export function buildCardioSession(input: CardioSessionInput): SessionPlan {
       });
     }
     segments.push({ minutes: 2, intent: "cooldown", effort: 2 });
-    plan = { mode: where, activity, options, style, segments, totalMinutes: budget };
+    plan = { mode: where, activity, options, style, segments, totalMinutes: budget, ...(input.easeBack ? { easeBack: true } : {}) };
   }
   return {
     id: `w${input.week}d${input.dayIndex + 1}`,

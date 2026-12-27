@@ -1,4 +1,5 @@
 import {
+  COMEBACK_DAYS,
   applySoreness,
   applyState,
   generateProgram,
@@ -104,7 +105,7 @@ export function rescheduled(core: Core, profile: Profile, equipment: Equipment, 
   return { ...next, positionOffset: week * after + day - core.nextIndex };
 }
 
-export function planFor(core: Core, index: number, minutes?: number | null, lastCardioEffort?: number, weekDone?: SessionPlan[]): SessionPlan {
+export function planFor(core: Core, index: number, minutes?: number | null, lastCardioEffort?: number, weekDone?: SessionPlan[], cardioEaseBack = false): SessionPlan {
   const ctx = contextFor(core);
   const exclude = core.regenerated?.index === index ? regeneratedExclude(core.regenerated.exclude, core.state.substitutions) : [];
   return planSessionWith(ctx, positionOf(core, index), {
@@ -114,10 +115,22 @@ export function planFor(core: Core, index: number, minutes?: number | null, last
     transitionSec: core.settings.transitionSec,
     intervalSessions: core.state.intervalSessions ?? 0,
     ...(healthPending(core) ? { steadyOnly: true } : {}),
+    ...(cardioEaseBack ? { cardioEaseBack } : {}),
     ...(minutes ? { minutes } : {}),
     ...(lastCardioEffort !== undefined ? { lastCardioEffort } : {}),
     ...(core.settings.cardioActivity ? { cardioActivity: core.settings.cardioActivity } : {}),
   });
+}
+
+/**
+ * Whether the next cardio session is the first in two weeks or more. Strength done since then doesn't
+ * count, and with no cardio logged yet it's counted from the first session.
+ */
+export function cardioReturn(history: SessionRecord[], now: number): boolean {
+  const done = history.filter((r) => !r.skipped);
+  const cardio = done.filter((r) => r.kind === "cardio").map((r) => r.finishedAt);
+  const since = cardio.length > 0 ? Math.max(...cardio) : done.length > 0 ? Math.min(...done.map((r) => r.finishedAt)) : undefined;
+  return since !== undefined && now - since >= COMEBACK_DAYS * DAY_MS;
 }
 
 /** Effort the user reported for their most recent cardio session. */
@@ -179,7 +192,7 @@ export function doneThisWeek(core: Core, history: SessionRecord[]): SessionPlan[
 export function todayPlan(core: Core, history: SessionRecord[], now: number, minutes?: number | null): SessionPlan {
   const ctx = contextFor(core);
   const days = daysSinceLastStrength(history, now);
-  const plan = applyState(planFor(core, core.nextIndex, minutes, lastCardioEffort(history), doneThisWeek(core, history)), core.state, ctx, { now, ...(days !== undefined ? { daysSinceLastStrength: days } : {}), ...(currentAway(core, history, now)?.reason === "medical" ? { medicalBreak: true } : {}) });
+  const plan = applyState(planFor(core, core.nextIndex, minutes, lastCardioEffort(history), doneThisWeek(core, history), cardioReturn(history, now)), core.state, ctx, { now, ...(days !== undefined ? { daysSinceLastStrength: days } : {}), ...(currentAway(core, history, now)?.reason === "medical" ? { medicalBreak: true } : {}) });
   return applySoreness(withProfile(plan, core, history, now), currentSoreness(core, now));
 }
 
@@ -276,10 +289,12 @@ export interface WeekSlot {
   kind: "strength" | "cardio";
   name: string;
   status: "done" | "skipped" | "next" | "upcoming";
+  /** The first cardio after two weeks or more without any. */
+  cardioEaseBack?: boolean;
 }
 
 /** The sessions of the week the next session belongs to. */
-export function weekSlots(core: Core, history: SessionRecord[]): { week: number; slots: WeekSlot[] } {
+export function weekSlots(core: Core, history: SessionRecord[], now: number): { week: number; slots: WeekSlot[] } {
   const ctx = contextFor(core);
   const position = positionOf(core, core.nextIndex);
   const { week } = weekAndDay(ctx, position);
@@ -288,14 +303,20 @@ export function weekSlots(core: Core, history: SessionRecord[]): { week: number;
   const first = core.nextIndex - (position - (week - 1) * days);
   const byIndex = new Map(history.map((r) => [r.index, r]));
   const slots: WeekSlot[] = [];
+  // Only the first cardio session still to come is the easy one.
+  let easeBack = cardioReturn(history, now);
   for (let i = first; i < first + days; i++) {
     const done = i >= 0 ? byIndex.get(i) : undefined;
-    const plan = done?.plan ?? planFor(core, i);
+    const eased = easeBack && !done && i >= core.nextIndex;
+    const plan = done?.plan ?? planFor(core, i, undefined, undefined, undefined, eased);
+    const cardioEaseBack = eased && plan.kind === "cardio";
+    if (cardioEaseBack) easeBack = false;
     slots.push({
       index: i,
       kind: done?.kind ?? plan.kind,
       name: done?.name ?? plan.name,
       status: done ? (done.skipped ? "skipped" : "done") : i === core.nextIndex ? "next" : "upcoming",
+      ...(cardioEaseBack ? { cardioEaseBack } : {}),
     });
   }
   return { week, slots };
@@ -309,12 +330,12 @@ export interface WeekSession extends WeekSlot {
 /** The current week's sessions with their plans, for the week strip and the Plan tab. */
 export function weekSessions(core: Core, history: SessionRecord[], now: number): { week: number; sessions: WeekSession[] } {
   const ctx = contextFor(core);
-  const { week, slots } = weekSlots(core, history);
+  const { week, slots } = weekSlots(core, history, now);
   const byIndex = new Map(history.map((r) => [r.index, r]));
   const sessions = slots.map((slot) => {
     const done = byIndex.get(slot.index);
     const usable = done && !done.skipped && Array.isArray(done.plan?.supersets) ? done.plan : null;
-    const plan = usable ?? (slot.status === "next" ? todayPlan(core, history, now) : applyState(planFor(core, slot.index), core.state, ctx));
+    const plan = usable ?? (slot.status === "next" ? todayPlan(core, history, now) : applyState(planFor(core, slot.index, undefined, undefined, undefined, slot.cardioEaseBack), core.state, ctx));
     return { ...slot, plan };
   });
   return { week, sessions };

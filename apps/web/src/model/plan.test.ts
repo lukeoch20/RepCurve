@@ -27,7 +27,7 @@ describe("RC-16: changing days per week keeps the user's week", () => {
     const core = s.data.core!;
     expect(core.nextIndex).toBe(5);
     expect(planFor(core, core.nextIndex).week).toBe(2);
-    expect(weekSlots(core, []).week).toBe(2);
+    expect(weekSlots(core, [], 0).week).toBe(2);
   });
 
   it("keeps week 5 when going from 3 to 5 days", () => {
@@ -151,5 +151,22 @@ describe("hour-long sessions", () => {
         expect(program.explanation[0]).toContain("about 60 minutes");
       }
     }
+  });
+});
+
+describe("the note that says why a session is short", () => {
+  it("gives the length the session really has, first-time sets included", () => {
+    let checked = 0;
+    for (const trainingHistory of ["never", "a_little", "regular"] as const) {
+      for (const minutesPerSession of [20, 30, 45, 60]) {
+        const core = newCore({ ...profile, trainingHistory, minutesPerSession }, equipment, 0);
+        const plan = todayPlan(core, [], 0);
+        for (const n of plan.notes?.filter((x) => x.includes("on purpose")) ?? []) {
+          expect(n).toContain(`About ${Math.round(plan.estimatedMinutes)} of your ${minutesPerSession} minutes`);
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });

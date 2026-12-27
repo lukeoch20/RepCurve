@@ -334,7 +334,10 @@ export function fitToBudget(session: SessionPlan): SessionPlan {
   }
 
   for (const ss of supersets) ss.estimatedSec = secsFor(ss);
-  return { ...session, supersets, finisher, estimatedMinutes: Math.round((totalSec() / 60) * 10) / 10 };
+  const estimatedMinutes = Math.round((totalSec() / 60) * 10) / 10;
+  // A note written before first-time or coming-back sets were cut gives the length as it is now.
+  const notes = session.notes?.map((n) => n.replace(/^About \d+ of your/, `About ${Math.round(estimatedMinutes)} of your`));
+  return { ...session, supersets, finisher, estimatedMinutes, ...(notes ? { notes } : {}) };
 }
 
 export interface ApplyOptions {

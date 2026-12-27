@@ -124,7 +124,7 @@
 }
 [data-style="pixel"] .card:not(.tint, .flat, .stack) > :is(.h3, .eyebrow, .card-head, .spread):first-child { margin-bottom: 12px; }
 [data-style="pixel"] .card:not(.tint, .flat) > .eyebrow:first-child,
-[data-style="pixel"] .card:not(.tint, .flat) > :first-child > :is(.eyebrow, .h3) {
+[data-style="pixel"] .card:not(.tint, .flat) > :is(.card-head, .spread:has(> .h3, > .eyebrow)):first-child > :is(.eyebrow, .h3) {
   font-family: var(--font-display);
   font-weight: 400;
   font-size: 0.95rem;

@@ -84,6 +84,8 @@ export interface CardioPlan {
   style: "steady" | "incline_walk" | "intervals";
   segments: CardioSegment[];
   totalMinutes: number;
+  /** The first cardio after two weeks or more without any: steady and easy. */
+  easeBack?: boolean;
 }
 
 export interface SessionPlan {
