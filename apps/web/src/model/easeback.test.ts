@@ -1,8 +1,10 @@
 import type { Equipment, Profile } from "@repcurve/shared";
 import { describe, expect, it } from "vitest";
-import { easeBackLeft } from "./format";
+import { easeBackText } from "./format";
 import { migrateCore } from "./migrate";
-import { newCore } from "./plan";
+import { freshProgress } from "@repcurve/engine";
+import { findExercise } from "@repcurve/exercises";
+import { contextFor, newCore } from "./plan";
 import { finishSession, logSet, nextUp, startSession } from "./session";
 import { todayPlan } from "./plan";
 import type { Core, SessionRecord } from "./types";
@@ -29,27 +31,31 @@ function train(core: Core, history: SessionRecord[], now: number): { core: Core;
 }
 
 describe("easing back in after a long break", () => {
-  it("lasts its full two weeks in the app, across saving and reloading, then a benchmark follows", () => {
+  it("lasts until each exercise has had its good sessions, across saving and reloading", () => {
     let s = { core: newCore(profile, equipment, T0), history: [] as SessionRecord[] };
     let now = T0;
     for (let i = 0; i < 9; i++, now += 2 * DAY) s = train(s.core, s.history, now);
-    now += 300 * DAY;
+    now += 200 * DAY;
     let easier = 0;
-    for (; easier < 12; easier++, now += 2 * DAY) {
+    for (; easier < 20; easier++, now += 2 * DAY) {
       const plan = todayPlan(s.core, s.history, now);
       if (!plan.easeBack) break;
       expect(plan.easeBack.first).toBe(easier === 0);
       s = train(s.core, s.history, now);
       s.core = migrateCore(JSON.parse(JSON.stringify(s.core)))!;
     }
-    expect(easier).toBe(6);
-    expect(todayPlan(s.core, s.history, now).supersets.flatMap((x) => x.items).some((p) => p.benchmarkSet)).toBe(true);
+    expect(easier).toBeGreaterThanOrEqual(4);
+    expect(easier).toBeLessThan(20);
   });
 
-  it("drops an unreadable count, and says what comes next", () => {
+  it("drops what it can't read, and says what's easier and for how long", () => {
     const core = newCore(profile, equipment, T0);
-    expect(migrateCore({ ...core, state: { ...core.state, easeBack: { left: "x" } } })!.state.easeBack).toBeUndefined();
-    expect(easeBackLeft({ first: true, cut: 0.2, left: 6, retest: false })).toBe("5 more easier sessions after this one: then the weights build again from what you lift.");
-    expect(easeBackLeft({ first: false, cut: 0.4, left: 1, retest: true })).toBe("This is the last easier session: a benchmark set then finds your working weights again.");
+    const p = { ...freshProgress(findExercise("goblet_squat")!, contextFor(core)), topStreak: 1, stalls: 1, retest: true, returning: { left: "x" } };
+    const state = migrateCore({ ...core, state: { ...core.state, easeBack: { left: 3, cut: 0.2 }, exercises: { goblet_squat: p } } })!.state;
+    expect(state).not.toHaveProperty("easeBack");
+    expect(state.exercises["goblet_squat"]).toMatchObject({ rightStreak: 1 });
+    for (const k of ["topStreak", "stalls", "retest", "returning"]) expect(state.exercises["goblet_squat"]).not.toHaveProperty(k);
+    expect(easeBackText({ first: true, cut: 0.2, left: 3 })).toBe("Weights are about 20% lighter where your equipment allows, with fewer sets where there were several. Each exercise is back to normal after 3 good sessions.");
+    expect(easeBackText({ first: false, cut: 0, left: 1 })).toMatch(/^Weights stay where they are.*after 1 good session\.$/);
   });
 });

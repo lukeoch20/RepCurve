@@ -30,7 +30,7 @@ test("each set gets a buzz, and finishing gets a celebration: stats, calories, t
   await expect(stats).toContainText("lb moved");
   await expect(page.getByRole("img", { name: "1 of 4 sessions done this week" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Why it matters" })).toBeVisible();
-  await expect(page.getByText("Next time")).toBeVisible();
+  await expect(page.getByText("Next time", { exact: true })).toBeVisible();
 });
 
 test("the buzz can be turned off in Settings", async ({ page }) => {

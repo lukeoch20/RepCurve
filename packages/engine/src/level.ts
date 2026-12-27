@@ -72,9 +72,3 @@ export function deltHeadCeiling(level: TrainingLevel): number {
 export function volumeCeiling(level: TrainingLevel): number {
   return Math.ceil(volumeTarget(level)[1] * 1.5);
 }
-
-export const LEVEL_LOAD_MULTIPLIER: Record<TrainingLevel, number> = {
-  novice: 1,
-  intermediate: 1.4,
-  advanced: 1.8,
-};

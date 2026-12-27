@@ -43,7 +43,7 @@ test("the first workout walks a newcomer through lifting basics and the app, one
   await gotIt(page, "Warm up first");
   await gotIt(page, "Log what you actually did");
   await page.locator(".runner-head").click({ position: { x: 5, y: 5 } });
-  await gotIt(page, "Reps left in the tank");
+  await gotIt(page, "Say how it felt");
   await gotIt(page, "Done moves you along");
   await page.waitForTimeout(900);
   await expect(tip(page)).toHaveCount(0);

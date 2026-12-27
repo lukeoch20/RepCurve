@@ -8,9 +8,9 @@ describe("exercise library", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("has every record of the evidence review's catalog: 117, one of them retired", () => {
+  it("has every record of the evidence review's catalog: 122, one of them retired", () => {
     expect(EXERCISES).toHaveLength(CATALOG.length);
-    expect(EXERCISES).toHaveLength(117);
+    expect(EXERCISES).toHaveLength(122);
     expect(EXERCISES.filter((e) => e.tier === "retired").map((e) => e.id)).toEqual(["towel_door_row"]);
     expect(EXERCISES.filter((e) => e.tier === "default")).toHaveLength(CATALOG.filter((c) => c.defaultPool).length);
   });
@@ -92,6 +92,15 @@ describe("exercise library", () => {
     const e = findExercise("side_lying_hip_adduction")!;
     expect(e.tier).toBe("optional");
     expect([...e.primary, ...e.secondary]).toEqual([]);
+  });
+
+  it("has unweighted stand-ins for when the lightest weight is too heavy, on ladders of their own", () => {
+    for (const id of ["supported_staggered_hinge", "unloaded_lateral_raise", "self_resisted_curl", "unloaded_overhead_press", "wall_triceps_extension"]) {
+      const e = findExercise(id)!;
+      expect([e.loadType, e.tier, e.ladderLevel], id).toEqual(["bodyweight", "default", 0]);
+      expect(ladderExercises(e.ladder).map((x) => x.id), id).toEqual([id]);
+      expect(e.requires.some((option) => option.length === 0), id).toBe(true);
+    }
   });
 
   it("counts stabilisers out of weekly volume", () => {

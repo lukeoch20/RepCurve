@@ -71,6 +71,8 @@ Equipment is the hard constraint on everything downstream, so it is a real model
 - **Later:** more than one location; photo → inventory.
 
 ### 3.3 Benchmark ("Week 0", folded into the first two sessions)
+> **Replaced 2026-12-24.** Starting weights, benchmarks, breaks and progression now follow [`LOADING.md`](LOADING.md). Where this plan differs, that file is right.
+
 Purpose: set starting loads, place you on a strength scale, anchor the projection. It should feel like a workout, not a test.
 
 - **No max attempts.** Submaximal sets to ~2 reps in reserve; estimate e1RM with Epley (`w × (1 + reps/30)`), cross-checked against an RPE→%1RM table.
