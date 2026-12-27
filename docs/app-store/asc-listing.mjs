@@ -320,24 +320,34 @@ async function availability(app) {
   }
 }
 
+/** Apple's reasons, including the "associated errors" it attaches to a refused review submission. */
+function reasons(e) {
+  const out = [];
+  for (const x of e.errors ?? []) {
+    if (x.detail) out.push(x.detail);
+    for (const list of Object.values(x.meta?.associatedErrors ?? {})) for (const a of list) out.push(a.detail ?? a.title ?? a.code);
+  }
+  return [...new Set(out.filter(Boolean))];
+}
+
 async function submit(app, version) {
-  const open = (await get(`/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES&limit=5`)).data;
-  let sub = open[0];
-  if (!sub) {
-    sub = (await call("POST", "/v1/reviewSubmissions", { data: { type: "reviewSubmissions", attributes: { platform: "IOS" }, relationships: { app: { data: { type: "apps", id: app.id } } } } })).data;
-  }
-  const items = (await get(`/v1/reviewSubmissions/${sub.id}/items`)).data;
-  if (items.length === 0) {
-    await call("POST", "/v1/reviewSubmissionItems", {
-      data: { type: "reviewSubmissionItems", relationships: { reviewSubmission: { data: { type: "reviewSubmissions", id: sub.id } }, appStoreVersion: { data: { type: "appStoreVersions", id: version.id } } } },
-    });
-  }
   try {
+    const open = (await get(`/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES&limit=5`)).data;
+    let sub = open[0];
+    if (!sub) {
+      sub = (await call("POST", "/v1/reviewSubmissions", { data: { type: "reviewSubmissions", attributes: { platform: "IOS" }, relationships: { app: { data: { type: "apps", id: app.id } } } } })).data;
+    }
+    const items = (await get(`/v1/reviewSubmissions/${sub.id}/items`)).data;
+    if (items.length === 0) {
+      await call("POST", "/v1/reviewSubmissionItems", {
+        data: { type: "reviewSubmissionItems", relationships: { reviewSubmission: { data: { type: "reviewSubmissions", id: sub.id } }, appStoreVersion: { data: { type: "appStoreVersions", id: version.id } } } },
+      });
+    }
     await patch("reviewSubmissions", sub.id, { submitted: true });
     step("SUBMITTED FOR REVIEW");
   } catch (e) {
-    const why = e.errors.flatMap((x) => [x.detail, ...(x.meta?.associatedErrors ? Object.values(x.meta.associatedErrors).flat().map((a) => a.detail) : [])]).filter(Boolean);
-    warn(`Apple refused the submission. What it says is missing:\n- ${[...new Set(why)].join("\n- ") || e.message}`);
+    const why = reasons(e);
+    warn(`Apple refused the submission. What it says is missing:\n- ${why.join("\n- ") || e.message}`);
   }
 }
 
