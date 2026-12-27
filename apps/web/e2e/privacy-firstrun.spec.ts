@@ -85,17 +85,17 @@ test("an hour-long plan: 60 minutes can be picked, and the plan's summary comes 
   const more = page.getByRole("button", { name: "How this plan works" });
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText(/^You train 3 days a week for about 60 minutes/)).toBeVisible();
-  await expect(page.getByText(/^Progress is automatic/)).toBeHidden();
+  await expect(page.getByText(/^Progress follows/)).toBeHidden();
   await more.click();
   await expect(more).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByText(/^Progress is automatic/)).toBeVisible();
+  await expect(page.getByText(/^Progress follows/)).toBeVisible();
   await page.getByRole("button", { name: "Start training" }).click();
 
   // The Plan tab gives the same summary, with the same disclosure.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Plan" }).click();
   const planMore = page.getByRole("button", { name: "How this plan works" });
   await expect(planMore).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByText(/^Progress is automatic/)).toBeHidden();
+  await expect(page.getByText(/^Progress follows/)).toBeHidden();
   await planMore.click();
-  await expect(page.getByText(/^Progress is automatic/)).toBeVisible();
+  await expect(page.getByText(/^Progress follows/)).toBeVisible();
 });

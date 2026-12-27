@@ -1,8 +1,8 @@
 import { STARTING_LOAD_RATIO } from "@repcurve/exercises";
 import { availableLoadsKg, loadForReps, loadUnitsFor, roundDownToOwned } from "@repcurve/shared";
 import type { Equipment, Exercise, Profile, Rir, TrainingLevel } from "@repcurve/shared";
-import { ageLoadFactor, loadBodyweightKg } from "./care.js";
-import { LEVEL_LOAD_MULTIPLIER } from "./level.js";
+import { MAX_OVER, ageLoadFactor, experienceLoadFactor, loadBodyweightKg } from "./care.js";
+import { defaultTargetReps } from "./prescribe.js";
 
 /** Exercises with a weight to choose: dumbbells, a barbell, or a machine or cable stack. */
 export function isLoaded(e: Pick<Exercise, "loadType">): boolean {
@@ -14,11 +14,35 @@ export function startingTargetReps(repRange: [number, number]): number {
   return Math.round((repRange[0] * 2 + repRange[1]) / 3);
 }
 
+/** The weight a first set aims for when nothing is known about the exercise, before rounding (rules 4 to 10). */
+export function coldTargetKg(e: Exercise, profile: Profile, level: TrainingLevel): number {
+  const ratio = STARTING_LOAD_RATIO[e.id]?.[profile.sex] ?? 0.1;
+  return ratio * loadBodyweightKg(profile) * experienceLoadFactor(profile, level, e) * ageLoadFactor(profile.age, e);
+}
+
+export interface StartingPoint {
+  loadKg: number | null;
+  /** Reps (or seconds) to aim for: the bottom of the range when the lightest weight is a little over the target. */
+  targetReps: number;
+  /** Even the lightest weight is too far over the target to start with (rule 16). */
+  tooHeavy: boolean;
+}
+
+/** Where an exercise with no history starts: the largest weight at or under the target, never rounded up unless nothing lighter exists. */
+export function startingPoint(e: Exercise, profile: Profile, equipment: Equipment, level: TrainingLevel, repRange: [number, number]): StartingPoint {
+  const targetReps = defaultTargetReps(repRange, e.loadType);
+  const owned = isLoaded(e) ? availableLoadsKg(e, equipment, loadUnitsFor(profile, equipment)) : [];
+  if (owned.length === 0) return { loadKg: null, targetReps, tooHeavy: false };
+  const target = coldTargetKg(e, profile, level);
+  const loadKg = roundDownToOwned(target, owned)!;
+  const over = loadKg > target + 1e-9;
+  return { loadKg, targetReps: over ? repRange[0] : targetReps, tooHeavy: loadKg > target * MAX_OVER + 1e-9 };
+}
+
 /**
- * Starting load for an exercise. If an e1RM is known, derive the load for the
- * lower part of the rep range at the target RIR; otherwise use a
- * conservative bodyweight ratio, gentler for older and very heavy people (see care.ts). Always rounded down to a load that can be set (an owned dumbbell,
- * a plate step on the bar, a stack setting), and never below the lightest one.
+ * Starting load for an exercise. If an e1RM is known, derive the load for the lower part of the rep
+ * range at the target RIR; otherwise use the cautious estimate above. Always a load that can be set (an
+ * owned dumbbell, a plate step on the bar, a stack setting), and never below the lightest one.
  */
 export function startingLoadKg(
   e: Exercise,
@@ -30,16 +54,8 @@ export function startingLoadKg(
   e1rmKg?: number,
 ): number | null {
   if (!isLoaded(e)) return null;
-  const owned = availableLoadsKg(e, equipment, loadUnitsFor(profile, equipment));
-  if (owned.length === 0) return null;
-  let target: number;
-  if (e1rmKg && e1rmKg > 0) {
-    target = loadForReps(e1rmKg, startingTargetReps(repRange), targetRir);
-  } else {
-    const ratio = STARTING_LOAD_RATIO[e.id]?.[profile.sex] ?? 0.1;
-    target = ratio * loadBodyweightKg(profile) * LEVEL_LOAD_MULTIPLIER[level] * ageLoadFactor(profile.age);
-  }
-  return roundDownToOwned(target, owned);
+  if (!e1rmKg || e1rmKg <= 0) return startingPoint(e, profile, equipment, level, repRange).loadKg;
+  return roundDownToOwned(loadForReps(e1rmKg, startingTargetReps(repRange), targetRir), availableLoadsKg(e, equipment, loadUnitsFor(profile, equipment)));
 }
 
 export function repRangeFor(e: Exercise, level: TrainingLevel): [number, number] {

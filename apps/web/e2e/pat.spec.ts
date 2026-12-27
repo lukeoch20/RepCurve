@@ -74,7 +74,25 @@ test("the pat on the back can be turned off in Settings, for this device", async
   await page.getByRole("button", { name: "Start session" }).click();
   const before = await page.getByText(/^\d+ of \d+ sets$/).textContent();
   // A whole superset's worth of sets, and nothing pops up.
-  for (let i = 0; i < 6; i++) await nextDone(page).click();
+  for (let i = 0; i < 4; i++) await nextDone(page).click();
   await expect(page.getByText(/^\d+ of \d+ sets$/)).not.toHaveText(before!);
   await expect(pat(page)).toHaveCount(0);
+});
+
+test("a tip waits until the pat on the back has closed", async ({ page }) => {
+  await onboard(page);
+  await patsOn(page);
+  await page.getByRole("button", { name: "Start session" }).click();
+  // Tips on, those for the workout screen itself already seen: the one about switching is due as the first exercise is done.
+  await page.evaluate(() => localStorage.setItem("repcurve.tips", JSON.stringify({ off: false, seen: ["run.warmup", "run.set", "run.effort", "run.done"] })));
+  await page.reload();
+  await nextDone(page).click();
+  const cheer = page.locator(".pat");
+  await expect(cheer).toBeVisible();
+  // Tips look for a place every 0.4 s.
+  await page.waitForTimeout(1_200);
+  await expect(cheer).toBeVisible();
+  await expect(page.locator(".tip-layer")).toHaveCount(0);
+  await cheer.getByRole("button", { name: "Keep going" }).click();
+  await expect(page.locator(".tip-layer")).toContainText("Switch to the other exercise");
 });

@@ -8,7 +8,7 @@ the app. Wording in App Store Connect may differ slightly; the facts behind each
 | Violence, horror, sexual content, nudity, profanity, crude humour | None | – |
 | Alcohol, tobacco, drugs | None | – |
 | Gambling, simulated gambling, contests | None / No | Badges and streaks aren't prizes |
-| Medical or treatment information | None | General fitness guidance with "not medical advice" notes; no diagnosis or treatment |
+| Medical or treatment information | None | General fitness guidance with "not medical advice" notes; no diagnosis or treatment. The health questions for new lifters 65+ only screen for "check with your doctor first"; they give no medical advice |
 | Health or wellness topics | **Yes** | Exercise recommendations and calorie estimates |
 | Mature or suggestive themes | None | – |
 | Unrestricted web access | No | The web view only loads the bundled app; links open in Safari |

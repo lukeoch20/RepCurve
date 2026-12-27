@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { alternativesFor, areaName, cautionAreasFor, needsRampSet, prescriptionsOf, swapSticks, type Prescription, type SwapReason } from "@repcurve/engine";
+import { alternativesFor, areaName, cautionAreasFor, feelOf, needsRampSet, prescriptionsOf, swapSticks, type Prescription, type SwapReason } from "@repcurve/engine";
 import { getExercise } from "@repcurve/exercises";
 import { loadUnitsFor, platesFor, plateText } from "@repcurve/shared";
-import type { Rir } from "@repcurve/shared";
+import type { Feel, Rir } from "@repcurve/shared";
 import { cheerFor, exerciseDone, type Cheer } from "../model/cheer";
-import { EFFORT_OPTIONS, clock, easeBackLeft, effortLabel, loadNumber, plural, repsUnit } from "../model/format";
+import { EFFORT_OPTIONS, FEEL_OPTIONS, FEEL_RIR, clock, easeBackText, effortLabel, loadNumber, plural, repsUnit, setFeelLabel } from "../model/format";
 import { contextFor, exerciseCount } from "../model/plan";
 import { profileFor } from "../model/profile";
 import {
@@ -24,7 +24,7 @@ import {
   type SetRef,
 } from "../model/session";
 import { REST_CHOICES, type ActiveSession, type Core } from "../model/types";
-import { whyThisLoad } from "../model/why";
+import { insteadText, whyThisLoad } from "../model/why";
 import { beep, keepAwake, unlockAudio } from "../platform/device";
 import { haptic } from "../platform/haptics";
 import { patsOn } from "../platform/pats";
@@ -141,7 +141,7 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
           <div className="banner info">
             <b>{active.plan.easeBack && !active.plan.easeBack.first ? "Easing back in" : "Welcome back"}</b>
             {active.plan.easeBack
-              ? `${active.plan.easeBack.first ? "It's been a while, so weights are lighter and there's one set fewer." : "Same weights as your last sessions, with one set fewer."} ${easeBackLeft(active.plan.easeBack)}`
+              ? easeBackText(active.plan.easeBack)
               : "It's been a while, so today is a little lighter. Next session picks up from what you lift today."}
           </div>
         ) : null}
@@ -153,7 +153,7 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
             <div className="superset-label">
               <span className="eyebrow">Superset {ss.label}</span>
               <span className="meta small num">
-                {ss.rounds} rounds · alternate {ss.items.map((_, i) => `${ss.label}${i + 1}`).join(" and ")}
+                {plural(ss.rounds, "round")} · alternate {ss.items.map((_, i) => `${ss.label}${i + 1}`).join(" and ")}
                 {ss.items.some((p) => p.sets < ss.rounds)
                   ? ` · ${ss.items.map((p, i) => (p.sets < ss.rounds ? `${ss.label}${i + 1}` : null)).filter(Boolean).join(" and ")} sits out the last round`
                   : ""}
@@ -323,8 +323,10 @@ function ExerciseBlock(props: {
 
   const added = addedSets(active, p.slot);
   const count = setCount(active, p.slot);
-  const target = `${p.sets} sets${added > 0 ? ` + ${added} added` : ""} · ${p.targetReps}${p.loadType === "time" ? " s" : " reps"}${p.unilateral ? " per side" : ""} · range ${p.repRange[0]}–${p.repRange[1]}${p.loadKg !== null ? ` · ${p.loadDisplay}` : ""}`;
+  const target = `${plural(p.sets, "set")}${added > 0 ? ` + ${added} added` : ""} · ${p.targetReps}${p.loadType === "time" ? " s" : " reps"}${p.unilateral ? " per side" : ""} · range ${p.repRange[0]}–${p.repRange[1]}${p.loadKg !== null ? ` · ${p.loadDisplay}` : ""}`;
   const loaded = p.loadKg !== null;
+  const repsLeft = core.settings.repsLeft === true;
+  const plannedFeel = repsLeft ? effortLabel(p.targetRir) : "Right";
   const barKg = getExercise(p.exerciseId).barKg;
   const why = whyOpen ? whyThisLoad(p, active, data.history, units) : [];
   const whyId = `why-${p.slot}`;
@@ -345,6 +347,7 @@ function ExerciseBlock(props: {
           {group > 0 && needsRampSet(p, group) ? (
             <div className="block-target">Warm up first: one easy set of 5 at about half your working weight.</div>
           ) : null}
+          {p.insteadOf ? <div className="block-target">{insteadText(p.insteadOf)}</div> : null}
           <button type="button" className="link-btn why-btn" aria-expanded={whyOpen} aria-controls={whyId} onClick={() => setWhyOpen(!whyOpen)}>
             {loaded ? "Why this weight?" : "Why this target?"}
           </button>
@@ -392,7 +395,7 @@ function ExerciseBlock(props: {
       {p.benchmarkSet && logged.length === 0 && !skipped ? (
         <div className="banner info bench">
           <b>Benchmark set</b>
-          First set: as many clean reps as you can, stopping when you could still do about two more (max 20). It sets your working weight.
+          First set: as many clean reps as you can, stopping when you could still do about two more (max 20). It sets your working weight for next time.
         </div>
       ) : null}
       {advice?.message ? (
@@ -408,7 +411,7 @@ function ExerciseBlock(props: {
         <span style={{ textAlign: "center" }}>Set</span>
         <span>{loaded ? units : "Load"}</span>
         <span>{unit === "s" ? "Sec" : p.unilateral ? "Reps/side" : "Reps"}</span>
-        <span>Effort</span>
+        <span>{repsLeft ? "Effort" : "Felt"}</span>
         <span />
       </div>
       {Array.from({ length: count }, (_, setIndex) => {
@@ -421,8 +424,8 @@ function ExerciseBlock(props: {
         // The spoken name starts with the row's visible text, in order (so voice control can
         // match what's on screen), then says what state the set is in.
         const cells = done
-          ? [loadCell(done.loadKg), String(done.reps), effortLabel(done.rir)]
-          : [loadCell(planned!.loadKg), benchmark ? "Max" : String(planned!.reps), benchmark ? "2 left" : effortLabel(planned!.rir)];
+          ? [loadCell(done.loadKg), String(done.reps), setFeelLabel(done, repsLeft)]
+          : [loadCell(planned!.loadKg), benchmark ? "Max" : String(planned!.reps), benchmark ? "2 left" : plannedFeel];
         const label = `Set ${setIndex + 1}: ${cells.join(" ")}, ${done ? (done.painFlag ? "done, pain" : "done") : benchmark ? "benchmark" : isUp ? "up next" : "to do"}`;
         if (!done && isSkippedSet(active, p.slot, setIndex)) {
           const shown = editing === setIndex;
@@ -475,7 +478,7 @@ function ExerciseBlock(props: {
               <span className="n">{setIndex + 1}</span>{" "}
               <span className={`cell${done ? "" : " plan"}`}>{loadCell(done ? done.loadKg : planned!.loadKg)}</span>{" "}
               <span className={`cell${done ? "" : " plan"}`}>{done ? done.reps : benchmark ? "Max" : planned!.reps}</span>{" "}
-              <span className={`cell${done ? "" : " plan"}`}>{done ? effortLabel(done.rir) : benchmark ? "2 left" : effortLabel(planned!.rir)}</span>
+              <span className={`cell${done ? "" : " plan"}`}>{done ? setFeelLabel(done, repsLeft) : benchmark ? "2 left" : plannedFeel}</span>
               <span className="tick" aria-hidden="true">
                 {done ? done.painFlag ? "!" : <Icon name="check" size={20} strokeWidth={2.4} /> : null}
               </span>
@@ -542,7 +545,7 @@ function SetEditor(props: {
   p: Prescription;
   setIndex: number;
   existing: boolean;
-  onSave: (v: { loadKg: number | null; reps: number; rir: Rir; painFlag?: boolean }) => void;
+  onSave: (v: { loadKg: number | null; reps: number; rir: Rir; feel: Feel | null; painFlag?: boolean }) => void;
   onDelete: () => void;
   /** Skip this set ("not feeling it"); only for a set not logged yet. */
   onSkip?: (() => void) | undefined;
@@ -554,6 +557,8 @@ function SetEditor(props: {
   const [loadKg, setLoadKg] = useState<number | null>(initial.loadKg);
   const [reps, setReps] = useState(initial.reps);
   const [rir, setRir] = useState<Rir>(initial.rir);
+  const [feel, setFeel] = useState<Feel | null>(initial.feel);
+  const repsLeft = core.settings.repsLeft === true;
   const [pain, setPain] = useState(loggedSet(active, p.slot, setIndex)?.painFlag === true);
   const ref = useRef<HTMLDivElement>(null);
   const units = loadUnitsFor(core.profile, core.equipment);
@@ -580,7 +585,12 @@ function SetEditor(props: {
     if (n !== undefined) setLoadKg(n);
   };
 
-  const effortHint = EFFORT_OPTIONS.find((o) => o.rir === rir)?.hint ?? "";
+  const effortHint =
+    feel === null
+      ? "Your pick decides when the weight moves. Leave it out and nothing changes."
+      : repsLeft && feel !== "form"
+        ? EFFORT_OPTIONS.find((o) => o.rir === rir)!.hint
+        : FEEL_OPTIONS.find((o) => o.feel === feel)!.hint;
   const fresh = !props.existing;
   const setTip = useTip("run.set", fresh);
   const effortTip = useTip("run.effort", fresh);
@@ -622,8 +632,31 @@ function SetEditor(props: {
         <p className="plates" aria-live="polite">{plateText(platesFor(loadKg, exercise.barKg, units), units)}</p>
       ) : null}
       <div className="effort stack" style={{ gap: 6 }} ref={effortTip}>
-        <span className="label">How many more could you have done?</span>
-        <Seg label="Effort" value={rir} onChange={(v) => { tick(); setRir(v); }} options={EFFORT_OPTIONS.map((o) => ({ value: o.rir, label: o.label }))} />
+        <span className="label">{repsLeft ? "How many more could you have done?" : "How did it feel?"}</span>
+        {repsLeft ? (
+          <Seg<string>
+            label="Effort"
+            value={feel === null ? undefined : feel === "form" ? "form" : String(rir)}
+            onChange={(v) => {
+              tick();
+              const n = v === "form" ? 0 : (Number(v) as Rir);
+              setRir(n);
+              setFeel(v === "form" ? "form" : feelOf({ rir: n }));
+            }}
+            options={[...EFFORT_OPTIONS.map((o) => ({ value: String(o.rir), label: o.label })), { value: "form", label: "Form broke" }]}
+          />
+        ) : (
+          <Seg
+            label="How it felt"
+            value={feel ?? undefined}
+            onChange={(v) => {
+              tick();
+              setFeel(v);
+              setRir(FEEL_RIR[v]);
+            }}
+            options={FEEL_OPTIONS.map((o) => ({ value: o.feel, label: o.label }))}
+          />
+        )}
         <span className="effort-hint">{isBenchmark ? "For the benchmark, stop when you have about 2 left." : effortHint}</span>
       </div>
       {props.existing ? (
@@ -635,7 +668,7 @@ function SetEditor(props: {
           type="button"
           className="btn go grow"
           style={{ minHeight: 52 }}
-          onClick={() => props.onSave(props.existing ? { loadKg, reps, rir, painFlag: pain } : { loadKg, reps, rir })}
+          onClick={() => props.onSave(props.existing ? { loadKg, reps, rir, feel, painFlag: pain } : { loadKg, reps, rir, feel })}
         >
           {props.existing ? "Save changes" : `Done · set ${setIndex + 1}`}
         </button>
@@ -644,7 +677,7 @@ function SetEditor(props: {
             Delete
           </button>
         ) : (
-          <button ref={hurtTip} type="button" className="btn danger" onClick={() => { if (core.settings.haptics) haptic("warning"); props.onSave({ loadKg, reps, rir, painFlag: true }); }} title="Log the set and flag pain">
+          <button ref={hurtTip} type="button" className="btn danger" onClick={() => { if (core.settings.haptics) haptic("warning"); props.onSave({ loadKg, reps, rir, feel, painFlag: true }); }} title="Log the set and flag pain">
             It hurt
           </button>
         )}

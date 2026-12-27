@@ -6,12 +6,12 @@ test("a new user sets up, logs sets with the rest timer, finishes, and keeps pro
   await onboard(page);
 
   await expect(page.getByRole("heading", { name: "Full body A" })).toBeVisible();
-  await expect(page.getByText("Benchmark session")).toBeVisible();
   await page.getByRole("button", { name: "Start session" }).click();
 
-  // First set of the first exercise is the benchmark: log it and get coaching plus a switch timer.
+  // Say how the first set felt, log it, and get coaching plus a switch timer.
+  await page.getByRole("group", { name: "How it felt" }).getByRole("button", { name: "Right" }).click();
   await page.getByRole("button", { name: "Done · set 1" }).first().click();
-  await expect(page.getByRole("status").filter({ hasText: "Benchmark logged" }).first()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Good set" }).first()).toBeVisible();
   const dock = page.getByRole("timer");
   await expect(dock).toContainText("Switch");
   await dock.getByRole("button", { name: "+15 s" }).click();
@@ -24,7 +24,7 @@ test("a new user sets up, logs sets with the rest timer, finishes, and keeps pro
 
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
-  await expect(page.getByText("Next time")).toBeVisible();
+  await expect(page.getByText("Next time", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
 
   await expect(page.getByText("Week 1 · session 2")).toBeVisible();

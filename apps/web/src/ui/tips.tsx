@@ -83,8 +83,8 @@ export function TipsProvider(props: { children: React.ReactNode }): React.ReactE
 }
 
 const onScreen = (el: HTMLElement | undefined): el is HTMLElement => !!el && el.isConnected && el.getClientRects().length > 0;
-/** A sheet or dialog is open: tips wait until it closes. */
-const dialogOpen = () => document.querySelector(".sheet") !== null;
+/** A sheet or a pat on the back is open: tips wait until it closes. */
+const dialogOpen = () => document.querySelector(".sheet, .pat") !== null;
 
 /**
  * At most this many tips in a row. The rest wait until the person has tapped something in the

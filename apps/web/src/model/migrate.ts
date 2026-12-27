@@ -2,10 +2,11 @@ import type { Split } from "@repcurve/shared";
 import { initialTrainingState, TARGET_RIR, type CardioActivity, type TrainingState } from "@repcurve/engine";
 import { findExercise } from "@repcurve/exercises";
 import { MACHINES } from "@repcurve/shared";
-import type { Band, Dumbbells, Equipment, Goal, Injury, Profile, Rir, TrainingHistory, Units } from "@repcurve/shared";
+import type { Band, Dumbbells, Equipment, Feel, Goal, Injury, Profile, Rir, TrainingHistory, Units } from "@repcurve/shared";
 import { validTime, type Reminders } from "./calendar";
 import { upgradeEquipment } from "./equipment";
 import { MAX_ADDED_SETS } from "./session";
+import { migrateAway, migrateHealth } from "./health";
 import { migrateMobility } from "./mobility";
 import { migrateOverrides } from "./profile";
 import { migrateSoreCheck, migrateSoreness } from "./soreness";
@@ -31,6 +32,7 @@ const onlyKnown = <T,>(list: unknown, allowed: readonly T[]): T[] =>
   Array.isArray(list) ? [...new Set(list)].filter((x): x is T => allowed.includes(x as T)) : [];
 
 const HISTORIES: TrainingHistory[] = ["never", "a_little", "lapsed", "regular"];
+const FEELS: Feel[] = ["easy", "right", "hard", "form"];
 const GOALS: Goal[] = ["strength_muscle", "fitness", "both"];
 const INJURIES: Injury[] = ["knee", "low_back", "shoulder", "wrist"];
 const BANDS: Band[] = ["light", "medium", "heavy"];
@@ -136,6 +138,7 @@ function migrateSettings(s: unknown): Settings {
     sound: typeof o["sound"] === "boolean" ? o["sound"] : DEFAULT_SETTINGS.sound,
     keepAwake: typeof o["keepAwake"] === "boolean" ? o["keepAwake"] : DEFAULT_SETTINGS.keepAwake,
     haptics: typeof o["haptics"] === "boolean" ? o["haptics"] : DEFAULT_SETTINGS.haptics,
+    ...("repsLeft" in o ? { repsLeft: o["repsLeft"] === true } : {}),
     ...(typeof cardioActivity === "string" && ACTIVITIES.includes(cardioActivity as CardioActivity) ? { cardioActivity: cardioActivity as CardioActivity } : {}),
     ...(validReminders(reminders) ? { reminders } : {}),
   };
@@ -151,22 +154,41 @@ function migrateProgress(id: string, p: unknown): TrainingState["exercises"][str
   const a = clamp(p["repRange"][0], 1, 600);
   const b = clamp(p["repRange"][1], 1, 600);
   const repRange: [number, number] = [Math.min(a, b), Math.max(a, b)];
+  // Counts from before weights moved on how sets felt.
+  const { stalls: _stalls, topStreak, retest: _retest, ...kept } = p;
   const out: TrainingState["exercises"][string] = {
-    ...(p as unknown as TrainingState["exercises"][string]),
+    ...(kept as unknown as TrainingState["exercises"][string]),
     exerciseId: id,
     loadKg: kgOrNull(p["loadKg"]),
     repRange,
     targetRir: rirOf(p["targetRir"], TARGET_RIR),
     targetReps: isNum(p["targetReps"]) ? clamp(p["targetReps"], 1, 600) : repRange[0],
-    stalls: whole(p["stalls"], 0, 1000, 0),
     e1rmKg: kgOrNull(p["e1rmKg"]),
     bestE1rmKg: kgOrNull(p["bestE1rmKg"]),
     calibrated: p["calibrated"] === true,
     timesPerformed: whole(p["timesPerformed"], 0, 1e6, 0),
   };
-  if ("topStreak" in p) out.topStreak = whole(p["topStreak"], 0, 1000, 0);
-  for (const k of ["maxedOut", "painCheck", "retest"] as const) if (k in p) out[k] = p[k] === true;
+  if (topStreak !== undefined && !("rightStreak" in p)) out.rightStreak = whole(topStreak, 0, 1000, 0);
+  for (const k of ["easyStreak", "rightStreak", "cleanStreak", "cleanCount"] as const) if (k in p) out[k] = whole(p[k], 0, 1e6, 0);
+  for (const k of ["firstCleanAt", "lastCleanAt"] as const) if (k in p && !isNum(p[k])) delete out[k];
+  for (const k of ["maxedOut", "painCheck", "unlocked", "formBroke"] as const) if (k in p) out[k] = p[k] === true;
+  if ("standsFor" in p && !known(p["standsFor"])) delete out.standsFor;
+  if ("returning" in p) {
+    const returning = returningOf(p["returning"]);
+    if (returning) out.returning = returning;
+    else delete out.returning;
+  }
   return out;
+}
+
+/** The easier sessions an exercise still has to do after a break, if they can be read. */
+function returningOf(v: unknown): TrainingState["exercises"][string]["returning"] {
+  if (!isObj(v) || !isNum(v["left"]) || v["left"] < 1) return undefined;
+  return {
+    left: whole(v["left"], 1, 10, 1),
+    share: isNum(v["share"]) && v["share"] > 0 && v["share"] <= 1 ? v["share"] : null,
+    ...(isNum(v["repsOff"]) && v["repsOff"] > 0 ? { repsOff: whole(v["repsOff"], 1, 10, 1) } : {}),
+  };
 }
 
 function migrateState(s: unknown): TrainingState {
@@ -184,7 +206,8 @@ function migrateState(s: unknown): TrainingState {
       if (progress) exercises[id] = progress;
     }
   }
-  const { deloadReason, easeBack, ...rest } = s;
+  // Easier weeks after a break used to be counted for the whole programme; now each exercise counts its own.
+  const { deloadReason, easeBack: _, intervalSessions, ...rest } = s;
   return {
     ...base,
     ...rest,
@@ -194,7 +217,7 @@ function migrateState(s: unknown): TrainingState {
     strain: Array.isArray(s["strain"]) ? (s["strain"] as unknown[]).filter(isNum).map((x) => clamp(x, 0, 1)) : [],
     strengthSessionsLogged: whole(s["strengthSessionsLogged"], 0, 1e6, 0),
     ...deloadReasonOf(deloadReason),
-    ...easeBackOf(easeBack),
+    ...(intervalSessions !== undefined ? { intervalSessions: whole(intervalSessions, 0, 1e6, 0) } : {}),
     sessionsSinceDeload: whole(s["sessionsSinceDeload"], 0, 1e6, 0),
   };
 }
@@ -202,12 +225,6 @@ function migrateState(s: unknown): TrainingState {
 /** A stored deload reason, if it is one we know; otherwise none (an unknown value is dropped, not copied). */
 function deloadReasonOf(v: unknown): { deloadReason?: "strain" | "scheduled" } {
   return v === "strain" || v === "scheduled" ? { deloadReason: v } : {};
-}
-
-/** The easier weeks still to do after a long break, if they can be read. */
-function easeBackOf(v: unknown): Pick<TrainingState, "easeBack"> {
-  if (!isObj(v) || !isNum(v["left"]) || v["left"] < 1 || !isNum(v["cut"])) return {};
-  return { easeBack: { left: whole(v["left"], 1, 52, 1), cut: clamp(v["cut"], 0, 0.9), retest: v["retest"] === true } };
 }
 
 /** The profile and equipment of saved setup data, or which of them can't be repaired. */
@@ -263,6 +280,8 @@ export function migrateCore(c: unknown): Core | null {
   return withValid(core, {
     profileOverrides: migrateOverrides(c["profileOverrides"]),
     soreCheck: migrateSoreCheck(c["soreCheck"]),
+    health: migrateHealth(c["health"]),
+    away: migrateAway(c["away"]),
     regenerated: migrateRegenerated(c["regenerated"]),
     mobility: migrateMobility(c["mobility"]),
     schedule: migrateSchedule(c["schedule"]),
@@ -338,6 +357,7 @@ function migrateSet(s: unknown, at: number): LoggedSet | null {
     at: isNum(s["at"]) ? s["at"] : at,
   };
   if ("slot" in s && typeof s["slot"] !== "string") delete out.slot;
+  if ("feel" in s && s["feel"] !== null && !FEELS.includes(s["feel"] as Feel)) delete out.feel;
   if ("painFlag" in s) out.painFlag = s["painFlag"] === true;
   if ("extra" in s) out.extra = s["extra"] === true;
   if ("activeMs" in s) {
@@ -373,7 +393,7 @@ export function migrateRecord(r: unknown): SessionRecord | null {
     sets: migrateSets(r["sets"], r["finishedAt"]),
     changes: Array.isArray(r["changes"]) ? ((r["changes"] as unknown[]).filter(isObj) as unknown as SessionRecord["changes"]) : [],
     cardio: isObj(c)
-      ? { ...(c as object), minutes: isNum(c["minutes"]) ? clamp(c["minutes"], 0, 24 * 60) : 0, effort: whole(c["effort"], 1, 10, 5), notes: typeof c["notes"] === "string" ? c["notes"] : "" }
+      ? { ...(c as object), minutes: isNum(c["minutes"]) ? clamp(c["minutes"], 0, 24 * 60) : 0, effort: whole(c["effort"], 1, 10, 5), notes: typeof c["notes"] === "string" ? c["notes"] : "", ...("symptoms" in c ? { symptoms: c["symptoms"] === true } : {}) }
       : null,
     deload: r["deload"] === true,
     comeback: r["comeback"] === true,

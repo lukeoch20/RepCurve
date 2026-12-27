@@ -80,10 +80,10 @@
 }
 [data-style="forge"] .card:not(.tint, .flat, .stack) > :is(.h3, .eyebrow, .card-head, .spread):first-child { margin-bottom: 12px; }
 [data-style="forge"] .card:not(.tint, .flat) > .eyebrow:first-child,
-[data-style="forge"] .card:not(.tint, .flat) > :first-child > .eyebrow { font-family: var(--font-display); font-size: 1.1rem; letter-spacing: 0.02em; color: var(--chrome-ink); }
-[data-style="forge"] .card:not(.tint, .flat) > :first-child :is(.h3, .meta, .eyebrow) { color: var(--chrome-ink); }
-[data-style="forge"] .card:not(.tint, .flat) > :first-child .example-tag { color: var(--chrome-ink); border-color: color-mix(in srgb, var(--chrome-ink) 60%, transparent); }
-[data-style="forge"] .card:not(.tint, .flat) > .card-head:first-child .btn.ghost { color: var(--chrome-ink); }
+[data-style="forge"] .card:not(.tint, .flat) > :is(.card-head, .spread:has(> .h3, > .eyebrow)):first-child > .eyebrow { font-family: var(--font-display); font-size: 1.1rem; letter-spacing: 0.02em; color: var(--chrome-ink); }
+[data-style="forge"] .card:not(.tint, .flat) > :is(.card-head, .spread:has(> .h3, > .eyebrow)):first-child :is(.h3, .meta, .eyebrow) { color: var(--chrome-ink); }
+[data-style="forge"] .card:not(.tint, .flat) > :is(.card-head, .spread:has(> .h3, > .eyebrow)):first-child .example-tag { color: var(--chrome-ink); border-color: color-mix(in srgb, var(--chrome-ink) 60%, transparent); }
+[data-style="forge"] .card:not(.tint, .flat) > :is(.card-head, .spread:has(> .h3, > .eyebrow)):first-child .btn.ghost { color: var(--chrome-ink); }
 /* body-only tiles get a copper metal rule instead */
 [data-style="forge"] .stat { border-top: 2px solid var(--bevel-hi); }
 

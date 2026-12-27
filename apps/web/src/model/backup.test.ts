@@ -188,7 +188,7 @@ describe("L1: backups with values the app doesn't know", () => {
     if (!r.ok) return;
     const progress = Object.values(r.data.core!.state.exercises);
     expect(progress.length).toBeGreaterThan(0);
-    for (const p of progress) expect(p).toMatchObject({ loadKg: null, repRange: [8, 12], targetReps: 8, targetRir: 4, stalls: 0, timesPerformed: 0, calibrated: false });
+    for (const p of progress) expect(p).toMatchObject({ loadKg: null, repRange: [8, 12], targetReps: 8, targetRir: 4, timesPerformed: 0, calibrated: false });
     expect(() => planFrom(r.data)).not.toThrow();
   });
 

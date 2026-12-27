@@ -1,6 +1,39 @@
 import { expect, test, type Page } from "@playwright/test";
 import { onboard } from "./helpers";
 
+/** As if every exercise done so far had enough good sessions, a month back, to be ready for a test set. */
+async function readyToTest(page: Page) {
+  await page.evaluate(async () => {
+    for (const { name } of await indexedDB.databases()) {
+      if (!name || name.endsWith("-safety")) continue;
+      const db = await new Promise<IDBDatabase>((ok, no) => {
+        const r = indexedDB.open(name);
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => no(r.error);
+      });
+      if (db.objectStoreNames.contains("data")) {
+        await new Promise<void>((ok, no) => {
+          const t = db.transaction("data", "readwrite");
+          const store = t.objectStore("data");
+          const get = store.get("core");
+          get.onsuccess = () => {
+            const core = get.result;
+            for (const p of Object.values(core.state.exercises) as Record<string, unknown>[]) {
+              p["cleanCount"] = 3;
+              p["firstCleanAt"] = Date.now() - 30 * 86_400_000;
+            }
+            store.put(core, "core");
+          };
+          t.oncomplete = () => ok();
+          t.onerror = () => no(t.error);
+        });
+      }
+      db.close();
+    }
+  });
+  await page.reload();
+}
+
 async function finish(page: Page) {
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
@@ -21,6 +54,8 @@ test("What RepCurve knows: what hurt, what was swapped and working weights, each
   await page.getByRole("button", { name: "It hurt" }).first().click();
   await page.getByRole("group", { name: "Where it hurt" }).getByRole("button", { name: "Knee" }).click();
   await page.getByRole("button", { name: "Carry on" }).click();
+  // The rest go fine.
+  while (await page.getByRole("button", { name: "Done · set 1" }).count()) await page.getByRole("button", { name: "Done · set 1" }).first().click();
   await finish(page);
 
   await page.getByRole("button", { name: "Settings" }).click();
@@ -43,7 +78,11 @@ test("What RepCurve knows: what hurt, what was swapped and working weights, each
   await expect(page.getByRole("status")).toContainText(`${swappedOut} is back in your plan.`);
   await expect(swaps).toContainText("Nothing to remember yet.");
 
+  // A test set has to be earned: three good sessions over at least a week.
   const weights = page.getByRole("region", { name: "Working weights" });
+  await expect(weights.getByRole("button", { name: /^Re-test / })).toHaveCount(0);
+  await readyToTest(page);
+  await page.getByRole("button", { name: "What RepCurve knows about you" }).click();
   const retest = weights.getByRole("button", { name: /^Re-test / }).first();
   const name = (await retest.getAttribute("aria-label"))!.replace(/^Re-test /, "");
   await retest.click();
@@ -70,7 +109,7 @@ test("What RepCurve knows: what hurt, what was swapped and working weights, each
 test("Still sore: asked before a session that works the same muscles, and very sore means a set fewer", async ({ page }) => {
   // Soreness takes hours to come on, so the next session is the next morning.
   await page.clock.install({ time: new Date("2026-10-05T07:00:00") });
-  await onboard(page, "/", "Push / Pull");
+  await onboard(page, "/", "Push / Pull", "A little");
   // No session yet: nothing to ask.
   await expect(page.getByRole("heading", { name: /Still sore/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Start session" }).click();
@@ -90,24 +129,26 @@ test("Still sore: asked before a session that works the same muscles, and very s
   await expect(check).toContainText("Today works your glutes again.");
   const lineup = page.locator(".lineup");
   const rdl = lineup.locator(".lineup-item", { hasText: "Romanian deadlift" });
-  await expect(rdl).toContainText("2 ×");
+  await expect(rdl).toContainText("3 ×");
+  const curl = lineup.locator(".lineup-item", { hasText: "Dumbbell curl" });
+  const curlSets = (await curl.textContent())!.match(/\d+ ×/)![0];
 
   await check.getByRole("group", { name: "How sore" }).getByRole("button", { name: "A bit" }).click();
   await expect(check).toContainText("The plan stays as it is");
-  await expect(rdl).toContainText("2 ×");
+  await expect(rdl).toContainText("3 ×");
 
   await check.getByRole("group", { name: "How sore" }).getByRole("button", { name: "Very" }).click();
   await expect(check.getByRole("status")).toHaveText(/Glutes still very sore: one set fewer of Dumbbell Romanian deadlift, at the same weight today\./);
-  await expect(rdl).toContainText("1 ×");
+  await expect(rdl).toContainText("2 ×");
   // Other exercises are as planned.
-  await expect(lineup.locator(".lineup-item", { hasText: "Dumbbell curl" })).toContainText("2 ×");
+  await expect(curl).toContainText(curlSets);
 
   // The answer is kept (asked once), and the session starts with it.
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Today" }).click();
   await expect(page.getByRole("region", { name: /Still sore/ }).getByRole("button", { name: "Very" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Start session" }).click();
-  await expect(page.locator("article.block", { hasText: "Romanian deadlift" }).locator(".block-target").first()).toContainText("1 sets");
+  await expect(page.locator("article.block", { hasText: "Romanian deadlift" }).locator(".block-target").first()).toContainText("2 sets");
   await page.getByRole("button", { name: "Done · set 1" }).first().click();
   await finish(page);
 

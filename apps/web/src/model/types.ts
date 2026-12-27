@@ -13,6 +13,8 @@ export interface Settings {
   keepAwake: boolean;
   /** A buzz on each logged set and a bigger one at the end, where the phone allows it. */
   haptics: boolean;
+  /** Log how many reps were left (0 to 4+) instead of Easy, Right or Too hard. Missing means no. */
+  repsLeft?: boolean;
   /** The cardio activity the user picked last; used whenever the day's equipment and format allow. */
   cardioActivity?: CardioActivity;
   /** Training days and time last added to the phone's calendar as reminders. */
@@ -24,9 +26,10 @@ export interface Settings {
  * number tells an older app that newer data is in front of it. 3: an exercise in a superset may
  * do one set fewer than the superset's rounds (older apps would wait for a set they never show).
  * 4: sets can be added to an exercise mid-session (older apps would hide them and count them
- * toward progression).
+ * toward progression). 5: sets keep how they felt, which may be nothing said (older apps would read
+ * those as right and move weights up).
  */
-export const DATA_VERSION = 4;
+export const DATA_VERSION = 5;
 
 export const DEFAULT_SETTINGS: Settings = { restSec: 60, transitionSec: 20, sound: true, keepAwake: true, haptics: true };
 
@@ -80,6 +83,10 @@ export interface Core {
   profileOverrides?: ProfileOverrides;
   /** The "still sore" check-in answered for the next session. Missing means not asked yet. */
   soreCheck?: SoreCheck;
+  /** The health questions, for people starting out at 65 or over. Missing means not asked yet. */
+  health?: HealthCheck;
+  /** Why they were away, asked after two weeks or more. Applies until the next strength session. */
+  away?: AwayAnswer;
   /** The next session regenerated with other exercises ("not feeling it"). Missing means as planned. */
   regenerated?: Regenerated;
   /** Mobility: the block in progress, finished sessions and choices. Missing means none yet. */
@@ -89,6 +96,33 @@ export interface Core {
    * Missing on setups from before changes were recorded (see scheduleOf).
    */
   schedule?: { from: number; daysPerWeek: number }[];
+}
+
+/** Yes to any of these means checking with a doctor before training. */
+export interface HealthAnswers {
+  /** A doctor has named a heart, kidney or metabolic condition. */
+  condition: boolean;
+  /** Chest pain, dizziness, fainting or unusual breathlessness. */
+  symptoms: boolean;
+  /** A doctor has said to limit exercise, or to do it only with supervision. */
+  limited: boolean;
+}
+
+/** The health questions for people starting out at 65 or over. Without answers they were put off. */
+export interface HealthCheck {
+  at: number;
+  answers?: HealthAnswers;
+  /** Epoch ms when they said a doctor has cleared them. */
+  clearedAt?: number;
+}
+
+/** What kept someone away for two weeks or more. */
+export interface AwayAnswer {
+  /** Epoch ms when answered, or when they said they'd been cleared. */
+  at: number;
+  reason: "busy" | "medical";
+  /** Cleared to exercise by a doctor or physical therapist. Only for "medical". */
+  cleared?: boolean;
 }
 
 /** A regenerated session: the plan for one upcoming session, leaving out these exercises. */
@@ -108,6 +142,13 @@ export interface SoreCheck {
   level: SoreLevel;
   /** Every group asked about: the ones picked at `level`, the rest "none". */
   answers: Soreness[];
+}
+
+/** A weight someone says they've used lately, asked at setup. */
+export interface RecentWeight {
+  exerciseId: string;
+  loadKg: number;
+  reps: number;
 }
 
 export interface LoggedSet extends SetLog {
@@ -177,6 +218,8 @@ export interface CardioResult {
   /** 1-10 */
   effort: number;
   notes: string;
+  /** Chest pain, faintness, dizziness or unusual breathlessness. Asked of people starting out at 65 or over. */
+  symptoms?: boolean;
 }
 
 export interface SessionRecord {

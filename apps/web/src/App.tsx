@@ -94,8 +94,8 @@ export function App(): React.ReactElement {
     body = (
       <Onboarding
         {...(core ? { initial: { profile: core.profile, equipment: core.equipment, logged: core.state.strengthSessionsLogged, ...(core.locations ? { locations: core.locations } : {}) }, onCancel: () => setEditingSetup(false) } : {})}
-        onDone={(profile, equipment, locations) => {
-          store.dispatch({ type: "setup", profile, equipment, locations, now: Date.now() });
+        onDone={(profile, equipment, locations, recent) => {
+          store.dispatch({ type: "setup", profile, equipment, locations, ...(recent ? { recent } : {}), now: Date.now() });
           setEditingSetup(false);
           setSetUpAgain(false);
           setTab("today");

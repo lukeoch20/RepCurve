@@ -166,7 +166,8 @@ describe("corrections from the profile screen", () => {
     const ctx = referenceContext();
     let state = initialTrainingState();
     const week1 = applyState(planSessionWith(ctx, 0), state, ctx);
-    state = recordSession(state, week1, logSession(week1, (p, i) => (p.benchmarkSet && i === 0 ? { reps: 12, rir: 2 } : onTarget(p))), ctx).state;
+    state = recordSession(state, week1, logSession(week1, onTarget), ctx).state;
+    for (const p of Object.values(state.exercises)) p.calibrated = true;
     const later = applyState(planSessionWith(ctx, ctx.template.length), state, ctx);
     const target = prescriptionsOf(later).find((p) => p.loadType !== "time" && state.exercises[p.exerciseId]?.calibrated)!;
     expect(target.benchmarkSet).toBe(false);

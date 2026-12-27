@@ -34,8 +34,8 @@ export function equivalent(kg: number): string | null {
   const obj = [...OBJECTS].reverse().find((o) => o.lb <= lb);
   if (!obj) return null;
   const n = lb / obj.lb;
-  if (n < 1.15) return `about ${obj.one}`;
   const shown = n < 10 ? Math.round(n * 2) / 2 : Math.round(n);
+  if (shown === 1) return `about ${obj.one}`;
   return `about ${shown} ${obj.many}`;
 }
 

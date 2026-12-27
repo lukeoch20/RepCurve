@@ -1,4 +1,4 @@
-import { benchmarkDelayWeeks } from "./care.js";
+import { benchmarkGate, firstTimer, gentleCardio } from "./care.js";
 import type { Equipment, Muscle, Pattern, Profile, Split, TrainingLevel } from "@repcurve/shared";
 import { SPLIT_MIN_STRENGTH_DAYS } from "./template.js";
 import type { SessionKind } from "./types.js";
@@ -19,7 +19,7 @@ export function explain(
   volume: Record<Muscle, number>,
   target: [number, number],
   hardSetsPerStrengthSession: number,
-  extras: { benchmarkWeek: boolean; missingPatterns: Pattern[]; volumeLevel?: TrainingLevel; split?: Split } = { benchmarkWeek: false, missingPatterns: [] },
+  extras: { missingPatterns: Pattern[]; volumeLevel?: TrainingLevel; split?: Split } = { missingPatterns: [] },
 ): string[] {
   const strength = template.filter((k) => k === "strength").length;
   const cardio = template.length - strength;
@@ -69,20 +69,24 @@ export function explain(
       );
     }
   }
-  if (extras.benchmarkWeek) {
-    lines.push(
-      "Week 1 is a benchmark week: on the first set of each dumbbell exercise, do as many clean reps as you can, stopping when you could still do about two more. That sets your starting weights for the rest of the block.",
-    );
-  } else {
-    const delay = benchmarkDelayWeeks(profile.age);
-    if (delay === null) lines.push("There are no as-many-as-you-can sets under 18: your working weights build from the sets you log.");
-    else if (delay > 0) lines.push(`First weights start lighter for your age, and the first ${delay} weeks have no as-many-as-you-can sets. Those come in week ${delay + 1} and set your working weights from there.`);
+  const first = firstTimer(profile);
+  lines.push(
+    `First weights are cautious guesses from your body weight${profile.age >= 65 ? ", age" : ""} and experience, rounded down to what you own. If your lightest weight is still too heavy for an exercise, you start on a lighter one.`,
+  );
+  if (first) {
+    lines.push("The first time you do an exercise it's one set, the next time up to two, so you can learn the movement without being wrecked for the next day. Single-leg exercises start with support and no weight, and move on after two good sessions.");
   }
-  if (profile.trainingHistory === "never") {
-    lines.push("Week 1 runs one round lighter than the rest of the block so you can learn the movements without being wrecked for the next day.");
+  const gate = benchmarkGate(profile.age);
+  lines.push(
+    gate
+      ? `After ${gate.sessions} good sessions of an exercise, and at least ${gate.days} days, one set becomes a benchmark: as many clean reps as you can, stopping when you could still do about two more. It fine-tunes your working weight.`
+      : "There are no as-many-as-you-can sets under 18: your working weights build from the sets you log.",
+  );
+  if (cardio > 0 && gentleCardio(profile)) {
+    lines.push("Cardio is low impact and starts at a moderate effort. Harder minutes build up slowly, and going past 6 out of 10 is optional, after 12 good interval sessions.");
   }
   lines.push(
-    "Progress is automatic: hit the top of a rep range with reps to spare and the next session moves you up (next dumbbell, harder variant, or more reps). Miss the bottom twice and it steps you back.",
+    "Progress follows how your sets feel. Every set at the top of the rep range moves you up after one session if it was easy, or two if it was right; a big jump in weight takes one more. Too hard, short on reps or losing your form brings the next set down straight away.",
   );
   lines.push("Expect the first two weeks to feel awkward and a little sore. Expect weeks three to eight to be where the numbers start moving.");
   return lines;

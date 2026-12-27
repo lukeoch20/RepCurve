@@ -10,7 +10,9 @@ way that you or a third party can access it beyond what's needed to service the 
 | Data the app handles | Leaves the phone? | Collected? |
 | --- | --- | --- |
 | Profile (sex, age, height, weight), injuries, pain flags, soreness | No. Stored in the app's own storage only. | No |
+| Answers to health questions (conditions, symptoms, why training stopped) | No | No |
 | Workouts, plan, settings | No | No |
+| "How the plan is working" counts | Only if the person shares them, to a place they choose | No (user-initiated, not accessible to the developer) |
 | Apple Health workouts and body weight (opt-in) | Written to / read from Health on the phone only | No |
 | Error log | No. The person can copy it by hand into a message they write. | No |
 | Backups | Only when the person exports one, to a place they choose | No (user-initiated, not accessible to the developer) |
