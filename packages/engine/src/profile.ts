@@ -1,4 +1,4 @@
-import { getExercise } from "@repcurve/exercises";
+import { findExercise, getExercise } from "@repcurve/exercises";
 import type { Injury, SetLog } from "@repcurve/shared";
 import type { Prescription, SessionPlan } from "./types.js";
 import type { SwapReason, TrainingState } from "./state.js";
@@ -60,8 +60,10 @@ export interface ProfileOverrides {
 export interface Caution {
   /** The area as the user chose it, e.g. "Shoulder". */
   area: string;
-  /** The joint it maps to, which exercises list in `avoidWith`; null for areas no exercise lists. */
+  /** The joint it maps to, which exercises list in `avoidWith`; null for areas found by `families` instead. */
   injury: Injury | null;
+  /** Kinds of exercise that load this area, for areas without an `injury`. */
+  families: string[];
   /** Times it was flagged. */
   reports: number;
   firstReportAt: number;
@@ -94,18 +96,27 @@ export interface FeedbackSession {
 /** Areas the pain sheet offers that match a joint exercises can be marked as hard on. */
 const AREA_INJURY: Record<string, Injury> = { Knee: "knee", "Lower back": "low_back", Shoulder: "shoulder", Wrist: "wrist" };
 
+/**
+ * Areas exercises aren't marked for one by one, and the kinds of exercise that load them. Hip: bending
+ * or pushing from the hip under load, and hip machines. Elbow: every press, pull and arm exercise.
+ * Neck: pressing overhead, raising the arms sideways, hanging or pulling from above, and curling up.
+ * Being too broad costs a question before an exercise; being too narrow lets a sore area get heavier.
+ */
+const AREA_FAMILIES: Record<string, string[]> = {
+  Hip: ["squat", "lunge", "rdl", "deadlift", "bridge", "back_extension", "hip_abduction", "hip_adduction", "trunk_flexion"],
+  Elbow: ["hpush", "vpush", "row", "vpull", "biceps", "triceps"],
+  Neck: ["vpush", "lateral_raise", "vpull", "deadlift", "trunk_flexion"],
+};
+
 /** A caution lifts after this many pain-free sessions that trained the area… */
 export const CAUTION_CLEAR_SESSIONS = 2;
 /** …or once this long has passed without another report. */
 export const CAUTION_MAX_DAYS = 42;
 const DAY_MS = 86_400_000;
 
-const loadsArea = (exerciseId: string, injury: Injury): boolean => {
-  try {
-    return getExercise(exerciseId).avoidWith.includes(injury);
-  } catch {
-    return false;
-  }
+const loadsArea = (exerciseId: string, c: Pick<Caution, "injury" | "families">): boolean => {
+  const e = findExercise(exerciseId);
+  return e !== undefined && (c.injury ? e.avoidWith.includes(c.injury) : c.families.includes(e.family));
 };
 
 /**
@@ -126,8 +137,8 @@ export function buildProfile(state: TrainingState, sessions: FeedbackSession[], 
     // Sessions that trained a cautioned area without pain count toward lifting the caution.
     if (s.kind === "strength") {
       for (const c of cautions.values()) {
-        if (!c.injury || s.finishedAt <= c.lastReportAt) continue;
-        const trained = s.sets.filter((l) => loadsArea(l.exerciseId, c.injury!));
+        if (s.finishedAt <= c.lastReportAt) continue;
+        const trained = s.sets.filter((l) => loadsArea(l.exerciseId, c));
         if (trained.length > 0 && !trained.some((l) => l.painFlag)) c.painFreeSessions += 1;
       }
     }
@@ -136,7 +147,11 @@ export function buildProfile(state: TrainingState, sessions: FeedbackSession[], 
       // The user said this area is fine now: what was reported up to then is set aside.
       if (s.finishedAt <= (cleared[l.painArea] ?? -Infinity)) continue;
       const c = cautions.get(l.painArea);
+      // Somewhere the list doesn't name: exercises like the one that hurt are what's known to load it.
+      const family = findExercise(l.exerciseId)?.family;
+      const like = AREA_INJURY[l.painArea] || AREA_FAMILIES[l.painArea] || !family ? [] : [family];
       if (c) {
+        c.families = [...new Set([...c.families, ...like])];
         if (c.lastReportAt !== s.finishedAt) c.reports += 1;
         c.lastReportAt = s.finishedAt;
         c.painFreeSessions = 0;
@@ -144,6 +159,7 @@ export function buildProfile(state: TrainingState, sessions: FeedbackSession[], 
         cautions.set(l.painArea, {
           area: l.painArea,
           injury: AREA_INJURY[l.painArea] ?? null,
+          families: AREA_FAMILIES[l.painArea] ?? like,
           reports: 1,
           firstReportAt: s.finishedAt,
           lastReportAt: s.finishedAt,
@@ -179,9 +195,12 @@ export function buildProfile(state: TrainingState, sessions: FeedbackSession[], 
   };
 }
 
+/** An area as it reads after "your": "shoulder", or "sore spot" for one the list has no name for. */
+export const areaName = (area: string): string => (area === "Somewhere else" ? "sore spot" : area.toLowerCase());
+
 /** The active caution an exercise falls under, if any. */
 export function cautionFor(profile: TrainingProfile, exerciseId: string): Caution | undefined {
-  return profile.cautions.find((c) => c.active && c.injury !== null && loadsArea(exerciseId, c.injury));
+  return profile.cautions.find((c) => c.active && loadsArea(exerciseId, c));
 }
 
 /**
@@ -191,7 +210,7 @@ export function cautionFor(profile: TrainingProfile, exerciseId: string): Cautio
  */
 export function applyProfile(session: SessionPlan, profile: TrainingProfile): SessionPlan {
   const retest = new Set(profile.rebenchmark);
-  if (session.kind !== "strength" || (!profile.cautions.some((c) => c.active && c.injury) && retest.size === 0)) return session;
+  if (session.kind !== "strength" || (!profile.cautions.some((c) => c.active) && retest.size === 0)) return session;
   // A working weight being re-tested gets a benchmark set, outside lighter sessions; a caution wins over it.
   const easier = session.deload || session.comeback;
   const bench = (p: Prescription) => (!easier && retest.has(p.exerciseId) && p.loadType !== "time" && !p.painCheck ? { ...p, benchmarkSet: true } : p);
@@ -216,7 +235,7 @@ export function markCaution(p: Prescription, profile: TrainingProfile): Prescrip
 
 /** The recently painful areas an exercise loads, e.g. ["Shoulder"]. */
 export function cautionAreasFor(profile: TrainingProfile, exerciseId: string): string[] {
-  return profile.cautions.filter((c) => c.active && c.injury !== null && loadsArea(exerciseId, c.injury)).map((c) => c.area);
+  return profile.cautions.filter((c) => c.active && loadsArea(exerciseId, c)).map((c) => c.area);
 }
 
 /** Swaps for a reason that's come up before stick by default: twice too hard means it's too hard for now. */

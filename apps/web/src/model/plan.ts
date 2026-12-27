@@ -51,6 +51,17 @@ export function newCore(profile: Profile, equipment: Equipment, now: number, set
   };
 }
 
+/**
+ * A new setup beside sessions already logged, when the old setup was lost: the programme starts
+ * from its first week, and sessions are counted on from the last one so the two don't share numbers.
+ */
+export function freshCore(profile: Profile, equipment: Equipment, now: number, history: SessionRecord[]): Core {
+  const core = newCore(profile, equipment, now);
+  if (history.length === 0) return core;
+  const nextIndex = history.reduce((max, r) => Math.max(max, r.index), -1) + 1;
+  return { ...core, nextIndex, positionOffset: -nextIndex };
+}
+
 export function daysSinceLastStrength(history: SessionRecord[], now: number): number | undefined {
   for (let i = history.length - 1; i >= 0; i--) {
     const r = history[i]!;

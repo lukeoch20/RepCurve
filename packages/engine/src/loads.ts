@@ -1,6 +1,7 @@
 import { STARTING_LOAD_RATIO } from "@repcurve/exercises";
 import { availableLoadsKg, loadForReps, loadUnitsFor, roundDownToOwned } from "@repcurve/shared";
 import type { Equipment, Exercise, Profile, Rir, TrainingLevel } from "@repcurve/shared";
+import { ageLoadFactor, loadBodyweightKg } from "./care.js";
 import { LEVEL_LOAD_MULTIPLIER } from "./level.js";
 
 /** Exercises with a weight to choose: dumbbells, a barbell, or a machine or cable stack. */
@@ -16,7 +17,7 @@ export function startingTargetReps(repRange: [number, number]): number {
 /**
  * Starting load for an exercise. If an e1RM is known, derive the load for the
  * lower part of the rep range at the target RIR; otherwise use a
- * conservative bodyweight ratio. Always rounded down to a load that can be set (an owned dumbbell,
+ * conservative bodyweight ratio, gentler for older and very heavy people (see care.ts). Always rounded down to a load that can be set (an owned dumbbell,
  * a plate step on the bar, a stack setting), and never below the lightest one.
  */
 export function startingLoadKg(
@@ -36,7 +37,7 @@ export function startingLoadKg(
     target = loadForReps(e1rmKg, startingTargetReps(repRange), targetRir);
   } else {
     const ratio = STARTING_LOAD_RATIO[e.id]?.[profile.sex] ?? 0.1;
-    target = ratio * profile.bodyweightKg * LEVEL_LOAD_MULTIPLIER[level];
+    target = ratio * loadBodyweightKg(profile) * LEVEL_LOAD_MULTIPLIER[level] * ageLoadFactor(profile.age);
   }
   return roundDownToOwned(target, owned);
 }

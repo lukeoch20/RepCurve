@@ -3,7 +3,7 @@ import { IS_NATIVE } from "../platform/runtime";
 import React, { useMemo, useState } from "react";
 import { mobilityMinutes } from "@repcurve/engine";
 import { loadUnitsFor } from "@repcurve/shared";
-import { ACTIVITY_NAME, cardioLabel, dayLabel, plural } from "../model/format";
+import { ACTIVITY_NAME, cardioLabel, dayLabel, easeBackLeft, plural } from "../model/format";
 import { blockStatus, routinePlan, trainedFamilies } from "../model/mobility";
 import { contextFor, exerciseCount, isRegenerated, regenerateToday, timeChoices, todayPlan, weekSlots, weekStreak } from "../model/plan";
 import type { Core, SessionRecord } from "../model/types";
@@ -114,7 +114,7 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
       {away !== null ? (
         <div className="banner good">
           <b>Welcome back</b>
-          {plan.comeback ? "It's been a couple of weeks, so today eases you back in. " : `It's been ${away} days. `}
+          {plan.easeBack ? `It's been ${Math.floor(away / 7)} weeks, so today is lighter. ${easeBackLeft(plan.easeBack)} ` : plan.comeback ? "It's been a couple of weeks, so today eases you back in. " : `It's been ${away} days. `}
           Coming back after a break is the habit that matters most{returnBadge ? `, and finishing today earns the ${returnBadge} badge` : ""}.
         </div>
       ) : null}

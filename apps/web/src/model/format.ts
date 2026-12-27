@@ -1,6 +1,6 @@
 import { displayLoad, formatLoad } from "@repcurve/shared";
 import type { LoadType, Rir, Units } from "@repcurve/shared";
-import type { CardioActivity, CardioPlan } from "@repcurve/engine";
+import type { CardioActivity, CardioPlan, SessionPlan } from "@repcurve/engine";
 
 /** Short names for choosing an activity. */
 export const ACTIVITY_NAME: Record<CardioActivity, string> = {
@@ -67,4 +67,12 @@ export function dayLabel(t: number, now: number): string {
   if (diff === 1) return "Yesterday";
   if (diff < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** What follows an easier session after a long break. */
+export function easeBackLeft(e: NonNullable<SessionPlan["easeBack"]>): string {
+  const after = e.left - 1;
+  const then = e.retest ? "a benchmark set then finds your working weights again" : "then the weights build again from what you lift";
+  if (after === 0) return `This is the last easier session: ${then}.`;
+  return `${after} more easier session${after === 1 ? "" : "s"} after this one: ${then}.`;
 }

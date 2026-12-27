@@ -32,6 +32,8 @@ export interface ExerciseProgress {
    * heavier or harder until a session goes by without pain.
    */
   painCheck?: boolean;
+  /** Set after a very long break: the next normal session starts with a benchmark set from the current weight. */
+  retest?: boolean;
 }
 
 export type ProgressionAction =
@@ -308,6 +310,7 @@ export function calibrate(progress: ExerciseProgress, logs: SetLog[], ctx: Engin
     stalls: 0,
     timesPerformed: progress.timesPerformed + 1,
   };
+  delete base.retest;
   const same = (patch: Partial<ExerciseProgress>, reason: string): ProgressionResult => {
     const next = { ...base, ...patch };
     return { next, performed: next, action: "calibrated", reason };

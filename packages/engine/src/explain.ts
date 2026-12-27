@@ -1,3 +1,4 @@
+import { benchmarkDelayWeeks } from "./care.js";
 import type { Equipment, Muscle, Pattern, Profile, Split, TrainingLevel } from "@repcurve/shared";
 import { SPLIT_MIN_STRENGTH_DAYS } from "./template.js";
 import type { SessionKind } from "./types.js";
@@ -72,6 +73,10 @@ export function explain(
     lines.push(
       "Week 1 is a benchmark week: on the first set of each dumbbell exercise, do as many clean reps as you can, stopping when you could still do about two more. That sets your starting weights for the rest of the block.",
     );
+  } else {
+    const delay = benchmarkDelayWeeks(profile.age);
+    if (delay === null) lines.push("There are no as-many-as-you-can sets under 18: your working weights build from the sets you log.");
+    else if (delay > 0) lines.push(`First weights start lighter for your age, and the first ${delay} weeks have no as-many-as-you-can sets. Those come in week ${delay + 1} and set your working weights from there.`);
   }
   if (profile.trainingHistory === "never") {
     lines.push("Week 1 runs one round lighter than the rest of the block so you can learn the movements without being wrecked for the next day.");

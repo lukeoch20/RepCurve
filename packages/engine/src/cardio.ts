@@ -1,4 +1,5 @@
 import type { Equipment, Profile, TrainingLevel } from "@repcurve/shared";
+import { STEADY_CARDIO_WEEKS, gentleCardio } from "./care.js";
 import type { CardioActivity, CardioPlan, CardioSegment, SessionPlan } from "./types.js";
 
 export interface CardioSessionInput {
@@ -128,7 +129,8 @@ export function buildCardioSession(input: CardioSessionInput): SessionPlan {
   const firstWeekNovice = input.level === "novice" && input.week === 1 && input.profile.trainingHistory === "never";
   const nudge = effortNudge(input.lastEffort);
   // The second cardio day of a week is intervals; with one cardio day a week, every other week is.
-  const intervals = !firstWeekNovice && ((input.cardioPerWeek ?? 2) > 1 ? input.cardioIndex % 2 === 1 : input.week % 2 === 0);
+  const gentle = gentleCardio(input.profile);
+  const intervals = !firstWeekNovice && !(gentle && input.week <= STEADY_CARDIO_WEEKS) && ((input.cardioPerWeek ?? 2) > 1 ? input.cardioIndex % 2 === 1 : input.week % 2 === 0);
 
   const segments: CardioSegment[] = [];
   let plan: CardioPlan;
@@ -150,7 +152,7 @@ export function buildCardioSession(input: CardioSessionInput): SessionPlan {
     const reps = Math.max(1, Math.min(fit, Math.max(2, Math.min(4 + input.week, 10) + nudge)));
     segments.push({ minutes: warm, intent: "warmup", effort: 3, note: notes.warm });
     for (let i = 0; i < reps; i++) {
-      const hard: CardioSegment = { minutes: hardMin, intent: "hard", effort: 8 };
+      const hard: CardioSegment = { minutes: hardMin, intent: "hard", effort: gentle ? 7 : 8 };
       if (i === 0) hard.note = notes.hard;
       segments.push(hard);
       const easy: CardioSegment = { minutes: 1, intent: "easy", effort: 3 };

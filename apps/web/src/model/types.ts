@@ -61,6 +61,8 @@ export interface Core {
   equipment: Equipment;
   /** Places the user trains. Missing on setups from before locations existed. */
   locations?: Locations;
+  /** `profile.bodyweightKg` was read from Apple Health; `typedKg` is what the person entered. Never saved with the rest. */
+  healthWeight?: { typedKg: number };
   /** Activity logged outside RepCurve. Missing means none. */
   activities?: ExtraActivity[];
   settings: Settings;

@@ -1,3 +1,4 @@
+import { withoutHealthWeight } from "./healthWeight";
 import { coreProblem, migrateData } from "./migrate";
 import type { AppData } from "./types";
 
@@ -5,7 +6,9 @@ export const BACKUP_FORMAT = "repcurve-backup";
 export const BACKUP_VERSION = 1;
 
 export function exportBackup(data: AppData, now: number): string {
-  return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date(now).toISOString(), ...data }, null, 1);
+  // A backup file can end up in iCloud, so it has the typed weight rather than one from Apple Health.
+  const core = data.core && withoutHealthWeight(data.core);
+  return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date(now).toISOString(), ...data, core }, null, 1);
 }
 
 /**

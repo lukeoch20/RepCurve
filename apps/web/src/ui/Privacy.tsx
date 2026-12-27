@@ -44,7 +44,7 @@ function PrivacyNote(): React.ReactElement {
       {native ? (
         <section className="howto">
           <h3 className="eyebrow">Apple Health</h3>
-          <p className="prose">Only if you turn it on in Settings: each finished workout is saved to Apple Health (its type, start and end time, and estimated calories), and your latest body weight can be read from it. Nothing else is shared with Health, and nothing from Health leaves your phone.</p>
+          <p className="prose">Only if you turn it on in Settings: each finished workout is saved to Apple Health (its type, start and end time, and estimated calories), and your latest body weight can be read from it. That weight stays on this iPhone and out of iCloud and backups. Nothing else is shared with Health, and nothing from Health leaves your phone.</p>
         </section>
       ) : null}
       {native ? (

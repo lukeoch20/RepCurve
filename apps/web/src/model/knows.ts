@@ -1,10 +1,12 @@
 import {
+  areaName,
   CAUTION_CLEAR_SESSIONS,
   CAUTION_MAX_DAYS,
   MUSCLES,
   PROMOTION_SESSIONS,
   SORE_GROUP_NAME,
   volumeTarget,
+  BENCHMARK_MIN_AGE,
   type ExerciseChange,
 } from "@repcurve/engine";
 import { findExercise } from "@repcurve/exercises";
@@ -27,7 +29,7 @@ export interface Knows {
   };
   /** Hard sets per muscle in a week of the current plan (a secondary muscle counts half). */
   weeklySets: { muscle: Muscle; name: string; sets: number }[];
-  cautions: { area: string; title: string; detail: string; changes: string; lifts: string | null }[];
+  cautions: { area: string; title: string; detail: string; changes: string; lifts: string }[];
   swaps: { exerciseId: string; name: string; what: string; action: "Bring it back" | "Forget this" }[];
   soreness: { group: Muscle; name: string; text: string }[];
   weights: { exerciseId: string; name: string; now: string; trend: string; retesting: boolean; canRetest: boolean }[];
@@ -75,17 +77,16 @@ export function whatRepCurveKnows(core: Core, history: SessionRecord[], now: num
   const cautions = profile.cautions
     .filter((c) => c.active)
     .map((c) => {
-      const area = c.area.toLowerCase();
+      const area = areaName(c.area);
       return {
         area: c.area,
         title: c.area,
         detail: `Pain flagged ${times(c.reports)}, ${c.reports === 1 ? `on ${shortDate(c.lastReportAt)}` : `since ${shortDate(c.firstReportAt)}, last on ${shortDate(c.lastReportAt)}`}.`,
-        changes: c.injury
-          ? `Exercises that work your ${area} get a check-in first, skip test sets and don't get heavier.`
-          : `Noted for your record. No exercise is marked as hard on the ${area}, so the plan doesn't change.`,
-        lifts: c.injury
-          ? `Lifts after ${CAUTION_CLEAR_SESSIONS} pain-free sessions or ${CAUTION_MAX_DAYS / 7} weeks. Pain-free so far: ${c.painFreeSessions} of ${CAUTION_CLEAR_SESSIONS}.`
-          : null,
+        changes:
+          c.area === "Somewhere else"
+            ? "Exercises like the one that hurt get a check-in first, skip test sets and don't get heavier."
+            : `Exercises that work your ${area} get a check-in first, skip test sets and don't get heavier.`,
+        lifts: `Lifts after ${CAUTION_CLEAR_SESSIONS} pain-free sessions or ${CAUTION_MAX_DAYS / 7} weeks. Pain-free so far: ${c.painFreeSessions} of ${CAUTION_CLEAR_SESSIONS}.`,
       };
     });
 
@@ -125,14 +126,14 @@ export function whatRepCurveKnows(core: Core, history: SessionRecord[], now: num
       const e = findExercise(p.exerciseId)!;
       const reps = e.loadType === "time" ? `${p.targetReps} s` : `${p.targetReps} reps`;
       const load = p.loadKg !== null ? `${loadText(p.loadKg, e.loadType, units)} × ` : "";
-      const isRetesting = retesting.has(p.exerciseId);
+      const isRetesting = retesting.has(p.exerciseId) || p.retest === true;
       return {
         exerciseId: p.exerciseId,
         name: e.name,
         now: `${load}${reps}${e.unilateral ? " per side" : ""} · range ${p.repRange[0]}–${p.repRange[1]}`,
         trend: isRetesting ? "Re-testing on your next full session" : (TREND[lastChange.get(p.exerciseId)?.action ?? "hold"] ?? "Holding steady"),
         retesting: isRetesting,
-        canRetest: e.loadType !== "time" && !isRetesting,
+        canRetest: e.loadType !== "time" && !isRetesting && core.profile.age >= BENCHMARK_MIN_AGE,
       };
     });
 

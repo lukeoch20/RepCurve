@@ -132,6 +132,22 @@ describe("logging sets", () => {
   });
 });
 
+describe("flagging pain on a set already logged", () => {
+  it("stops the exercise for today, as It hurt does, and an undone skip stays undone", () => {
+    const { core, active } = fresh(4);
+    const ref = setOrder(active.plan)[0]!;
+    const v = { loadKg: lbToKg(20), reps: 8, rir: 2 as const };
+    let a = logSet(active, ref, v, core, 1_000);
+    expect(pending(a).some((r) => r.slot === ref.slot)).toBe(true);
+    a = editSet(a, ref.slot, 0, { ...v, painFlag: true }, core);
+    expect(a.skippedSlots).toEqual([ref.slot]);
+    expect(pending(a).some((r) => r.slot === ref.slot)).toBe(false);
+    expect(nextUp(a)?.slot).not.toBe(ref.slot);
+    a = editSet({ ...a, skippedSlots: [] }, ref.slot, 0, { ...v, reps: 7, painFlag: true }, core);
+    expect(a.skippedSlots).toEqual([]);
+  });
+});
+
 describe("adding a set", () => {
   it("adds one more set to an exercise: in order, in the counts, and in the timer", () => {
     const { core, active } = fresh(4);

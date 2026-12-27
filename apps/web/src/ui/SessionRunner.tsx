@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { alternativesFor, cautionAreasFor, needsRampSet, prescriptionsOf, swapSticks, type Prescription, type SwapReason } from "@repcurve/engine";
+import { alternativesFor, areaName, cautionAreasFor, needsRampSet, prescriptionsOf, swapSticks, type Prescription, type SwapReason } from "@repcurve/engine";
 import { getExercise } from "@repcurve/exercises";
 import { loadUnitsFor, platesFor, plateText } from "@repcurve/shared";
 import type { Rir } from "@repcurve/shared";
 import { cheerFor, exerciseDone, type Cheer } from "../model/cheer";
-import { EFFORT_OPTIONS, clock, effortLabel, loadNumber, plural, repsUnit } from "../model/format";
+import { EFFORT_OPTIONS, clock, easeBackLeft, effortLabel, loadNumber, plural, repsUnit } from "../model/format";
 import { contextFor, exerciseCount } from "../model/plan";
 import { profileFor } from "../model/profile";
 import {
@@ -139,8 +139,10 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
         ) : null}
         {active.plan.comeback ? (
           <div className="banner info">
-            <b>Welcome back</b>
-            It's been a while, so today is a little lighter. Next session picks up from what you lift today.
+            <b>{active.plan.easeBack && !active.plan.easeBack.first ? "Easing back in" : "Welcome back"}</b>
+            {active.plan.easeBack
+              ? `${active.plan.easeBack.first ? "It's been a while, so weights are lighter and there's one set fewer." : "Same weights as your last sessions, with one set fewer."} ${easeBackLeft(active.plan.easeBack)}`
+              : "It's been a while, so today is a little lighter. Next session picks up from what you lift today."}
           </div>
         ) : null}
 
@@ -376,9 +378,9 @@ function ExerciseBlock(props: {
       </div>
       {p.painCheck && logged.length === 0 && !skipped && !painChecked ? (
         <div className="banner adjust" role="status">
-          <b>{p.caution ? `Your ${p.caution.toLowerCase()} hurt recently` : "Last time this hurt"}</b>
+          <b>{p.caution ? `Your ${areaName(p.caution)} hurt recently` : "Last time this hurt"}</b>
           {p.caution
-            ? `This one works your ${p.caution.toLowerCase()} too. How does it feel today? Go ahead only if it's fine at rest and moving it gently without weight doesn't hurt. It's held steady until your ${p.caution.toLowerCase()} has had a couple of pain-free sessions.`
+            ? `This one works your ${areaName(p.caution)} too. How does it feel today? Go ahead only if it's fine at rest and moving it gently without weight doesn't hurt. It's held steady until your ${areaName(p.caution)} has had a couple of pain-free sessions.`
             : "How does it feel today? Go ahead only if it's fine at rest and moving it gently without weight doesn't hurt. It's kept a step lighter either way."}
           <div className="row-wrap" style={{ marginTop: 10 }}>
             <button type="button" className="btn small" onClick={() => setPainChecked(true)}>Feels fine</button>
@@ -715,7 +717,7 @@ function SwapSheet(props: { core: Core; active: ActiveSession; p: Prescription; 
   );
   // Options that spare a recently painful area come first; the others are marked.
   const alts = alternativesFor(props.p, ctx, inSession, reason, profile);
-  const areasOf = (id: string) => cautionAreasFor(profile, id).map((a) => a.toLowerCase());
+  const areasOf = (id: string) => cautionAreasFor(profile, id).map(areaName);
   const allLoadCaution = alts.length > 0 && alts.every((e) => areasOf(e.id).length > 0);
   const pickReason = (r: SwapReason) => {
     setReason(r);

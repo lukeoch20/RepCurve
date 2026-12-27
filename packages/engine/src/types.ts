@@ -103,6 +103,17 @@ export interface SessionPlan {
   /** Why a deload session is lighter: recent grinds, or a planned light week. Set only when `deload` is. */
   deloadReason?: "strain" | "scheduled";
   comeback: boolean;
+  /** The easier weeks after a break of four weeks or more. Set only when `comeback` is. */
+  easeBack?: {
+    /** The first session back, whose loads are cut; later ones build on what was lifted then. */
+    first: boolean;
+    /** Share taken off working weights. */
+    cut: number;
+    /** Easier sessions left, this one included. */
+    left: number;
+    /** A new benchmark follows the easier sessions. */
+    retest: boolean;
+  };
   /** Plain-language notes about compromises in this session, e.g. settings that leave little room. */
   notes?: string[];
   /** Movements the user's equipment can't train, and the smallest step that would cover them. */

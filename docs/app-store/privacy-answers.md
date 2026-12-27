@@ -22,7 +22,8 @@ Tracking: **No**. Tracking domains: none. These match `ios/App/App/PrivacyInfo.x
 **Privacy Policy URL:** https://lukeoch20.github.io/RepCurve/privacy.html
 
 **Health data rules (guideline 5.1.3):** Health data isn't used for advertising or shared, and the
-privacy policy says so. The HealthKit usage strings are in `ios/App/App/Info.plist`.
+privacy policy says so. The body weight read from Health is never put
+in iCloud: it's in a folder left out of backups. The HealthKit usage strings are in `ios/App/App/Info.plist`.
 
 If this ever changes (analytics, a server, sync, a crash reporter), these answers, the privacy
 manifest, the privacy policy page and the in-app privacy note (`apps/web/src/ui/Privacy.tsx`)
