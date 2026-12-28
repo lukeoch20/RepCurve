@@ -233,7 +233,7 @@
 [data-style="pixel"] :is(.streak, .level-chip) { border-radius: 0; border: 2px solid var(--accent-line); background: var(--accent-wash); color: var(--accent); }
 [data-style="pixel"] .example-tag { border-radius: 0; border: 2px solid var(--control-line); }
 [data-style="pixel"] .set-row .cell { border-radius: 0; }
-[data-style="pixel"] .cal-day { border-radius: 0; }
+[data-style="pixel"] :is(.cal-day, .year-dot) { border-radius: 0; }
 [data-style="pixel"] .glyph { border-radius: 0; border: 2px solid var(--control-line); background: var(--sunk); color: var(--chart); }
 [data-style="pixel"] :is(.lineup-tag, .block-tag) { border-color: var(--control-line); color: var(--accent); }
 [data-style="pixel"] .week-day.upcoming .k { border-color: var(--control-line); }

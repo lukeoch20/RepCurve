@@ -85,6 +85,8 @@ export function Progress(props: { core: Core; history: SessionRecord[] }): React
         </section>
       )}
 
+      <CalendarCard history={history} now={now} />
+
       <ChallengeCard challenge={monthChallenge(history, core, now)} />
 
       <TrophyShelf core={core} history={history} />
@@ -94,8 +96,6 @@ export function Progress(props: { core: Core; history: SessionRecord[] }): React
       <LifetimeCard history={history} units={units} />
 
       {lifts.length > 0 ? <RecordsWall lifts={lifts} units={units} /> : null}
-
-      <CalendarCard history={history} now={now} />
 
       <MobilityProgress core={core} now={now} />
 

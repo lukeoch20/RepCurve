@@ -280,7 +280,7 @@
 [data-style="diamond"] .week-day.next .k { border-color: var(--accent); }
 [data-style="diamond"] .week-day.upcoming .k { border-color: var(--control-line); }
 [data-style="diamond"] .cal-day { border-radius: var(--radius-sm); }
-[data-style="diamond"] .cal-day.cardio { box-shadow: inset 0 0 0 1px var(--accent); }
+[data-style="diamond"] .cal-day.is-cardio { box-shadow: inset 0 0 0 1px var(--accent); }
 [data-style="diamond"] .sheet { border-radius: 0; border-top: 2px solid var(--facet-low); }
 [data-style="diamond"] .scrim { background: rgb(0 0 0 / 0.5); }
 [data-style="diamond"] .tip-spot { border-radius: 0; outline-color: var(--focus); box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.62); }

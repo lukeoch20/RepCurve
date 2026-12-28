@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from "react";
 import { displayLoad, type Units } from "@repcurve/shared";
-import { badges, equivalent, lifetimeMovedKg, liftLevel, monthCalendar, type Badge, type Challenge } from "../model/gamify";
+import { badges, equivalent, lifetimeMovedKg, liftLevel, monthCalendar, yearCalendar, type Badge, type Challenge } from "../model/gamify";
 import type { LiftSeries } from "../model/progress";
 import type { Core, SessionRecord } from "../model/types";
-import { Icon, Sheet } from "./common";
+import { Icon, Seg, Sheet } from "./common";
 
 const TIER_LABEL = { bronze: "Bronze", silver: "Silver", gold: "Gold", platinum: "Platinum" } as const;
 
@@ -131,33 +131,72 @@ export function ChallengeCard(props: { challenge: Challenge; compact?: boolean }
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
-/** A month of workouts: filled days for lifting, ringed days for cardio. */
+type YearMonth = { y: number; m: number };
+
+/** Workouts on a calendar, a month or a whole year at a time: filled days for lifting, ringed days for cardio. */
 export function CalendarCard(props: { history: SessionRecord[]; now: number }): React.ReactElement {
   const today = new Date(props.now);
-  const [ym, setYm] = useState({ y: today.getFullYear(), m: today.getMonth() });
-  const firstDone = props.history.filter((r) => !r.skipped).reduce((t, r) => Math.min(t, r.finishedAt), props.now);
-  const earliest = new Date(firstDone);
-  const atStart = ym.y < earliest.getFullYear() || (ym.y === earliest.getFullYear() && ym.m <= earliest.getMonth());
-  const atEnd = ym.y > today.getFullYear() || (ym.y === today.getFullYear() && ym.m >= today.getMonth());
-  const weeks = monthCalendar(props.history, ym.y, ym.m, props.now);
-  const count = weeks.flat().filter((d) => d && (d.strength || d.cardio)).length;
-  const label = new Date(ym.y, ym.m, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
-  const step = (dir: number) => setYm(({ y, m }) => ({ y: m + dir < 0 ? y - 1 : m + dir > 11 ? y + 1 : y, m: (m + dir + 12) % 12 }));
+  const [view, setView] = useState<"month" | "year">("month");
+  const [ym, setYm] = useState<YearMonth>({ y: today.getFullYear(), m: today.getMonth() });
+  const first = new Date(props.history.filter((r) => !r.skipped).reduce((t, r) => Math.min(t, r.finishedAt), props.now));
+  // Months counted from year 0, so the first and last ones to show compare as numbers.
+  const at = ym.y * 12 + ym.m;
+  const start = first.getFullYear() * 12 + first.getMonth();
+  const end = today.getFullYear() * 12 + today.getMonth();
+  const year = view === "year";
+  const label = year ? String(ym.y) : new Date(ym.y, ym.m, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const step = (dir: number) => {
+    const to = Math.min(end, Math.max(start, at + dir * (year ? 12 : 1)));
+    setYm({ y: Math.floor(to / 12), m: to % 12 });
+  };
   return (
     <section className="card stack" style={{ gap: 10 }}>
       <div className="card-head">
         <h2 className="h3">Calendar</h2>
         <div className="row" style={{ gap: 4, alignItems: "center" }}>
-          <button type="button" className="btn small ghost" aria-label="Previous month" disabled={atStart} onClick={() => step(-1)}><Icon name="chevronLeft" size={16} /></button>
+          <button type="button" className="btn small ghost" aria-label={`Previous ${view}`} disabled={year ? ym.y <= first.getFullYear() : at <= start} onClick={() => step(-1)}><Icon name="chevronLeft" size={16} /></button>
           <span className="meta small" style={{ minWidth: "7.5rem", textAlign: "center" }}>{label}</span>
-          <button type="button" className="btn small ghost" aria-label="Next month" disabled={atEnd} onClick={() => step(1)}><Icon name="chevronRight" size={16} /></button>
+          <button type="button" className="btn small ghost" aria-label={`Next ${view}`} disabled={year ? ym.y >= today.getFullYear() : at >= end} onClick={() => step(1)}><Icon name="chevronRight" size={16} /></button>
         </div>
       </div>
+      <Seg
+        label="Calendar view"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "month", label: "Month" },
+          { value: "year", label: "Year" },
+        ]}
+      />
+      {year ? (
+        <YearDots
+          history={props.history}
+          now={props.now}
+          year={ym.y}
+          canOpen={(m) => ym.y * 12 + m >= start && ym.y * 12 + m <= end}
+          onOpen={(m) => {
+            setYm({ y: ym.y, m });
+            setView("month");
+          }}
+        />
+      ) : (
+        <MonthDays history={props.history} now={props.now} ym={ym} label={label} />
+      )}
+    </section>
+  );
+}
+
+function MonthDays(props: { history: SessionRecord[]; now: number; ym: YearMonth; label: string }): React.ReactElement {
+  const { ym, label } = props;
+  const weeks = monthCalendar(props.history, ym.y, ym.m, props.now);
+  const count = weeks.flat().filter((d) => d && (d.strength || d.cardio)).length;
+  return (
+    <>
       <div className="calendar" role="img" aria-label={`${label}: ${count} days with a workout`}>
         {WEEKDAYS.map((d, i) => <span key={i} className="cal-head" aria-hidden="true">{d}</span>)}
         {weeks.flat().map((d, i) =>
           d ? (
-            <span key={i} className={`cal-day${d.strength ? " lift" : d.cardio ? " cardio" : ""}${d.today ? " today" : ""}`}>
+            <span key={i} className={`cal-day${d.strength ? " is-lift" : d.cardio ? " is-cardio" : ""}${d.today ? " is-today" : ""}`}>
               {d.day}
             </span>
           ) : (
@@ -165,8 +204,44 @@ export function CalendarCard(props: { history: SessionRecord[]; now: number }): 
           ),
         )}
       </div>
-      <p className="meta small"><span className="cal-key lift" /> lifting <span className="cal-key cardio" /> cardio · {count} workout {count === 1 ? "day" : "days"} in {label.split(" ")[0]}</p>
-    </section>
+      <p className="meta small"><span className="cal-key is-lift" /> lifting <span className="cal-key is-cardio" /> cardio · {count} workout {count === 1 ? "day" : "days"} in {label.split(" ")[0]}</p>
+    </>
+  );
+}
+
+/** Twelve small months of dots. Tapping a month opens it in the month view. */
+function YearDots(props: { history: SessionRecord[]; now: number; year: number; canOpen: (month: number) => boolean; onOpen: (month: number) => void }): React.ReactElement {
+  const { history, now, year } = props;
+  const cal = useMemo(() => yearCalendar(history, year, now), [history, year, new Date(now).toDateString()]);
+  return (
+    <>
+      <p className="year-total">
+        <b className="hero-num num">{cal.days}</b> <span className="meta">workout {cal.days === 1 ? "day" : "days"}{cal.perWeek === null ? "" : ` · about ${Math.round(cal.perWeek * 10) / 10} a week`}</span>
+      </p>
+      <div className="year" role="group" aria-label={`Workouts in ${year}`}>
+        {cal.months.map(({ weeks, count }, m) => {
+          const date = new Date(year, m, 1);
+          return (
+            <button
+              key={m}
+              type="button"
+              className="year-month"
+              disabled={!props.canOpen(m)}
+              aria-label={`${date.toLocaleDateString(undefined, { month: "long", year: "numeric" })}: ${count} workout ${count === 1 ? "day" : "days"}`}
+              onClick={() => props.onOpen(m)}
+            >
+              <span className="year-name">{date.toLocaleDateString(undefined, { month: "short" })}</span>
+              <span className="year-days">
+                {weeks.flat().map((d, i) => (
+                  <i key={i} className={d ? `year-dot${d.strength ? " is-lift" : d.cardio ? " is-cardio" : d.date > now ? " is-ahead" : ""}${d.today ? " is-today" : ""}` : undefined} />
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="meta small"><span className="cal-key is-lift" /> lifting <span className="cal-key is-cardio" /> cardio · tap a month to open it</p>
+    </>
   );
 }
 
