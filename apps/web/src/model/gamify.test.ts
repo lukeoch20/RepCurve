@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { movedKg, newRecords } from "./celebrate";
 import {
   BADGE_DEFS, badgeList, badges, challengeTarget, equivalent, levelUps, liftLevel, monthCalendar, monthChallenge, newBadges, NO_COUNTS,
-  RETURN_GAP_DAYS, type Badge, type BadgeCounters,
+  RETURN_GAP_DAYS, yearCalendar, type Badge, type BadgeCounters,
 } from "./gamify";
 import { localWeek, newCore, planFor } from "./plan";
 import { liftSeries } from "./progress";
@@ -89,6 +89,25 @@ describe("calendar", () => {
     expect(days.find((d) => d.day === 7)!.strength).toBe(true);
     expect(days.find((d) => d.day === 9)!.cardio).toBe(true);
     expect(days.find((d) => d.day === 7)!.today).toBe(true);
+  });
+
+  it("lays out a year, counting each day once and averaging from the first workout", () => {
+    // Mon, Mon again, Wed, then the next Mon; seen four weeks after the start.
+    const h = [rec(0, 0, [squat(20)]), rec(1, 0, [], "cardio"), rec(2, 2, [], "cardio"), rec(3, 7, [squat(20)])];
+    const y = yearCalendar(h, 2026, T0 + 27 * DAY);
+    expect(y.months).toHaveLength(12);
+    expect(y.months.map((m) => m.count)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0]);
+    expect(y.days).toBe(3);
+    expect(y.perWeek).toBeCloseTo(3 / 4);
+  });
+
+  it("averages a year over that year only, and not before there are two weeks to go on", () => {
+    const h = [rec(0, 0, [squat(20)]), rec(1, 2, [squat(20)])];
+    expect(yearCalendar(h, 2026, T0 + 12 * DAY).perWeek).toBeNull();
+    expect(yearCalendar([], 2026, T0).perWeek).toBeNull();
+    // From 7 Sep to 31 Dec 2026 is 116 days, however long ago that was.
+    expect(yearCalendar(h, 2026, new Date(2028, 0, 1).getTime()).perWeek).toBeCloseTo(14 / 116);
+    expect(yearCalendar(h, 2027, new Date(2028, 0, 1).getTime())).toMatchObject({ days: 0, perWeek: 0 });
   });
 });
 

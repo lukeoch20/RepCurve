@@ -30,6 +30,32 @@ test("a first workout earns a badge, starts the monthly challenge, and fills Pro
   await expect(page.getByRole("img", { name: /: 1 days? with a workout$/ })).toBeVisible();
 });
 
+test("the calendar shows a whole year, and a month in it opens", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 10, 18, 9));
+  await onboard(page);
+  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  await page.getByRole("button", { name: "End" }).click();
+  await page.getByRole("button", { name: "Finish and save" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.clock.setFixedTime(new Date(2027, 0, 5, 9));
+  await page.reload();
+  await page.getByRole("button", { name: "Progress" }).click();
+
+  await page.getByRole("group", { name: "Calendar view" }).getByRole("button", { name: "Year" }).click();
+  const year = page.getByRole("group", { name: /^Workouts in / });
+  await expect(year).toHaveAccessibleName("Workouts in 2027");
+  await expect(page.getByRole("button", { name: "Next year" })).toBeDisabled();
+  await page.getByRole("button", { name: "Previous year" }).click();
+  await expect(year).toHaveAccessibleName("Workouts in 2026");
+  await expect(year.getByRole("button")).toHaveCount(12);
+  await expect(page.getByRole("button", { name: "Previous year" })).toBeDisabled();
+  // Before the first workout there's nothing to open.
+  await expect(year.getByRole("button", { name: "October 2026: 0 workout days" })).toBeDisabled();
+  await year.getByRole("button", { name: "November 2026: 1 workout day" }).click();
+  await expect(page.getByRole("img", { name: "November 2026: 1 days with a workout" })).toBeVisible();
+});
+
 test("no screen is wider than the phone (nothing scrolls sideways)", async ({ page }) => {
   await onboard(page);
   await page.getByRole("button", { name: "Start session" }).click();

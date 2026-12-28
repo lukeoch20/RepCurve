@@ -151,6 +151,31 @@ export function monthCalendar(history: SessionRecord[], year: number, month: num
   return weeks;
 }
 
+export interface YearCalendar {
+  /** Twelve months, each laid out as in `monthCalendar`. */
+  months: { weeks: (CalendarDay | null)[][]; count: number }[];
+  /** Days with at least one workout. */
+  days: number;
+  /** Workout days a week, from the first workout (or 1 January) to today (or 31 December). Null in the first two weeks, when it says little. */
+  perWeek: number | null;
+}
+
+/** A whole year of workouts, month by month. */
+export function yearCalendar(history: SessionRecord[], year: number, now: number): YearCalendar {
+  const months = Array.from({ length: 12 }, (_, m) => {
+    const weeks = monthCalendar(history, year, m, now);
+    return { weeks, count: weeks.flat().filter((d) => d && (d.strength || d.cardio)).length };
+  });
+  const days = months.reduce((n, m) => n + m.count, 0);
+  const first = done(history)[0];
+  if (!first) return { months, days, perWeek: null };
+  const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+  const from = Math.max(new Date(year, 0, 1).getTime(), midnight(first.finishedAt));
+  const to = Math.min(new Date(year, 11, 31).getTime(), midnight(now));
+  const span = Math.round((to - from) / DAY_MS) + 1;
+  return { months, days, perWeek: span >= 14 ? (days * 7) / span : null };
+}
+
 // ---------------------------------------------------------------- badges
 
 export type Tier = "bronze" | "silver" | "gold" | "platinum";
