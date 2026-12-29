@@ -13,8 +13,6 @@ export interface Settings {
   keepAwake: boolean;
   /** A buzz on each logged set and a bigger one at the end, where the phone allows it. */
   haptics: boolean;
-  /** Log how many reps were left (0 to 4+) instead of Easy, Right or Too hard. Missing means no. */
-  repsLeft?: boolean;
   /** The cardio activity the user picked last; used whenever the day's equipment and format allow. */
   cardioActivity?: CardioActivity;
   /** Training days and time last added to the phone's calendar as reminders. */

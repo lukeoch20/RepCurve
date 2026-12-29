@@ -8,8 +8,8 @@ test("a new user sets up, logs sets with the rest timer, finishes, and keeps pro
   await expect(page.getByRole("heading", { name: "Full body A" })).toBeVisible();
   await page.getByRole("button", { name: "Start session" }).click();
 
-  // Say how the first set felt, log it, and get coaching plus a switch timer.
-  await page.getByRole("group", { name: "How it felt" }).getByRole("button", { name: "Right" }).click();
+  // Say what the first set had left, log it, and get coaching plus a switch timer.
+  await page.getByRole("group", { name: "Reps in reserve" }).getByRole("button", { name: "2" }).click();
   await page.getByRole("button", { name: "Done · set 1" }).first().click();
   await expect(page.getByRole("status").filter({ hasText: "Good set" }).first()).toBeVisible();
   const dock = page.getByRole("timer");

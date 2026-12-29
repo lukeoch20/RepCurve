@@ -2,7 +2,7 @@ import { getExercise } from "@repcurve/exercises";
 import { lbToKg } from "@repcurve/shared";
 import type { Rir } from "@repcurve/shared";
 import { describe, expect, it } from "vitest";
-import { benchmarkReady, calibrate, freshProgress, ladderNeighbour, progressExercise, withExposure, type ExerciseProgress } from "./progression.js";
+import { benchmarkReady, calibrate, freshProgress, ladderNeighbour, judge, progressExercise, withExposure, type ExerciseProgress } from "./progression.js";
 import { adjustableEquipment, referenceContext, sets } from "./testkit.js";
 
 const ctx = referenceContext();
@@ -295,6 +295,14 @@ describe("when benchmark sets come", () => {
 
   it("count one session a day", () => {
     expect(after([0, 0, 0]).cleanCount).toBe(1);
+  });
+
+  it("hold off after a set with nothing left in reserve, until a good session", () => {
+    const zero = judge(after([]), sets(e.id, lb(20), [10, 10], [2, 0]));
+    expect(zero).toEqual({ clean: false, formBroke: true });
+    const held = withExposure(after([0, 3, 6]), zero, T + 9 * DAY);
+    expect(benchmarkReady(e, held, { age: 40 }, T + 10 * DAY)).toBe(false);
+    expect(benchmarkReady(e, withExposure(held, good, T + 12 * DAY), { age: 40 }, T + 13 * DAY)).toBe(true);
   });
 
   it("hold off while something is unresolved or once the weight is set", () => {

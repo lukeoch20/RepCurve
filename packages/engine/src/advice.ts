@@ -44,7 +44,7 @@ export function adviseNextSet(p: Prescription, done: SetLog[], ctx: EngineContex
   const owned = ctx.loadsFor(e);
 
   const feel = feelOf(last);
-  const tooHard = feel === "form" ? "Your form went." : feel === "hard" ? "That was too hard." : last.reps < lo ? `That's under ${lo} ${unit}.` : null;
+  const tooHard = feel === "form" ? "Your form went." : feel === "hard" ? "Nothing left in reserve." : last.reps < lo ? `That's under ${lo} ${unit}.` : null;
   const bench = p.benchmarkSet && sets.length === 1;
 
   if (isLoaded(e) && last.loadKg !== null) {
@@ -61,7 +61,7 @@ export function adviseNextSet(p: Prescription, done: SetLog[], ctx: EngineContex
     const first = sets[0]!.loadKg;
     const raised = first !== null && last.loadKg > first + 1e-6;
     if (p.coldStart && sets.length < p.sets && !raised && feel === "easy" && last.reps >= hi && up !== null && up <= last.loadKg * MAX_OVER + 1e-6) {
-      return { loadKg: up, targetReps: lo, tone: "adjust", message: `Easy, so the first guess was light. Try ${fmt(up)} for the next set.` };
+      return { loadKg: up, targetReps: lo, tone: "adjust", message: `Plenty left, so the first guess was light. Try ${fmt(up)} for the next set.` };
     }
     return { ...same, targetReps: clamp(last.reps, lo, hi), message: feel === null ? "Logged. Same again next round." : "Good set. Same weight next round." };
   }

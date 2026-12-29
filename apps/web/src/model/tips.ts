@@ -73,8 +73,8 @@ export const TIPS = [
   {
     id: "run.effort",
     kind: "lifting",
-    title: "Say how it felt",
-    body: "Right is the sweet spot: hard but clean, with a few good reps left. Easy at the top of the range moves you up. Too hard, or Form broke, brings the next set down a step. If you don't say, nothing changes.",
+    title: "Say what you had left",
+    body: "Reps in reserve are the good reps you could still have done. 1 or 2 is the sweet spot. 3+ at the top of the range moves you up sooner. 0, or losing your form, brings the next set down a step. If you don't say, nothing changes.",
   },
   {
     id: "run.done",

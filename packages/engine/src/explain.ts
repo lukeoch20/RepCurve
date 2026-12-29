@@ -86,7 +86,7 @@ export function explain(
     lines.push("Cardio is low impact and starts at a moderate effort. Harder minutes build up slowly, and going past 6 out of 10 is optional, after 12 good interval sessions.");
   }
   lines.push(
-    "Progress follows how your sets feel. Every set at the top of the rep range moves you up after one session if it was easy, or two if it was right; a big jump in weight takes one more. Too hard, short on reps or losing your form brings the next set down straight away.",
+    "Progress follows how many good reps you have left after each set. Every set at the top of the rep range moves you up after one session with 3 or more left, or two with 1 or 2 left; a big jump in weight takes one more. Nothing left, short on reps or losing your form brings the next set down straight away.",
   );
   lines.push("Expect the first two weeks to feel awkward and a little sore. Expect weeks three to eight to be where the numbers start moving.");
   return lines;
