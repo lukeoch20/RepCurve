@@ -30,10 +30,12 @@ joins it to the app) and `apps/web/src/ui/Account.tsx`.
 1. At supabase.com, create an account and a new project on the **Free** plan, in a US region. Keep the database
    password somewhere safe; the app doesn't need it.
 2. **SQL Editor:** paste all of `supabase/accounts.sql` and press Run.
-3. **Email sender.** Supabase's own sender only writes to the project's team, about two emails an hour, so
-   real users need another one: Authentication → Emails → SMTP Settings. A Gmail account works to start
-   (host `smtp.gmail.com`, port 465, the Gmail address as both sender and username, and a Google app password,
-   which needs 2-step verification). A service such as Resend needs a domain of our own.
+3. **Email sender.** Supabase's own sender only writes to the project's team, about two emails an hour, so real users
+   need another one. We use Resend on our own domain (bought at Cloudflare): free for 100 emails a day and 3,000 a
+   month, after which sending fails until the next day. In Resend, add the domain, let it add the DNS records through "Sign in to Cloudflare",
+   and create an API key with sending access. In Supabase, Authentication → Email → SMTP Settings: host
+   `smtp.resend.com`, port 465, username `resend`, password the API key, sender `login@` the domain. Then raise
+   Authentication → Rate Limits → emails to 100 an hour.
 4. **Email templates** (Authentication → Emails): in both **Confirm sign up** (new people) and **Magic link or OTP**
    (returning people), replace the link with the code:
    `<p>Your RepCurve code is <b>{{ .Token }}</b>. If you didn't ask for it, ignore this email.</p>`
