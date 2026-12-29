@@ -248,6 +248,44 @@ test("an ended sign-in says so and keeps the workouts; deleting the account does
   expect(a.ids()).toEqual(["s1"]);
 });
 
+test("answers to the health questions never leave the phone, and stay when the account's copy is used", async () => {
+  const health = { at: 5, answers: { condition: true, symptoms: false, limited: false } };
+  const a = phone(server, data({ ...newCore(), health }, "s1"));
+  await a.sync.signIn("a@b.co", "123456");
+  expect(server.copies.get("ann")!.core).not.toHaveProperty("health");
+
+  // Answering again changes nothing in the account.
+  a.data = { ...a.data, core: { ...a.data.core!, health: { ...health, clearedAt: 6 } } };
+  await a.sync.now();
+  expect(server.saves).toHaveLength(1);
+
+  // Another phone trains: this one takes its workout and keeps its own answers. A new phone has none.
+  const b = phone(server, data(null));
+  await b.sync.signIn("a@b.co", "123456");
+  expect(b.data.core).not.toHaveProperty("health");
+  b.add("s2");
+  await b.sync.now();
+  await a.sync.now();
+  expect(a.ids()).toEqual(["s1", "s2"]);
+  expect(a.data.core?.health).toEqual({ ...health, clearedAt: 6 });
+});
+
+test("health answers from an earlier copy are dropped, and never move to someone else's training", async () => {
+  const health = { at: 5, answers: { condition: false, symptoms: false, limited: false } };
+  expect(readCopy({ rev: 1, core: { ...newCore(), health }, sessions: [] })?.core).not.toHaveProperty("health");
+
+  server.copies.set("bob", { rev: 3, core: newCore(90), sessions: [rec("b1", 0)] });
+  const a = phone(server, data({ ...newCore(), health }, "s1"));
+  await a.sync.signIn("a@b.co", "123456");
+  await a.sync.signOut();
+  server.who = "bob";
+  await a.sync.signIn("bob@b.co", "123456");
+  expect(a.sync.state.question).not.toBeNull();
+  await a.sync.answer("account");
+  expect(a.ids()).toEqual(["b1"]);
+  expect(a.data.core).not.toHaveProperty("health");
+});
+
 test("server answers are told apart", () => {
   expect(problemOf({ message: "TypeError: Failed to fetch" }, 0)).toBe("offline");
   expect(problemOf({ message: "x" }, 540)).toBe("offline");

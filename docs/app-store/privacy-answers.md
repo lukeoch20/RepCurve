@@ -9,7 +9,7 @@ and **not** used for tracking.
 | --- | --- |
 | Contact Info → Email Address | The email people sign in with |
 | Identifiers → User ID | The username and the account's id |
-| Health & Fitness → Health | Typed body weight and height, injuries, pain and soreness, answers to health questions |
+| Health & Fitness → Health | Typed body weight and height, injuries, pain and soreness, whether illness or injury caused a break |
 | Health & Fitness → Fitness | Plan, workouts, mobility sessions |
 
 Sex and age go up with the profile, so also tick **Other Data → Other Data Types**, with the same three answers.
@@ -19,6 +19,7 @@ Not collected:
 | Data | Why |
 | --- | --- |
 | Body weight read from Apple Health, workouts written to it | Stays on the phone |
+| Answers to the health questions for new lifters 65+ (conditions, symptoms, doctor's limits) | Stay on the phone |
 | Error log, "How the plan is working" counts, backup files | Leave the phone only if the person sends them somewhere themselves |
 | Notifications | Scheduled on the phone |
 

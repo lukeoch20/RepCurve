@@ -344,8 +344,9 @@ textarea.input { padding: 10px 12px; min-height: 120px; font: 400 16px ui-monosp
 .lineup-item > svg { color: var(--ink); margin-left: -3px; }
 .lineup-item { position: relative; }
 /* The whole row opens the how-to, not only the name. */
-.lineup-item .exercise-link { text-decoration: none; }
-.lineup-item .exercise-link::after { inset: -14px -140px -14px -50px; }
+.lineup-item { position: relative; }
+.lineup-item .exercise-link { text-decoration: none; position: static; }
+.lineup-item .exercise-link::after { inset: 0; }
 
 /* session runner */
 .runner-head { position: sticky; top: 0; z-index: 10; background: var(--chrome); color: var(--chrome-ink); margin-inline: -18px; padding: calc(10px + env(safe-area-inset-top, 0px)) 17px 14px; --muted: #dedaca; }
