@@ -10,13 +10,13 @@ in `ios/App/App/Info.plist`), which is fine as long as it stays close to the sto
 
 **Category:** Health & Fitness. Secondary: none.
 
-**Price:** Free. No in-app purchases, no subscription, no ads.
+**Price:** Free. No in-app purchases, no subscription, no ads. An account (email sign-in) is part of 1.0.
 
 **Availability:** United States only (see [availability.md](availability.md)).
 
 **Promotional text** (170, can change without a new build):
 
-> Free, with no account and no ads. A strength plan built around your body, goal, time and equipment, adjusted after every session.
+> Free, with no ads. A strength plan built around your body, goal, time and equipment, adjusted after every session.
 
 **Keywords** (100, comma separated, no spaces, don't repeat words from the name, so no "fitness"):
 
@@ -28,7 +28,7 @@ in `ios/App/App/Info.plist`), which is fine as long as it stays close to the sto
 
 > General fitness guidance only, not medical advice. Check with a doctor before starting a new exercise program, especially with an injury or health condition, and stop any exercise that causes pain.
 >
-> RepCurve builds a strength plan around you, then coaches you through every set. Free, with no account and no ads.
+> RepCurve builds a strength plan around you, then coaches you through every set. Free, with no ads.
 >
 > Tell it your age, experience, goal, how many days and minutes you have, and what equipment you can use, at home or at the gym. RepCurve picks each exercise, weight and rep target, starting gently and rounding down to the weights you own, and adjusts the next session from how this one felt.
 >
@@ -52,8 +52,8 @@ in `ios/App/App/Info.plist`), which is fine as long as it stays close to the sto
 > • Streaks, records and a share card when you hit one
 > • Optional Apple Health: save each workout, read your body weight
 >
-> PRIVATE BY DESIGN
-> No account, no ads, no tracking. Your training stays on your phone. Export a backup any time.
+> YOUR TRAINING, BACKED UP
+> Sign in with your email and your plan and workouts are saved to your account, so they come back on a new phone. No ads and no tracking. Export a copy any time.
 >
 > Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 > Privacy Policy: https://lukeoch20.github.io/RepCurve/privacy.html

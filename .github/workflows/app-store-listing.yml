@@ -23,6 +23,11 @@ on:
         type: choice
         options: [AFTER_APPROVAL, MANUAL]
         default: AFTER_APPROVAL
+      sign_in:
+        description: Reviewer sign-in. keep = leave App Store Connect's setting and demo account as they are
+        type: choice
+        options: [keep, not_required]
+        default: keep
       dry_run:
         description: Only read and report; change nothing
         type: boolean
@@ -73,6 +78,7 @@ jobs:
           SUBMIT: ${{ inputs.submit }}
           RELEASE: ${{ inputs.release }}
           DRY_RUN: ${{ inputs.dry_run }}
+          SIGN_IN: ${{ inputs.sign_in }}
           CONTACT_FIRST: ${{ inputs.contact_first }}
           CONTACT_LAST: ${{ inputs.contact_last }}
           CONTACT_PHONE: ${{ inputs.contact_phone }}
