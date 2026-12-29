@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { onboard } from "./helpers";
 
-const FAMILIES = ["Inter", "Newsreader", "Archivo Narrow", "Cinzel", "Manrope", "Bodoni Moda", "Hanken Grotesk"];
+const FAMILIES = ["DM Sans", "Barlow Condensed", "Fraunces"];
 
 /** Loads each family from the page's own fonts; true when it has a face for it and the face is ready. */
 async function fontsReady(page: Page): Promise<Record<string, boolean>> {
@@ -25,7 +25,7 @@ test("fonts come with the app: every family loads and no other site is asked for
   expect(await fontsReady(page)).toEqual(Object.fromEntries(FAMILIES.map((f) => [f, true])));
   // The offline worker keeps every font, so each style looks right with no connection.
   const sw = await (await page.request.get("sw.js")).text();
-  for (const f of ["inter", "newsreader", "archivo-narrow", "cinzel", "manrope", "bodoni-moda", "hanken-grotesk"]) expect(sw).toContain(`${f}-latin-`);
+  for (const f of ["DMSans", "BarlowCondensed", "Fraunces"]) expect(sw).toContain(f);
   expect(elsewhere).toEqual([]);
 });
 
@@ -54,8 +54,8 @@ test("the privacy note opens from the first screen and from Settings", async ({ 
   await expect(note).toHaveCount(0);
 
   await onboard(page);
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("button", { name: "What RepCurve keeps" }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: /^Privacy/ }).click();
   await expect(page.getByRole("dialog", { name: "Privacy" })).toContainText("Backups");
 });
 
@@ -79,7 +79,7 @@ test("an hour-long plan: 60 minutes can be picked, and the plan's summary comes 
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Next" }).click();
 
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("60 minutes");
+  await expect(page.locator(".hero")).toContainText("60 minutes");
   const minutes = Number((await page.getByText(/^about \d+ min$/).textContent())!.match(/\d+/)![0]);
   expect(minutes).toBeLessThanOrEqual(63);
   const more = page.getByRole("button", { name: "How this plan works" });
@@ -92,7 +92,8 @@ test("an hour-long plan: 60 minutes can be picked, and the plan's summary comes 
   await page.getByRole("button", { name: "Start training" }).click();
 
   // The Plan tab gives the same summary, with the same disclosure.
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Plan" }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("button", { name: /^Training volume/ }).click();
   const planMore = page.getByRole("button", { name: "How this plan works" });
   await expect(planMore).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText(/^Progress follows/)).toBeHidden();

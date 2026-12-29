@@ -127,10 +127,13 @@ export function CardioRunner(props: { core: Core; active: ActiveSession }): Reac
 
       <div className="dock">
         {!c.started ? (
-          <button type="button" className="btn primary" onClick={() => { unlockAudio(); dispatch({ type: "cardioStart", now: Date.now() }); }}>
-            Start
-            <Icon name="play" size={19} />
-          </button>
+          <>
+            <button type="button" className="btn primary" onClick={() => { unlockAudio(); dispatch({ type: "cardioStart", now: Date.now() }); }}>
+              Start
+              <Icon name="play" size={19} />
+            </button>
+            <button type="button" className="btn" onClick={() => setFinishOpen(true)}>Finish early</button>
+          </>
         ) : (
           <button type="button" className={`btn${c.finished ? " primary" : ""}`} onClick={() => setFinishOpen(true)}>
             {c.finished ? "Log it" : "Finish early"}

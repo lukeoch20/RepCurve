@@ -323,7 +323,7 @@ export function Settings(props: { core: Core; page: SettingsPage | null; onPage:
         <h1 className="title">Settings</h1>
       </header>
 
-      <button type="button" className="card line" style={{ paddingInline: 16 }} onClick={() => open("profile")} aria-label="Your profile">
+      <button type="button" className="card line" style={{ paddingInline: 16 }} onClick={() => open("profile")}>
         <span className="stamp big"><Icon name="user" size={23} /></span>
         <span className="grow">
           <span className="h3" style={{ display: "block" }}>{account?.state.link.username ?? "Your profile"}</span>

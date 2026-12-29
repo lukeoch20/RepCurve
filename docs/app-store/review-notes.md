@@ -22,7 +22,7 @@ code. This repo is public, so the code is only ever typed into App Store Connect
 >
 > Optional features: Apple Health is off by default (Settings → Apple Health). Notifications are only requested when the person turns on training reminders, or when a rest timer is running and the phone locks.
 >
-> RepCurve gives general fitness guidance and says so prominently: on the first screen above "Set up my plan", at the top of Settings, during sessions, and at the top of the App Store description.
+> RepCurve gives general fitness guidance and says so prominently: on the first screen above "Set up my plan", under Safety notice in Settings, during sessions, and at the top of the App Store description.
 
 **Attachment** (optional): a short screen recording of steps 1–5 on a device helps if review asks.
 

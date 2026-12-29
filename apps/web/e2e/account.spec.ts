@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { onboard, setUpAt70 } from "./helpers";
+import { onboard, setUpAt70, openSettings } from "./helpers";
 
 /** A pretend account server, kept outside the browser so it outlives a "deleted" app. */
 const URL_ = "https://accounts.example.test";
@@ -68,7 +68,7 @@ async function newPhone(browser: Browser, server: Server, required = false): Pro
 }
 async function signIn(page: Page) {
   const sheet = page.getByRole("dialog");
-  await sheet.getByLabel("Email", { exact: true }).fill("Ann@Example.com ");
+  await sheet.getByLabel("Email address", { exact: true }).fill("Ann@Example.com ");
   await expect(sheet.getByRole("button", { name: "Email me a code" })).toBeDisabled();
   await sheet.getByRole("switch", { name: "Store my data in my account" }).check();
   await sheet.getByRole("button", { name: "Email me a code" }).click();
@@ -77,19 +77,19 @@ async function signIn(page: Page) {
   await sheet.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 async function workout(page: Page) {
-  await page.getByRole("button", { name: "Start session" }).click();
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Back to Today" }).click();
 }
 
 test("create an account, delete the app, sign in with the same email: the workouts are back", async ({ browser }) => {
   const server = new Server();
   const first = await newPhone(browser, server);
   await onboard(first, "/test/");
-  await first.getByRole("button", { name: "Settings" }).click();
+  await openSettings(first, "Account");
   await first.getByRole("button", { name: "Create an account or sign in" }).click();
   const axe = await new AxeBuilder({ page: first }).include('[role="dialog"]').analyze();
   expect(axe.violations).toEqual([]);
@@ -106,15 +106,15 @@ test("create an account, delete the app, sign in with the same email: the workou
 
   // The server goes away: the workout still saves here, and goes up when it's back.
   server.down = true;
-  await first.getByRole("button", { name: "Today" }).click();
+  await first.getByRole("button", { name: "Today", exact: true }).click();
   await workout(first);
-  await first.getByRole("button", { name: "Settings" }).click();
+  await openSettings(first, "Account");
   await expect(first.locator("#set-account")).toContainText("still saved on this phone");
   await first.reload();
-  await first.getByRole("button", { name: "Progress" }).click();
+  await first.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(first.locator(".stat").filter({ hasText: "sessions" }).locator("b")).toHaveText("1");
   server.down = false;
-  await first.getByRole("button", { name: "Settings" }).click();
+  await openSettings(first, "Account");
   await first.getByRole("button", { name: "Back up to account" }).click();
   await expect.poll(() => server.copy?.sessions.length).toBe(1);
   await first.context().close();
@@ -124,12 +124,13 @@ test("create an account, delete the app, sign in with the same email: the workou
   await again.getByRole("button", { name: "I have an account" }).click();
   await signIn(again);
   await expect(again.getByRole("navigation", { name: "Sections" })).toBeVisible();
-  await again.getByRole("button", { name: "Progress" }).click();
+  await again.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(again.locator(".stat").filter({ hasText: "sessions" }).locator("b")).toHaveText("1");
-  await again.getByRole("button", { name: "Settings" }).click();
+  await openSettings(again, "Account");
   await expect(again.locator("#set-account")).toContainText("ann_lifts");
 
   // Resetting the phone signs out and leaves the account's copy.
+  await openSettings(again, "Data & diagnostics");
   await again.getByRole("button", { name: "Reset all data" }).click();
   await again.getByRole("button", { name: "Delete everything" }).click();
   await expect(again.getByRole("button", { name: "I have an account" })).toBeVisible();
@@ -148,7 +149,7 @@ test("answers to the health questions stay on the phone, and are asked again aft
   }
   await q.getByRole("button", { name: "Save my answers" }).click();
   await expect(page.getByRole("heading", { name: "Check with your doctor first" })).toBeVisible();
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openSettings(page, "Account");
   await page.getByRole("button", { name: "Create an account or sign in" }).click();
   await signIn(page);
   await page.getByLabel("Username").fill("ann_lifts");
@@ -170,10 +171,10 @@ test("a wrong code is explained, and deleting the account keeps the phone's work
   const page = await newPhone(browser, server);
   await onboard(page, "/test/");
   await workout(page);
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openSettings(page, "Account");
   await page.getByRole("button", { name: "Create an account or sign in" }).click();
   const sheet = page.getByRole("dialog");
-  await sheet.getByLabel("Email", { exact: true }).fill("ann@example.com");
+  await sheet.getByLabel("Email address", { exact: true }).fill("ann@example.com");
   await sheet.getByRole("switch", { name: "Store my data in my account" }).check();
   await sheet.getByRole("button", { name: "Email me a code" }).click();
   await sheet.getByLabel("Code").fill("999999");
@@ -190,7 +191,7 @@ test("a wrong code is explained, and deleting the account keeps the phone's work
   await card.getByRole("button", { name: "Delete account" }).click();
   await expect(card).toContainText("Your account was deleted");
   expect(server.deleted).toBe(true);
-  await page.getByRole("button", { name: "Progress" }).click();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(page.locator(".stat").filter({ hasText: "sessions" }).locator("b")).toHaveText("1");
   await page.context().close();
 });
@@ -200,7 +201,7 @@ test("different workouts here and in the account: the person picks, over any tab
   const a = await newPhone(browser, server);
   await onboard(a, "/test/");
   await workout(a);
-  await a.getByRole("button", { name: "Settings" }).click();
+  await openSettings(a, "Account");
   await a.getByRole("button", { name: "Create an account or sign in" }).click();
   await signIn(a);
   await expect.poll(() => server.copy?.sessions.length).toBe(1);
@@ -209,7 +210,7 @@ test("different workouts here and in the account: the person picks, over any tab
   const b = await newPhone(browser, server);
   await onboard(b, "/test/");
   await workout(b);
-  await b.getByRole("button", { name: "Settings" }).click();
+  await openSettings(b, "Account");
   await b.getByRole("button", { name: "Create an account or sign in" }).click();
   await signIn(b);
   await b.getByLabel("Username").fill("ann_lifts");
@@ -218,21 +219,22 @@ test("different workouts here and in the account: the person picks, over any tab
   await expect(ask).toContainText("Your account has 1 workout and this phone has 1 workout");
   await ask.getByRole("button", { name: "Use my account's" }).click();
   await expect(ask).toBeHidden();
+  await openSettings(b, "Data & diagnostics");
   await expect(b.getByRole("button", { name: "Undo restore" })).toBeVisible();
   await b.context().close();
 });
 
 test("the real app shows no accounts yet", async ({ page }) => {
   await onboard(page);
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("heading", { name: "Your data" })).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Data & diagnostics/ })).toBeVisible();
   await expect(page.locator("#set-account")).toHaveCount(0);
 });
 
 const gateSignIn = async (page: Page, email = "ann@example.com", code = "123456") => {
-  await expect(page.getByRole("heading", { name: "Create an account or sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in or join" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Set up my plan" })).toHaveCount(0);
-  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Email address", { exact: true }).fill(email);
   await page.getByRole("switch", { name: "Store my data in my account" }).check();
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByLabel("Code").fill(code);
@@ -261,17 +263,17 @@ test("with accounts required: sign up comes first, and the app opens with the se
   await page.reload();
   await workout(page);
   await page.reload();
-  await page.getByRole("button", { name: "Progress" }).click();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(page.locator(".stat").filter({ hasText: "sessions" }).locator("b")).toHaveText("1");
 
   // Signing out closes the app, with a way to keep or delete what's on the phone.
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openSettings(page, "Account");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByText("1 workout still here")).toBeVisible();
   await page.getByRole("button", { name: "Delete from this phone" }).click();
   await page.getByRole("button", { name: "Delete everything" }).click();
   await expect(page.getByText("still here")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Create an account or sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in or join" })).toBeVisible();
   await page.context().close();
 });
 

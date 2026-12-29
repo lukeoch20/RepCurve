@@ -36,7 +36,7 @@ export function BackupButton(props: { label?: string }): React.ReactElement {
       </button>
       {result ? (
         <span className={`meta small${result.tone === "stop" ? " warn" : ""}`} role="status">
-          {result.fallback ? "Couldn't save a file here. Settings → Export backup lets you copy it instead." : result.text}
+          {result.fallback ? "Couldn't save a file here. Settings → Data & diagnostics lets you copy it instead." : result.text}
         </span>
       ) : null}
     </>

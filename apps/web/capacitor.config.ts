@@ -11,7 +11,7 @@ const config: CapacitorConfig = {
   ios: {
     // The web view runs edge to edge; the app pads itself with the safe areas.
     contentInset: "never",
-    backgroundColor: "#eaf1fb",
+    backgroundColor: "#fcf5e5",
     // Link previews and the long-press menu belong to web pages, not this app.
     allowsLinkPreview: false,
   },
@@ -19,7 +19,7 @@ const config: CapacitorConfig = {
     SplashScreen: {
       // Hidden by the app once its first screen has drawn, so there's no white flash.
       launchAutoHide: false,
-      backgroundColor: "#eaf1fb",
+      backgroundColor: "#fcf5e5",
       showSpinner: false,
     },
     LocalNotifications: {

@@ -29,7 +29,7 @@ test("a gym comes filled in with machines, and a newcomer's plan uses them", asy
   await page.getByRole("button", { name: "Start training" }).click();
   await expect(page.getByRole("button", { name: /Chest press|Leg press|Lat pulldown/ }).first()).toBeVisible();
   // No jump rope warm-up: it's a cardio option, not a default warm-up.
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
   await expect(page.getByText(/jump rope/i)).toHaveCount(0);
 });
 
@@ -85,15 +85,15 @@ test("a single 5–50 lb adjustable dumbbell with no chair is confirmed on revie
   await expect(kit).toContainText("Adjustable dumbbells: 5–50 lb in 5 lb steps (one)");
   await expect(kit).not.toContainText("chair");
   // Change goes back to the equipment step with the choices kept.
-  await kit.getByRole("button", { name: "Change" }).click();
+  await kit.getByRole("button", { name: /^Change equipment/ }).click();
   await expect(page.getByLabel("Step (lb)")).toHaveValue("5");
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Start training" }).click();
-  await expect(page.getByRole("button", { name: "Start session" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start workout" })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole("button", { name: "Start session" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start workout" })).toBeVisible();
   const loads = (await page.locator("main").innerText()).match(/\b\d+(\.\d+)? lb\b/g) ?? [];
   for (const l of loads) {
     const n = Number.parseFloat(l);

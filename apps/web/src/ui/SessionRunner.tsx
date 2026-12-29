@@ -236,6 +236,7 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
               </div>
             ) : null}
             {timer}
+            <LastAdvice active={active} up={up} />
             {notes}
             {active.sets.length === 0 ? <Warmup active={active} /> : null}
             {up && planned ? (
@@ -442,6 +443,25 @@ function Notices(props: Shared & { p: Prescription; group: number; onGentler: ()
         </div>
       ) : null}
     </>
+  );
+}
+
+/** What the set just logged means, when the screen has already moved on to another exercise. */
+function LastAdvice(props: { active: ActiveSession; up: SetRef | null }): React.ReactElement | null {
+  const { active, up } = props;
+  if (active.sets.length === 0) return null;
+  const last = active.sets.reduce((a, b) => (b.at > a.at ? b : a));
+  const advice = last.slot && last.slot !== up?.slot ? active.advice[last.slot] : undefined;
+  const p = prescriptionsOf(active.plan).find((x) => x.slot === last.slot);
+  if (!advice?.message || !p) return null;
+  return (
+    <div className={`suggestion${advice.tone === "good" ? "" : advice.tone === "stop" ? " stop" : " adjust"}`} role="status">
+      <span className="icon"><Icon name={advice.tone === "good" ? "trendUp" : "alert"} size={20} /></span>
+      <span>
+        <b>{p.name}</b>
+        <span style={{ display: "block" }}>{advice.message}</span>
+      </span>
+    </div>
   );
 }
 

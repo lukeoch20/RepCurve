@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { onboard } from "./helpers";
 
 const regenerate = (page: Page) => page.getByRole("button", { name: "Regenerate" });
-const todayCard = (page: Page) => page.locator("section.card", { has: regenerate(page) });
+const todayCard = (page: Page) => page.locator("section.section", { has: regenerate(page) });
 
 test("not feeling today's session: Regenerate swaps in other exercises, kept until it's done, with a way back", async ({ page }) => {
   await onboard(page);
@@ -31,6 +31,6 @@ test("not feeling today's session: Regenerate swaps in other exercises, kept unt
   // A started session runs the regenerated plan.
   await regenerate(page).click();
   const first = (await todayCard(page).locator(".lineup-item .what").first().textContent())!.trim();
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
   await expect(page.getByText(first, { exact: true }).first()).toBeVisible();
 });

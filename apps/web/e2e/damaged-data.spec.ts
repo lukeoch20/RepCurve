@@ -26,7 +26,7 @@ async function breakSetup(page: Page) {
 
 test("a setup that can't be read is named instead of starting over, and setting up again asks first", async ({ page }) => {
   await onboard(page);
-  await expect(page.getByText(/session 1/).first()).toBeVisible();
+  await expect(page.getByText(/^Session 1\b/).first()).toBeVisible();
   await breakSetup(page);
   await expect(page.getByRole("heading", { name: "RepCurve can't read your saved plan" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Set up my plan" })).toHaveCount(0);

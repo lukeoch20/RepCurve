@@ -71,7 +71,7 @@ test("the claude.ai page carries its own fonts and asks no other site for anythi
   });
   await p.goto("http://artifact.test/");
   await expect(p.getByRole("button", { name: "Set up my plan" })).toBeVisible();
-  const families = ["Inter", "Newsreader", "Archivo Narrow", "Cinzel", "Manrope", "Bodoni Moda", "Hanken Grotesk", "Pixel Press 5x7"];
+  const families = ["DM Sans", "Barlow Condensed", "Fraunces"];
   const ready = await p.evaluate(async (fs) => {
     const out: Record<string, boolean> = {};
     for (const f of fs) out[f] = (await document.fonts.load(`16px "${f}"`)).length > 0 && document.fonts.check(`16px "${f}"`);
@@ -105,8 +105,8 @@ test("the claude.ai page saves to the account database and survives a reload", a
   await p.getByRole("button", { name: "Next" }).click();
   await p.getByRole("button", { name: "Next" }).click();
   await p.getByRole("button", { name: "Start training" }).click();
-  await p.getByRole("button", { name: "Start session" }).click();
-  await p.getByRole("button", { name: "Done · set 1" }).first().click();
+  await p.getByRole("button", { name: "Start workout" }).click();
+  await p.getByRole("button", { name: "Log set 1" }).first().click();
   await expect(p.getByRole("timer")).toBeVisible();
 
   await p.reload();
@@ -117,9 +117,9 @@ test("the claude.ai page saves to the account database and survives a reload", a
 
   await p.getByRole("button", { name: "End" }).click();
   await p.getByRole("button", { name: "Finish and save" }).click();
-  await p.getByRole("button", { name: "Done" }).click();
+  await p.getByRole("button", { name: "Back to Today" }).click();
   await p.reload();
-  await expect(p.getByText("Week 1 · session 2")).toBeVisible();
+  await expect(p.getByText(/^Session 2\b/)).toBeVisible();
   const after = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("fake-claude-db") ?? "{}")));
   expect(after.some((k) => k.startsWith("data/users/u_test/core/sessions/"))).toBe(true);
   expect(after).not.toContain("data/users/u_test/active");

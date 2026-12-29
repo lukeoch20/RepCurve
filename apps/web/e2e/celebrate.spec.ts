@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, openSettings } from "./helpers";
 
 // Record vibrations instead of making them.
 test.beforeEach(async ({ page }) => {
@@ -13,10 +13,10 @@ const buzzes = (page: import("@playwright/test").Page) => page.evaluate(() => (w
 
 test("each set gets a buzz, and finishing gets a celebration: stats, calories, the week and why it matters", async ({ page }) => {
   await onboard(page);
-  await page.getByRole("button", { name: "Start session" }).click();
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
   expect(await buzzes(page)).toEqual([30]);
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
   expect(await buzzes(page)).toEqual([30, 30]);
 
   await page.getByRole("button", { name: "End" }).click();
@@ -30,15 +30,15 @@ test("each set gets a buzz, and finishing gets a celebration: stats, calories, t
   await expect(stats).toContainText("lb moved");
   await expect(page.getByRole("img", { name: "1 of 4 sessions done this week" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Why it matters" })).toBeVisible();
-  await expect(page.getByText("Next time", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Next time" })).toBeVisible();
 });
 
 test("the buzz can be turned off in Settings", async ({ page }) => {
   await onboard(page);
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openSettings(page, "Workout preferences");
   await page.getByRole("switch", { name: /Vibrate when you finish a set/ }).uncheck();
-  await page.getByRole("button", { name: "Today" }).click();
-  await page.getByRole("button", { name: "Start session" }).click();
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
   expect(await buzzes(page)).toEqual([]);
 });

@@ -12,13 +12,13 @@ struct RestTimerWidgetBundle: WidgetBundle {
     }
 }
 
-private let accent = Color(red: 0.36, green: 0.78, blue: 0.47)
+private let accent = Color(red: 1, green: 0.741, blue: 0.129)
 
 struct RestTimerLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RestActivityAttributes.self) { context in
             LockScreenRest(state: context.state, over: context.isStale)
-                .activityBackgroundTint(Color(red: 0.055, green: 0.09, blue: 0.15))
+                .activityBackgroundTint(Color(red: 0.078, green: 0.18, blue: 0.251))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             DynamicIsland {

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, openSettings } from "./helpers";
 
 // A brand-new user: tips on (the other specs turn them off). The pat on the back after each
 // exercise stays off here, so only tips appear as dialogs (e2e/pat.spec.ts covers it).
@@ -38,7 +38,7 @@ test("the first workout walks a newcomer through lifting basics and the app, one
   await expect(tip(page)).toHaveCount(0);
 
   // Tips are labelled as lifting basics or app features.
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
   await expect(tip(page)).toContainText("Lifting basics");
   await gotIt(page, "Warm up first");
   await gotIt(page, "Log what you actually did");
@@ -49,7 +49,7 @@ test("the first workout walks a newcomer through lifting basics and the app, one
   await expect(tip(page)).toHaveCount(0);
 
   // The superset switch is explained the moment it happens.
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
   await gotIt(page, "Switch to the other exercise");
   await expect(tip(page)).toHaveCount(0);
 
@@ -66,13 +66,13 @@ test("tips can be skipped, turned back on, and replayed from Settings", async ({
   await tip(page).getByRole("button", { name: "Skip all tips" }).click();
   await expect(tip(page)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openSettings(page, "Workout preferences");
   const show = page.getByRole("switch", { name: /Show tips/ });
   await expect(show).not.toBeChecked();
   await page.getByRole("button", { name: "Show all tips again" }).click();
   await expect(show).toBeChecked();
 
-  await page.getByRole("button", { name: "Today" }).click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
   await expectTip(page, "Welcome to RepCurve");
 });
 

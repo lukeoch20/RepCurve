@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, openSettings, allSets } from "./helpers";
 
 /**
  * Automated stand-ins for checking the app with VoiceOver, large text and the smallest phone
@@ -10,7 +10,7 @@ import { onboard } from "./helpers";
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 async function scan(page: Page, where: string) {
-  // Badge buttons draw their mark (e.g. "L5") as SVG text, once per look with only one shown,
+  // Badge buttons draw their mark (e.g. "L5") as SVG text,
   // which axe counts as visible label text; their spoken name is the badge name and progress.
   const r = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   r.violations = r.violations
@@ -39,19 +39,32 @@ async function fitsWidth(page: Page, where: string) {
 
 async function throughAWorkout(page: Page, check: (where: string) => Promise<void>) {
   await check("Today");
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
   await check("Workout");
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  await allSets(page);
+  await check("All sets");
+  await page.getByRole("button", { name: "Back to current set" }).last().click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
   await expect(page.getByRole("timer")).toBeVisible();
   await check("Rest timer");
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
   await check("Finished");
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Back to Today" }).click();
   for (const tab of ["Plan", "Progress", "Settings"]) {
     await page.getByRole("button", { name: tab }).first().click();
     await check(tab);
+  }
+  // The pages behind Progress and Settings.
+  for (const row of ["Your log", "Your calendar", "The next 12 weeks"]) {
+    await page.getByRole("button", { name: "Progress", exact: true }).click();
+    await page.locator("button.line", { hasText: row }).click();
+    await check(row);
+  }
+  for (const row of ["Workout preferences", "Profile & equipment", "Reminders", "Appearance", "Safety notice", "Data & diagnostics"]) {
+    await openSettings(page, row);
+    await check(row);
   }
 }
 
