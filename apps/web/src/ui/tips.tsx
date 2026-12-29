@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useLayoutEffe
 import { createPortal } from "react-dom";
 import { nextTip, TIPS, tipById, type TipId } from "../model/tips";
 import { loadTips, saveTips, type TipsState } from "../platform/tips";
+import { Buddy } from "./common";
 import { useFocusTrap } from "./focusTrap";
 
 interface TipsApi {
@@ -191,8 +192,11 @@ function TipCard(props: { id: TipId; rect: DOMRect; onSeen: () => void; onSkipAl
       />
       <div ref={card} tabIndex={-1} className="tip-card" role="dialog" aria-modal="true" aria-labelledby="tip-title" aria-describedby="tip-body" style={place}>
         <p className="eyebrow accent">{tip.kind === "lifting" ? "Lifting basics" : "Using RepCurve"}</p>
-        <h2 id="tip-title" className="h3">{tip.title}</h2>
-        <p id="tip-body" className="prose">{tip.body}</p>
+        <h2 id="tip-title" className="h2">{tip.title}</h2>
+        <div className="tip-row">
+          {props.id === "today.welcome" ? <Buddy /> : null}
+          <p id="tip-body" className="prose">{tip.body}</p>
+        </div>
         <div className="tip-actions">
           <button type="button" className="btn ghost" onClick={props.onSkipAll}>Skip all tips</button>
           <button ref={gotIt} type="button" className="btn primary" onClick={props.onSeen}>Got it</button>

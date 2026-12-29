@@ -28,7 +28,7 @@ export function InstallCard(props: { beforeSetup?: boolean }): React.ReactElemen
     <section className="card tint stack" aria-label="Install RepCurve">
       <div className="row" style={{ gap: 10 }}>
         <Icon name="today" size={20} />
-        <b style={{ fontWeight: 600 }}>Put {APP_NAME} on your home screen</b>
+        <b>Put {APP_NAME} on your home screen</b>
       </div>
       {ios && browser !== "safari" ? (
         <p className="meta small" style={{ color: "var(--ink)" }}>

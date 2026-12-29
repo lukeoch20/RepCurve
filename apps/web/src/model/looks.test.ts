@@ -17,7 +17,7 @@ function badgeSet(earned: Record<string, { at: number; sessionId: string }> = {}
 const none = new Set<never>();
 
 describe("looks as rewards", () => {
-  it("start with Bluebird and Classic open, and the rest locked", () => {
+  it("start with Fieldhouse and Clubhouse open, and the rest locked", () => {
     const s = lookStatuses(badgeSet(), none, false);
     expect([...s.values()].filter((l) => l.open).map((l) => l.id).sort()).toEqual(["bluebird", "classic"]);
     expect(s.get("forge")!.earned).toBe(false);
@@ -64,15 +64,15 @@ describe("looks as rewards", () => {
   });
 
   it("name the next look up the ladder", () => {
-    expect(nextLook(lookStatuses(badgeSet({ "workouts-10": { at: 1, sessionId: "a" } }), none, false))!.name).toBe("Pixel Press");
+    expect(nextLook(lookStatuses(badgeSet({ "workouts-10": { at: 1, sessionId: "a" } }), none, false))!.name).toBe("Arcade");
     const all = Object.fromEntries(LADDER.map((l) => [l.routes[0]!.badgeId, { at: 1, sessionId: "a" }]));
     expect(nextLook(lookStatuses(badgeSet(all), none, false))).toBeNull();
   });
 
   it("are announced by the session that opened them, once", () => {
     const set = badgeSet({ "streak-4": { at: 1, sessionId: "a" }, "workouts-10": { at: 2, sessionId: "b" }, "level-5": { at: 2, sessionId: "b" } });
-    expect(lookUnlocks("b", set, none).map((l) => l.name)).toEqual(["Pixel Press"]); // Fired Forge opened earlier, in "a"
-    expect(lookUnlocks("a", set, none).map((l) => l.name)).toEqual(["Fired Forge"]);
+    expect(lookUnlocks("b", set, none).map((l) => l.name)).toEqual(["Arcade"]); // Foundry opened earlier, in "a"
+    expect(lookUnlocks("a", set, none).map((l) => l.name)).toEqual(["Foundry"]);
     // Already kept on this device (the style in use when looks arrived): nothing new.
     expect(lookUnlocks("b", set, new Set(["pixel"] as const))).toEqual([]);
   });
@@ -91,7 +91,7 @@ describe("looks from a real history", () => {
     sets: [{ exerciseId: "goblet_squat", slot: "A.1", setIndex: 0, loadKg: lbToKg(20), reps: 10, rir: 2, at: 0 }],
   });
 
-  it("open Fired Forge on a fourth week running", () => {
+  it("open Foundry on a fourth week running", () => {
     const h = [0, 7, 14, 21].map((d, i) => rec(i, d));
     const all = badges(h, core);
     expect(lookUnlocks("s3", all, none).map((l) => l.id)).toEqual(["forge"]);

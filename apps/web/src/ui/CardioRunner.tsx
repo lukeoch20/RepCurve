@@ -6,7 +6,7 @@ import type { ActiveSession, Core } from "../model/types";
 import { beep, keepAwake, unlockAudio } from "../platform/device";
 import { haptic } from "../platform/haptics";
 import { useNow, useStore } from "../store/useAppStore";
-import { Sheet, TimerRing, Toggle } from "./common";
+import { Icon, Section, Sheet, Toggle } from "./common";
 import { useTip } from "./tips";
 
 const INTENT: Record<string, string> = { warmup: "Warm-up", easy: "Easy", steady: "Steady", hard: "Hard", cooldown: "Cool-down" };
@@ -46,85 +46,100 @@ export function CardioRunner(props: { core: Core; active: ActiveSession }): Reac
   const effortTip = useTip("cardio.effort");
   const remaining = cardioRemainingMs(active, now);
 
+  const ending = discardOpen ? (
+    <Sheet title="End this session?" onClose={() => setDiscardOpen(false)}>
+      <p className="prose meta">{c.started ? "Log it and the minutes you've done count. Discard it and nothing is saved." : "Nothing is done yet. You can come back to it later, or set it aside."}</p>
+      {c.started ? (
+        <button type="button" className="btn primary big" onClick={() => { setDiscardOpen(false); setFinishOpen(true); }}>
+          Finish and log
+          <Icon name="check" size={19} />
+        </button>
+      ) : null}
+      <button type="button" className="btn big" onClick={() => setDiscardOpen(false)}>Keep going</button>
+      <button type="button" className="btn danger big" onClick={() => dispatch({ type: "discard" })}>Discard this session</button>
+    </Sheet>
+  ) : null;
+
   return (
-    <main className="app stack-lg" style={{ paddingBottom: 40 }} onPointerDown={unlockAudio}>
+    <main className="app has-dock stack-lg" onPointerDown={unlockAudio}>
+      <div className="runner-head">
+        <div className="runner-row">
+          <div className="row">
+            {c.started && !c.finished ? (
+              <button type="button" className="icon-btn" aria-label={active.pausedAt ? "Resume the clock" : "Pause the clock"} onClick={() => dispatch({ type: active.pausedAt ? "resume" : "pause", now: Date.now() })}>
+                <Icon name={active.pausedAt ? "play" : "pause"} size={19} />
+              </button>
+            ) : null}
+            <div className="runner-clock" aria-label="Elapsed time">{clock(elapsedMs(active, now))}</div>
+          </div>
+          <p className="eyebrow">{active.plan.name}</p>
+          <button type="button" className="link" onClick={() => setDiscardOpen(true)}>
+            End
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+        <div className="spread meta small num" style={{ marginTop: 8 }}>
+          <span>{plan.totalMinutes} min planned</span>
+          <span>Part {c.segmentIndex + 1} of {plan.segments.length}</span>
+        </div>
+        <div className="progress-track" aria-hidden="true">
+          <div className="progress-fill" style={{ width: `${((c.finished ? plan.segments.length : c.segmentIndex) / plan.segments.length) * 100}%` }} />
+        </div>
+      </div>
+
       <header className="stack">
-        <p className="eyebrow">
-          Week {active.plan.week} · session {active.index + 1} · {cardioLabel(plan).toLowerCase()}
-        </p>
-        <h1 className="title">{active.plan.name}</h1>
-        <p className="meta num">
-          {plan.totalMinutes} min planned · {clock(elapsedMs(active, now))} so far
-        </p>
+        <p className="eyebrow accent">{cardioLabel(plan)} / effort {effortText(seg)}</p>
+        <h1 className="title">{c.finished ? "All done" : INTENT[seg.intent]}</h1>
       </header>
 
-      <section className="cardio-clock" aria-label="Segment timer" ref={effortTip}>
-        <div className="ring" role="timer">
-          <TimerRing fraction={c.finished ? 1 : remaining / Math.max(1, seg.minutes * 60_000)} size={132} />
-          <span className="face">
-            <span className="t">{c.finished ? "Done" : clock(remaining)}</span>
-            <span className="l">{running ? "running" : c.finished ? "finished" : "paused"}</span>
-          </span>
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <div className="dock-label">
-            {INTENT[seg.intent]} · effort {effortText(seg)}
-          </div>
-          <div className="dock-next" style={{ marginTop: 4 }}>{seg.note ?? effortWords(seg.effort)}</div>
-        </div>
+      <section className="timer big" aria-label="Segment timer" ref={effortTip}>
+        <div className="t" role="timer">{c.finished ? "Done" : clock(remaining)}</div>
+        <p className="eyebrow">{running ? "Remaining" : c.finished ? "Finished" : c.started ? "Paused" : "Ready"}</p>
       </section>
+      <p className="meta">{seg.note ?? effortWords(seg.effort)}</p>
 
-      <div className="row">
-        {!c.started ? (
-          <button type="button" className="btn primary big" onClick={() => { unlockAudio(); dispatch({ type: "cardioStart", now: Date.now() }); }}>
-            Start
+      {c.started && !c.finished ? (
+        <div className="grid-2">
+          <button type="button" className="btn" onClick={() => dispatch({ type: active.pausedAt ? "resume" : "pause", now: Date.now() })}>
+            <Icon name={active.pausedAt ? "play" : "pause"} size={19} />
+            {active.pausedAt ? "Resume" : "Pause"}
           </button>
-        ) : c.finished ? (
-          <button type="button" className="btn go big" onClick={() => setFinishOpen(true)}>
-            Log it
+          <button type="button" className="btn primary" onClick={() => dispatch({ type: "cardioNext", now: Date.now() })}>
+            <Icon name="next" size={19} />
+            Next part
           </button>
-        ) : (
-          <>
-            <button type="button" className="btn big grow" onClick={() => dispatch({ type: active.pausedAt ? "resume" : "pause", now: Date.now() })}>
-              {active.pausedAt ? "Resume" : "Pause"}
-            </button>
-            <button type="button" className="btn big grow" onClick={() => dispatch({ type: "cardioNext", now: Date.now() })}>
-              Next part
-            </button>
-          </>
-        )}
-      </div>
-
-      <section className="segments" aria-label="Plan">
-        {plan.segments.map((s, i) => (
-          <div key={i} className={`segment${i === c.segmentIndex && !c.finished ? " now" : ""}${i < c.segmentIndex || c.finished ? " past" : ""}${s.intent === "hard" ? " hard" : ""}`}>
-            <span className="m">{s.minutes} min</span>
-            <span>{INTENT[s.intent]}{s.note ? <span className="meta small"> · {s.note}</span> : null}</span>
-            <span className="e">{effortText(s)}</span>
-          </div>
-        ))}
-      </section>
-
-      <div className="row">
-        <button type="button" className="btn grow" onClick={() => setFinishOpen(true)}>
-          {c.finished ? "Log it" : "Finish early"}
-        </button>
-        <button type="button" className="btn danger" onClick={() => setDiscardOpen(true)}>
-          Discard
-        </button>
-      </div>
-
-      {discardOpen ? (
-        <div className="banner stop" role="alertdialog" aria-label="Discard this session?">
-          <b>Discard this session?</b>
-          Nothing from it will be saved.
-          <div className="row" style={{ marginTop: 10 }}>
-            <button type="button" className="btn" onClick={() => setDiscardOpen(false)}>Keep going</button>
-            <button type="button" className="btn danger solid" onClick={() => dispatch({ type: "discard" })}>Discard</button>
-          </div>
         </div>
       ) : null}
 
+      <Section title={`${plan.totalMinutes}-minute plan`}>
+        <section className="segments card list" aria-label="Plan">
+          {plan.segments.map((s, i) => (
+            <div key={i} className={`segment${i === c.segmentIndex && !c.finished ? " now" : ""}${i < c.segmentIndex || c.finished ? " past" : ""}${s.intent === "hard" ? " hard" : ""}`}>
+              <span>
+                <b>{INTENT[s.intent]}</b>
+                <span className="meta small" style={{ display: "block" }}>{s.note ? `${s.note} · ` : ""}effort {effortText(s)}</span>
+              </span>
+              <span className="e num">{s.minutes} min</span>
+            </div>
+          ))}
+        </section>
+      </Section>
+
+      <div className="dock">
+        {!c.started ? (
+          <button type="button" className="btn primary" onClick={() => { unlockAudio(); dispatch({ type: "cardioStart", now: Date.now() }); }}>
+            Start
+            <Icon name="play" size={19} />
+          </button>
+        ) : (
+          <button type="button" className={`btn${c.finished ? " primary" : ""}`} onClick={() => setFinishOpen(true)}>
+            {c.finished ? "Log it" : "Finish early"}
+            <Icon name="check" size={19} />
+          </button>
+        )}
+      </div>
+
+      {ending}
       {finishOpen ? <CardioFinish haptics={core.settings.haptics} gentle={gentleCardio(core.profile)} active={active} now={now} onClose={() => setFinishOpen(false)} /> : null}
     </main>
   );
@@ -150,10 +165,10 @@ function CardioFinish(props: { active: ActiveSession; now: number; haptics: bool
   const minutes = cardioMinutesDone(props.active, props.now);
   return (
     <Sheet title="Log your cardio" onClose={props.onClose}>
-      <p className="meta num">{minutes} minutes done.</p>
+      <p className="eyebrow accent num">{minutes} minutes done</p>
       <div className="field">
         <span className="label">How hard was it overall? ({effort}/10)</span>
-        <div className="weights" role="group" aria-label="Overall effort">
+        <div className="grid-5" role="group" aria-label="Overall effort">
           {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
             <button key={n} type="button" className="chip" aria-pressed={effort === n} onClick={() => setEffort(n)}>
               {n}
@@ -174,16 +189,19 @@ function CardioFinish(props: { active: ActiveSession; now: number; haptics: bool
           Get medical help right away for chest pain, fainting or trouble breathing that doesn't settle. Talk to a doctor before your next workout, even if it passed.
         </div>
       ) : null}
-      <button
-        type="button"
-        className="btn go big"
-        onClick={() => {
-          if (props.haptics) haptic("session");
-          dispatch({ type: "finish", now: Date.now(), cardio: { minutes, effort, notes, ...(props.gentle ? { symptoms } : {}) } });
-        }}
-      >
-        Save
-      </button>
+      <div className="dock">
+        <button
+          type="button"
+          className="btn primary"
+          onClick={() => {
+            if (props.haptics) haptic("session");
+            dispatch({ type: "finish", now: Date.now(), cardio: { minutes, effort, notes, ...(props.gentle ? { symptoms } : {}) } });
+          }}
+        >
+          Save
+          <Icon name="check" size={19} />
+        </button>
+      </div>
     </Sheet>
   );
 }

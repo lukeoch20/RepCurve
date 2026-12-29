@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 
 /**
- * Small, quiet charts in one accent: hairline solid grid, 2px lines, ringed end dots,
- * a 10% wash under the line, a crosshair readout on touch, and a hidden table for screen readers.
+ * Small, quiet charts: a dashed grid, one bold accent line that ends in an ink dot,
+ * a gold wash under the line (or a gold band for a projected range), a crosshair readout on touch, and a hidden table for screen readers.
  */
 
 export interface Pt {
@@ -54,7 +54,7 @@ export function TrendChart(props: {
   const { points, band = [] } = props;
   const wash = props.wash ?? band.length === 0;
   const H = props.height ?? 168;
-  const pad = { l: 34, r: 12, t: 26, b: 22 };
+  const pad = { l: 34, r: 12, t: 14, b: 22 };
   const [hover, setHover] = useState<number | null>(null);
 
   const xs = [...points.map((p) => p.x), ...band.map((b) => b.x), ...props.xTicks.map((t) => t.x)];
@@ -104,7 +104,7 @@ export function TrendChart(props: {
       >
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={sy(t)} y2={sy(t)} stroke="var(--line)" strokeWidth="1" />
+            <line x1={pad.l} x2={W - pad.r} y1={sy(t)} y2={sy(t)} stroke="var(--border)" strokeWidth="1" strokeDasharray="3 3" />
             <text className="axis" x={pad.l - 6} y={sy(t) + 3} textAnchor="end">{fmt(t)}</text>
           </g>
         ))}
@@ -113,22 +113,11 @@ export function TrendChart(props: {
             {t.label}
           </text>
         ))}
-        {bandPath ? <path d={bandPath} fill="color-mix(in srgb, var(--chart) 16%, transparent)" /> : null}
-        {band.length > 1 ? <path d={line(band.map((b) => ({ x: b.x, y: b.mid })))} fill="none" stroke="var(--chart)" strokeWidth="2" strokeDasharray="4 4" strokeLinecap="round" /> : null}
+        {bandPath ? <path d={bandPath} fill="color-mix(in srgb, var(--gold) 42%, transparent)" /> : null}
+        {band.length > 1 ? <path d={line(band.map((b) => ({ x: b.x, y: b.mid })))} fill="none" stroke="var(--chart)" strokeWidth="3" strokeDasharray="5 5" /> : null}
         {area ? <path d={area} fill="var(--chart-wash)" /> : null}
-        {points.length > 1 ? <path d={line(points)} fill="none" stroke="var(--chart)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /> : null}
-        {points.length <= 12 && band.length === 0
-          ? points.slice(0, -1).map((p, i) => <circle key={i} cx={sx(p.x)} cy={sy(p.y)} r="3" fill="var(--chart)" stroke="var(--card)" strokeWidth="2" />)
-          : null}
-        {band.length > 1
-          ? band.slice(1).map((b, i) => <circle key={`b${i}`} cx={sx(b.x)} cy={sy(b.mid)} r="3" fill="var(--card)" stroke="var(--chart)" strokeWidth="2" />)
-          : null}
-        {last ? (
-          <>
-            <circle cx={sx(last.x)} cy={sy(last.y)} r="5" fill="var(--chart)" stroke="var(--card)" strokeWidth="2" />
-            <EndLabel x={sx(last.x)} y={sy(last.y)} text={`${fmt(last.y)}${props.unit ? ` ${props.unit}` : ""}`} />
-          </>
-        ) : null}
+        {points.length > 1 ? <path d={line(points)} fill="none" stroke="var(--chart)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" /> : null}
+        {last ? <circle cx={sx(last.x)} cy={sy(last.y)} r="5" fill="var(--ink)" stroke="var(--card)" strokeWidth="2" /> : null}
         {shown ? <line x1={sx(shown.x)} x2={sx(shown.x)} y1={pad.t - 6} y2={H - pad.b} stroke="var(--muted)" strokeWidth="1" /> : null}
         {shown ? <circle cx={sx(shown.x)} cy={sy(shown.y)} r="5" fill="var(--chart)" stroke="var(--card)" strokeWidth="2" /> : null}
       </svg>
@@ -153,28 +142,13 @@ export function TrendChart(props: {
   );
 }
 
-/** A value pill above a point, kept inside the plot. */
-function EndLabel(props: { x: number; y: number; text: string }): React.ReactElement {
-  const w = props.text.length * 6.2 + 14;
-  const x = Math.min(W - w - 2, Math.max(2, props.x - w / 2));
-  const y = Math.max(2, props.y - 26);
-  return (
-    <g aria-hidden="true">
-      <rect x={x} y={y} width={w} height="18" rx="9" fill="var(--accent)" />
-      <text x={x + w / 2} y={y + 12.5} textAnchor="middle" fontSize="10.5" fontWeight="600" fill="var(--accent-ink)">
-        {props.text}
-      </text>
-    </g>
-  );
-}
-
 /** Columns of shares (0–1), e.g. sessions done out of planned, per week. */
 export function ShareBars(props: { title: string; bars: { label: string; value: number; tip: string }[]; height?: number }): React.ReactElement {
   const H = props.height ?? 132;
   const pad = { l: 34, r: 8, t: 8, b: 20 };
   const n = Math.max(1, props.bars.length);
   const slot = (W - pad.l - pad.r) / n;
-  const bw = Math.min(18, Math.max(4, slot - 2));
+  const bw = Math.min(26, Math.max(4, slot - 4));
   const sy = (v: number) => H - pad.b - v * (H - pad.t - pad.b);
   const [hover, setHover] = useState<number | null>(null);
   const every = Math.ceil(n / 6);
@@ -183,7 +157,7 @@ export function ShareBars(props: { title: string; bars: { label: string; value: 
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={props.title} onPointerLeave={() => setHover(null)}>
         {[0, 0.5, 1].map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={sy(t)} y2={sy(t)} stroke="var(--line)" strokeWidth="1" />
+            <line x1={pad.l} x2={W - pad.r} y1={sy(t)} y2={sy(t)} stroke="var(--border)" strokeWidth="1" strokeDasharray={t === 0 ? undefined : "3 3"} />
             <text className="axis" x={pad.l - 6} y={sy(t) + 3} textAnchor="end">{t * 100}%</text>
           </g>
         ))}

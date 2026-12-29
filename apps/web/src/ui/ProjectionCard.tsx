@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import type { Band, Projection } from "@repcurve/engine";
 import { kgToLb } from "@repcurve/shared";
 import type { Units } from "@repcurve/shared";
+import { Fold, Section } from "./common";
 import { NOTICE } from "../model/projection";
 
 function RangeBar(props: { band: Band; max: number; label: string; unit: string }): React.ReactElement {
@@ -52,14 +53,10 @@ export function ProjectionCard(props: { projection: Projection; units: Units; in
   const maxStrength = useMemo(() => Math.max(...projection.points.map((p) => p.strengthPct.high)), [projection]);
   const maxLean = useMemo(() => Math.max(0.5, ...projection.points.map((p) => p.leanMassKg?.high ?? 0)), [projection]);
   const maxCardio = useMemo(() => Math.max(5, ...projection.points.map((p) => p.cardioPct.high)), [projection]);
-  const [showAssumptions, setShowAssumptions] = useState(false);
 
   return (
-    <section className="card stack projection" aria-label="What to expect">
-      <div className="spread">
-        <h2 className="h3">If you stick with it</h2>
-        <span className="eyebrow">Scenario</span>
-      </div>
+    <Section title="If you stick with it" label="What to expect" action={<span className="eyebrow">Scenario</span>}>
+      <div className="card stack projection">
       {projection.personalFactor === null ? (
         <p className="meta small" style={{ margin: 0 }}>
           Typical results for people like you in published training studies, if you do most of your sessions. Not a prediction for you: it switches to your own logged lifts once there are a few weeks of them.
@@ -115,14 +112,11 @@ export function ProjectionCard(props: { projection: Projection; units: Units; in
       {pt.cardioPct.mid <= 5 ? (
         <p className="meta small">{cardioNote(projection, pt.week)}</p>
       ) : null}
-      <button type="button" className="btn ghost" style={{ alignSelf: "flex-start" }} onClick={() => setShowAssumptions(!showAssumptions)} aria-expanded={showAssumptions}>
-        {showAssumptions ? "Hide" : "How this is worked out"}
-      </button>
-      {showAssumptions ? (
-        <ul className="meta small" style={{ margin: 0, paddingLeft: 18 }}>
+      </div>
+      <Fold title="How this is worked out">
+        <ul style={{ margin: 0, paddingLeft: 18 }}>
           <li>
-            Based on {projection.dose.sessionsPerWeek} sessions a week, about {projection.dose.setsPerMuscle} hard sets per muscle, and {projection.dose.cardioMinutesPerWeek} cardio minutes
-            .
+            Based on {projection.dose.sessionsPerWeek} sessions a week, about {projection.dose.setsPerMuscle} hard sets per muscle, and {projection.dose.cardioMinutesPerWeek} cardio minutes.
           </li>
           <li>{adherenceNote(projection)}
           </li>
@@ -130,7 +124,7 @@ export function ProjectionCard(props: { projection: Projection; units: Units; in
             <li key={a}>{a}</li>
           ))}
         </ul>
-      ) : null}
-    </section>
+      </Fold>
+    </Section>
   );
 }

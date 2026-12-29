@@ -7,7 +7,7 @@ import { holdReason } from "../model/health";
 import type { Core, SessionRecord } from "../model/types";
 import { unlockAudio } from "../platform/device";
 import { useStore } from "../store/useAppStore";
-import { Icon, Seg, Sheet, Toggle } from "./common";
+import { Icon, LineButton, Section, Seg, Sheet, Toggle } from "./common";
 import { ExerciseInfo } from "./ExerciseInfo";
 import { useTip } from "./tips";
 
@@ -29,7 +29,7 @@ export function DrillInfo(props: { id: string; ease?: string[]; onClose: () => v
         {d.kind === "hold" ? "A stretch you hold still while the timer runs." : "A slow, controlled movement at your own pace: no timer."}
         {d.sided ? " One side, then the other." : ""} No equipment needed.
       </p>
-      <p className="prose"><b style={{ fontWeight: 600 }}>In short:</b> {d.cue}</p>
+      <p className="prose"><b>In short:</b> {d.cue}</p>
       {ease.length > 0 ? (
         <div className="banner info">
           <b>For you</b>
@@ -42,34 +42,30 @@ export function DrillInfo(props: { id: string; ease?: string[]; onClose: () => v
           {d.skipIf}
         </div>
       ) : null}
-      <section className="howto">
-        <h3 className="eyebrow">Setup</h3>
+      <Section title="Set up">
         <p className="prose">{d.howTo.setup}</p>
-      </section>
-      <section className="howto">
-        <h3 className="eyebrow">{d.kind === "hold" ? "Each hold" : "Each rep"}</h3>
-        <ol className="howto-steps">
+      </Section>
+      <Section title={d.kind === "hold" ? "Each hold" : "Each rep"}>
+        <ol className="howto-steps card list">
           {d.howTo.steps.map((s) => (
             <li key={s}>{s}</li>
           ))}
         </ol>
-      </section>
-      <section className="howto">
-        <h3 className="eyebrow">Feel for</h3>
-        <ul className="howto-list">
+      </Section>
+      <Section title="Feel for">
+        <ul className="howto-list card list">
           {d.howTo.cues.map((s) => (
             <li key={s}>{s}</li>
           ))}
         </ul>
-      </section>
-      <section className="howto">
-        <h3 className="eyebrow">Avoid</h3>
-        <ul className="howto-list avoid">
+      </Section>
+      <Section title="Avoid">
+        <ul className="howto-list card list avoid">
           {d.howTo.mistakes.map((s) => (
             <li key={s}>{s}</li>
           ))}
         </ul>
-      </section>
+      </Section>
       <p className="meta small">A firm stretch you can breathe through is the aim. Sharp or pinching pain, numbness or tingling means stop: tap "Something hurts" in a session and it pauses.</p>
     </Sheet>
   );
@@ -90,14 +86,13 @@ export function DrillName(props: { id: string; name: string; ease?: string[] }):
 
 function Facts(props: { title: string; facts: MobilityFact[]; avoid?: boolean }): React.ReactElement {
   return (
-    <section className="howto">
-      <h3 className="eyebrow">{props.title}</h3>
+    <Section title={props.title}>
       <ul className={`howto-list${props.avoid ? " avoid" : ""}`}>
         {props.facts.map((f) => (
           <li key={f.text}>{f.text}</li>
         ))}
       </ul>
-    </section>
+    </Section>
   );
 }
 
@@ -115,7 +110,7 @@ function FactsSheet(props: { onClose: () => void }): React.ReactElement {
       <p className="meta small">The cautions are standard professional guidance. No trial has tested who shouldn't stretch.</p>
       <details className="sources">
         <summary className="meta small">Sources ({used.length})</summary>
-        <ul className="howto-list">
+        <ul className="howto-list card list">
           {used.map((s) => (
             <li key={s.id}>
               <a href={s.url} target="_blank" rel="noreferrer">{s.authors} ({s.year})</a>, {s.title}. <i>{s.journal}</i>.{" "}
@@ -162,22 +157,12 @@ export function MobilitySection(props: { core: Core; history: SessionRecord[]; b
   const body = (
     <>
       <p className="meta small">Stretching and slow, controlled drills, apart from your workouts. A few minutes on the floor, no equipment.</p>
-      <div className="session-list">
+      <div className="card list">
         {ROUTINES.map((r) => {
           const mine = status !== null && status.routine.id === r.id;
           const plan = routinePlan(core, r, mine ? status.level : 0, trained);
           const when = mine ? (status.reviewDue ? `All ${status.total} sessions done` : status.paused ? "Paused" : `Session ${status.done + 1} of ${status.total}`) : r.kind === "block" ? `${r.weeks}-week block` : "Quick session";
-          return (
-            <button key={r.id} type="button" className={`session-row${mine && !status.paused ? " current" : ""}`} aria-haspopup="dialog" onClick={() => setOpen(r.id)}>
-              <span className="glyph" aria-hidden="true"><Icon name="mobility" size={26} /></span>
-              <span style={{ minWidth: 0 }}>
-                <span className="when" style={{ display: "block" }}>{when}</span>
-                <span className="name" style={{ display: "block" }}>{r.name}</span>
-                <span className="sub" style={{ display: "block" }}>About {mobilityMinutes(plan)} min · {plural(plan.items.length, "drill")}</span>
-              </span>
-              <span className="chev"><Icon name="chevronRight" size={18} /></span>
-            </button>
-          );
+          return <LineButton key={r.id} icon="mobility" name={r.name} sub={<>{when} · about {mobilityMinutes(plan)} min · {plural(plan.items.length, "drill")}</>} onClick={() => setOpen(r.id)} />;
         })}
       </div>
       {totals.sessions > 0 ? (
@@ -194,10 +179,9 @@ export function MobilitySection(props: { core: Core; history: SessionRecord[]; b
   );
   if (props.bare) return body;
   return (
-    <section className="card stack" aria-labelledby="mobility-title" ref={tip}>
-      <h2 className="h3" id="mobility-title">Mobility</h2>
+    <Section title="Mobility" label="Mobility" tipRef={tip}>
       {body}
-    </section>
+    </Section>
   );
 }
 
@@ -229,7 +213,7 @@ function RoutineSheet(props: { core: Core; trained: string[]; routine: Routine; 
       <p className="meta">{routine.summary} {routine.when}</p>
 
       {mine ? (
-        <section className="card tint stack" style={{ gap: 10 }} aria-label="Your block">
+        <section className="card stack" style={{ gap: 10 }} aria-label="Your block">
           <div className="spread">
             <b>{mine.reviewDue ? `All ${mine.total} sessions done` : `Session ${mine.done + 1} of ${mine.total}`}</b>
             <span className="meta small num">week {mine.week} of {mine.weeks}</span>
@@ -288,9 +272,8 @@ function RoutineSheet(props: { core: Core; trained: string[]; routine: Routine; 
         </button>
       )}
 
-      <section className="howto">
-        <h3 className="eyebrow">The drills · about {minutes} min</h3>
-        <div className="lineup">
+      <Section title={`The drills · about ${minutes} min`}>
+        <div className="card list">
           {plan.items.map((it) => (
             <div className="drill-row" key={it.id}>
               <div className="lineup-item">
@@ -307,23 +290,23 @@ function RoutineSheet(props: { core: Core; trained: string[]; routine: Routine; 
             </div>
           ))}
         </div>
-      </section>
+      </Section>
 
       {plan.changes.length > 0 ? (
         <div className="banner info" role="status">
           <b>Changed for you</b>
-          <ul className="howto-list" style={{ marginTop: 4 }}>
+          <ul className="howto-list">
             {plan.changes.map((c) => (
               <li key={c}>{c}</li>
             ))}
           </ul>
-          {sore.length > 0 ? <p className="meta small" style={{ marginTop: 6 }}>From the areas you go easy on. Change them under Settings, Edit profile, schedule and equipment.</p> : null}
+          {sore.length > 0 ? <p className="meta small" style={{ marginTop: 6 }}>From the areas you go easy on. Change them under Settings, Profile &amp; equipment.</p> : null}
         </div>
       ) : null}
 
       {plan.leftOut.length > 0 ? (
-        <section className="howto">
-          <h3 className="eyebrow">Left out by you</h3>
+        <Section title="Left out by you">
+          <div className="card list">
           {plan.leftOut.map((d) => (
             <div key={d.id} className="lift">
               <div className="name">{d.name}</div>
@@ -332,10 +315,11 @@ function RoutineSheet(props: { core: Core; trained: string[]; routine: Routine; 
               </button>
             </div>
           ))}
-        </section>
+          </div>
+        </Section>
       ) : null}
 
-      <div>
+      <div className="card">
         <Toggle
           id="routine-hands-free"
           label="Hands-free"
@@ -346,8 +330,7 @@ function RoutineSheet(props: { core: Core; trained: string[]; routine: Routine; 
       </div>
 
       {mine && !mine.reviewDue ? (
-        <section className="howto">
-          <h3 className="eyebrow">Your block</h3>
+        <Section title="Your block">
           <div className="row-wrap">
             {pace ? (
               <button type="button" className="btn small" onClick={() => dispatch({ type: "blockLevel", level: null })}>Back to the block's own pace</button>
@@ -367,7 +350,7 @@ function RoutineSheet(props: { core: Core; trained: string[]; routine: Routine; 
               </div>
             </div>
           ) : null}
-        </section>
+        </Section>
       ) : null}
 
       <p className="meta small">General guidance, not treatment for an injury. A firm stretch is fine; sharp or pinching pain, numbness or tingling means stop.</p>
@@ -449,15 +432,9 @@ export function MobilityToday(props: {
   if (!status || status.paused || !plan) {
     return (
       <>
-        <button type="button" className="session-row" aria-haspopup="dialog" onClick={() => setBrowse(true)}>
-          <span className="glyph" aria-hidden="true"><Icon name="mobility" size={26} /></span>
-          <span style={{ minWidth: 0 }}>
-            <span className="when" style={{ display: "block" }}>{status?.paused ? "Mobility · block paused" : "Mobility"}</span>
-            <span className="name" style={{ display: "block" }}>Stretch and loosen up</span>
-            <span className="sub" style={{ display: "block" }}>A six-week hips block and quick sessions · 5 to 15 min</span>
-          </span>
-          <span className="chev"><Icon name="chevronRight" size={18} /></span>
-        </button>
+        <div className="card list">
+          <LineButton icon="mobility" name="Stretch and loosen up" sub={status?.paused ? "Mobility · block paused" : "Mobility · a six-week hips block and quick sessions"} onClick={() => setBrowse(true)} />
+        </div>
         {sheet}
       </>
     );

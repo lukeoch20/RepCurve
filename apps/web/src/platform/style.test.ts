@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { FAMILIES, keepLooks, keptLooks, PREVIEWS, previewVars, saveStyle, STYLES, versionLike, type StyleId } from "./style";
+import { FAMILIES, keepLooks, keptLooks, LOOKS, saveStyle, STYLES, versionLike, type StyleId } from "./style";
 
 /** Custom properties per selector in a stylesheet (later rules win, as in the browser). */
 function tokens(file: string): Map<string, Record<string, string>> {
@@ -27,31 +27,18 @@ function resolved(id: Exclude<StyleId, "classic">): Record<string, string> {
   return Object.assign({}, ...layers.filter(Boolean));
 }
 
-describe("style previews", () => {
+describe("what the app knows of each look", () => {
   const fixed = STYLES.map((s) => s.id).filter((id): id is Exclude<StyleId, "classic"> => id !== "classic");
 
-  it("cover every fixed version", () => {
-    expect(Object.keys(PREVIEWS).sort()).toEqual([...fixed].sort());
+  it("has the page colour each version's stylesheet has", () => {
+    for (const id of fixed) expect(`${id} ${LOOKS[id].bg}`).toBe(`${id} ${resolved(id)["--bg"]}`);
   });
 
-  it("use each version's own colours and fonts, exactly as its stylesheet has them", () => {
-    for (const id of fixed) {
-      const real = resolved(id);
-      for (const [name, value] of Object.entries(PREVIEWS[id].tokens)) expect(`${id} ${name}: ${value}`).toBe(`${id} ${name}: ${real[name]}`);
+  it("shows swatches in the look's own colours", () => {
+    for (const f of FAMILIES) {
+      const t = resolved(f.light as Exclude<StyleId, "classic">);
+      expect(f.swatches, f.name).toEqual([t["--gold"], t["--accent"], t["--chrome"]]);
     }
-  });
-
-  it("paint with nothing borrowed from the active look", () => {
-    for (const id of fixed) {
-      const vars = previewVars(id);
-      for (const [name, value] of Object.entries(vars)) {
-        expect(value, `${id} ${name}`).toBeTruthy();
-        expect(value, `${id} ${name}`).not.toMatch(/var\(|transparent/);
-      }
-    }
-    expect(previewVars("forge-light")["--pv-button"]).toBe("#a43f15");
-    expect(previewVars("bluebird-light")["--pv-button"]).toBe("linear-gradient(#34793d, #286b32)");
-    expect(previewVars("classic-dark")["--pv-head"]).toBe("#161b18");
   });
 });
 
@@ -105,7 +92,7 @@ describe("trying a look", () => {
 });
 
 describe("the list of looks", () => {
-  it("starts with Classic, the original look", () => {
-    expect(FAMILIES[0]!.id).toBe("classic");
+  it("starts with the two free ones", () => {
+    expect(FAMILIES.slice(0, 2).map((f) => f.id)).toEqual(["bluebird", "classic"]);
   });
 });

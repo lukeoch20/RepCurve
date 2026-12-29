@@ -1,9 +1,10 @@
 /**
  * The health and safety notice. It sits front and center: on the first screen, right above
- * "Set up my plan", at the top of Settings, and in the support page and store listing, so nobody
+ * "Set up my plan", in Settings under Safety notice, and in the support page and store listing, so nobody
  * starts training without having seen it. One wording everywhere, kept here.
  */
 import React from "react";
+import { Icon } from "./common";
 
 export const DISCLAIMER_TITLE = "Not medical advice";
 
@@ -15,10 +16,10 @@ export const DISCLAIMER_LINES: readonly string[] = [
 
 export function Disclaimer(props: { note?: string; id?: string }): React.ReactElement {
   return (
-    <section className="banner adjust stack disclaimer" aria-labelledby={`${props.id ?? "disclaimer"}-title`} {...(props.id ? { id: props.id } : {})}>
-      <b id={`${props.id ?? "disclaimer"}-title`} className="h3">{DISCLAIMER_TITLE}</b>
+    <section className="banner info stack disclaimer" aria-labelledby={`${props.id ?? "disclaimer"}-title`} {...(props.id ? { id: props.id } : {})}>
+      <b id={`${props.id ?? "disclaimer"}-title`} className="banner-title"><Icon name="alert" /> {DISCLAIMER_TITLE}</b>
       {DISCLAIMER_LINES.map((line) => (
-        <p key={line} className="small" style={{ margin: 0 }}>{line}</p>
+        <p key={line} style={{ margin: 0 }}>{line}</p>
       ))}
       {props.note ? <p className="small" style={{ margin: 0 }}><b>{props.note}</b></p> : null}
     </section>

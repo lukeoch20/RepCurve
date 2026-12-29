@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { parseBackup, previewBackup } from "../model/backup";
 import { BackupPreviewList } from "./BackupPreview";
 import { countLines, countsFrom } from "../model/counts";
-import { clock } from "../model/format";
+import { clock, plural } from "../model/format";
 import { routesText } from "../model/looks";
 import { EMPTY_DATA, REST_CHOICES, TRANSITION_CHOICES, type AppData, type Core, type SessionRecord } from "../model/types";
 import { markBackedUp } from "../platform/backupReminder";
@@ -14,45 +14,50 @@ import { patsOn, setPatsOn } from "../platform/pats";
 import { clearCrashLog } from "../platform/crashLog";
 import { saveTextFile } from "../platform/download";
 import { dropSafetyCopy, keepSafetyCopy, safetyCopy } from "../platform/safetyCopy";
-import { applyStyle, FAMILIES, familyOf, loadStyle, saveStyle, type StyleFamily, type StyleId } from "../platform/style";
+import { applyStyle, FAMILIES, familyOf, loadStyle, LOOKS, saveStyle, versionLike, type StyleId } from "../platform/style";
 import { useStore } from "../store/useAppStore";
-import { Seg, Toggle } from "./common";
+import { placesOf } from "../model/equipment";
+import { WEEKDAY_SHORT } from "../model/calendar";
+import { APP_NAME } from "../platform/channel";
+import { ChipGrid, Icon, LineButton, Logo, Section, Seg, Toggle, TopBar, type IconName } from "./common";
 import { useTips } from "./tips";
 import { InstallCard } from "./Install";
 import { backUp } from "./Backup";
 import { ReminderSettings } from "./Reminders";
-import { PrivacySettings } from "./Privacy";
+import { PrivacyRow } from "./Privacy";
 import { ErrorLogSettings } from "./ErrorLog";
-import { Lock, LookPreview, useLooks } from "./Looks";
+import { Lock, Swatches, useLooks } from "./Looks";
 import { KnowsLink } from "./Knows";
 import { Disclaimer } from "./Disclaimer";
 import { AccountSettings } from "./Account";
 import { useAccountInfo } from "../cloud/useAccount";
 
-const JUMPS: readonly [string, string][] = [
-  ["set-workout", "Workout"],
-  ["set-style", "Style"],
-  ["set-you", "You"],
-  ["set-reminders", "Reminders"],
-  ...(IS_NATIVE && SUBSCRIPTION_ENABLED ? ([["set-pro", "Subscription"]] as [string, string][]) : []),
-  ["set-data", "Your data"],
-  ["set-privacy", "Privacy"],
-];
+/** Settings opens on a short list; each row is a page of its own. */
+export type SettingsPage = "workout" | "profile" | "reminders" | "look" | "safety" | "account" | "data" | "health" | "pro";
 
-export function Settings(props: { core: Core; onEditSetup: () => void }): React.ReactElement {
-  const { core } = props;
+export function Settings(props: { core: Core; page: SettingsPage | null; onPage: (p: SettingsPage | null) => void; onEditSetup: () => void }): React.ReactElement {
+  const { core, page } = props;
   const store = useStore();
   const { dispatch, data, storage } = store;
   const s = core.settings;
   const account = useAccountInfo();
   const signedIn = account !== null && account.state.link.person !== null;
-  const jumps = account ? [...JUMPS.slice(0, 3), ["set-account", "Account"] as const, ...JUMPS.slice(3)] : JUMPS;
   const [msg, setMsg] = useState<{ tone: "good" | "stop"; text: string } | null>(null);
   const [backupText, setBackupText] = useState<string | null>(null);
   const [importText, setImportText] = useState("");
   const [pendingImport, setPendingImport] = useState<AppData | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const open = (p: SettingsPage | null) => {
+    setMsg(null);
+    props.onPage(p);
+    window.scrollTo(0, 0);
+  };
+
+  const [health, setHealth] = useState(false);
+  useEffect(() => {
+    if (IS_NATIVE) void healthAvailable().then(setHealth);
+  }, []);
 
   const units = core.profile.units;
   const setUnits = (u: typeof units) => {
@@ -119,64 +124,55 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         ? "Saved on this device only. Export a backup now and then."
         : "Not being saved: storage isn't available here. Export a backup before closing.";
 
-  return (
-    <div className="stack-lg">
-      <header className="stack">
-        <p className="eyebrow">Settings</p>
-        <h1 className="title">Make it yours</h1>
-      </header>
-
-      {/* A long page: jump straight to a section. */}
-      <nav className="row-wrap jump" aria-label="Settings sections">
-        {jumps.map(([id, label]) => (
-          <button key={id} type="button" className="chip" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      {msg ? <div className={`banner ${msg.tone}`} role="status">{msg.text}</div> : null}
-
-      <Disclaimer id="set-safety" />
-
-      <section className="card stack jump-target" id="set-workout">
-        <h2 className="h3">Rest timer</h2>
-        <div className="field">
-          <span className="label">Rest after each round</span>
-          <div className="weights" role="group" aria-label="Rest after each round">
-            {REST_CHOICES.map((sec) => (
-              <button key={sec} type="button" className="chip num" aria-pressed={s.restSec === sec} onClick={() => dispatch({ type: "settings", settings: { restSec: sec } })}>
-                {sec >= 60 ? clock(sec * 1000) : `${sec}s`}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="field">
-          <span className="label">Switch time between the two exercises of a pair</span>
-          <div className="weights" role="group" aria-label="Switch time">
-            {TRANSITION_CHOICES.map((sec) => (
-              <button key={sec} type="button" className="chip num" aria-pressed={s.transitionSec === sec} onClick={() => dispatch({ type: "settings", settings: { transitionSec: sec } })}>
-                {sec}s
-              </button>
-            ))}
-          </div>
-        </div>
-        <p className="meta small">Sessions are planned around these, so longer rests mean fewer rounds in the same time.</p>
-        <div>
+  if (page !== null) {
+    const title = {
+      workout: "Workout settings",
+      profile: "Your profile",
+      reminders: "Reminders",
+      look: "Appearance",
+      safety: "Safety",
+      account: "Account",
+      data: "Your data",
+      health: "Apple Health",
+      pro: "Subscription",
+    }[page];
+    return (
+      <div className="stack-lg">
+        <TopBar label="Settings" onBack={() => open(null)} />
+        <h1 className="title">{title}</h1>
+        {msg ? <div className={`banner ${msg.tone}`} role="status">{msg.text}</div> : null}
+        {page === "workout" ? (
+          <>
+            <Section title="Rest between rounds">
+              <ChipGrid
+                label="Rest after each round"
+                cols={4}
+                value={s.restSec}
+                options={REST_CHOICES.map((sec) => ({ value: sec, label: clock(sec * 1000) }))}
+                onChange={(restSec) => dispatch({ type: "settings", settings: { restSec } })}
+              />
+            </Section>
+            <Section title="Switch exercises">
+              <ChipGrid
+                label="Switch time"
+                cols={3}
+                value={s.transitionSec}
+                options={TRANSITION_CHOICES.map((sec) => ({ value: sec, label: clock(sec * 1000) }))}
+                onChange={(transitionSec) => dispatch({ type: "settings", settings: { transitionSec } })}
+              />
+              <p className="meta small">The time to move between the two exercises of a pair. Sessions are planned around these, so longer rests mean fewer rounds in the same time.</p>
+            </Section>
+            <section className="card list" aria-label="During a workout">
           <Toggle id="sound" label="Beep when rest is over" {...(IS_NATIVE ? { hint: "With your phone locked, a notification sounds instead" } : {})} checked={s.sound} onChange={(sound) => dispatch({ type: "settings", settings: { sound } })} />
           <Toggle id="awake" label="Keep the screen on during workouts" {...(IS_NATIVE ? {} : { hint: "Where your phone allows it" })} checked={s.keepAwake} onChange={(keepAwake) => dispatch({ type: "settings", settings: { keepAwake } })} />
           <Toggle id="haptics" label={IS_NATIVE ? "Haptics" : "Vibrate when you finish a set"} hint={IS_NATIVE ? "A tap for each set, a tick on each notch, a buzz when rest is over" : "On iPhone, a light tap (iOS 18 or newer)"} checked={s.haptics} onChange={(haptics) => dispatch({ type: "settings", settings: { haptics } })} />
           <Toggle id="reps-left" label="Count reps left" hint="For experienced lifters: log how many more reps you had, instead of Easy, Right or Too hard" checked={s.repsLeft === true} onChange={(repsLeft) => dispatch({ type: "settings", settings: { repsLeft } })} />
           <PatsToggle />
-        </div>
-      </section>
-
-      <div className="jump-target" id="set-style"><StyleSettings history={data.history} core={core} /></div>
-
-      <TipsSettings />
-
-      <section className="card stack jump-target" id="set-you">
-        <h2 className="h3">You and your equipment</h2>
+            </section>
+            <TipsSettings />
+          </>
+        ) : page === "profile" ? (
+          <>
         <div className="field">
           <span className="label">Body units</span>
           <Seg label="Units" value={units} onChange={setUnits} options={[{ value: "lb", label: "Pounds" }, { value: "kg", label: "Kilograms" }]} />
@@ -198,20 +194,27 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
             }}>Answer them again</button>
           </div>
         ) : null}
-      </section>
-
-      <AccountSettings />
-
-      <InstallCard />
-
-      <div className="jump-target" id="set-reminders"><ReminderSettings core={core} /></div>
-
-      <HealthSettings core={core} />
-
-      <ProSettings />
-
-      <section className="card stack jump-target" id="set-data">
-        <h2 className="h3">Your data</h2>
+          </>
+        ) : page === "reminders" ? (
+          <ReminderSettings core={core} />
+        ) : page === "look" ? (
+          <StyleSettings history={data.history} core={core} />
+        ) : page === "safety" ? (
+          <>
+            <Disclaimer id="set-safety" />
+            <div className="banner info">
+              <b>Pain during a set</b>
+              Tap It hurt to stop that exercise for today. Before it returns, you'll check in again.
+            </div>
+          </>
+        ) : page === "account" ? (
+          <AccountSettings />
+        ) : page === "health" ? (
+          <HealthSettings core={core} />
+        ) : page === "pro" ? (
+          <ProSettings />
+        ) : (
+          <>
         <p className="meta">{where}</p>
         <div className="row-wrap">
           <button type="button" className="btn" onClick={() => void exportNow()}>Export backup</button>
@@ -275,15 +278,9 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
             </div>
           </div>
         ) : null}
-      </section>
-
-      <CountsSettings history={data.history} />
-
-      <div className="jump-target" id="set-privacy"><PrivacySettings /></div>
-      <ErrorLogSettings />
-
-      <section className="card stack">
-        <h2 className="h3">Start over</h2>
+            <CountsSettings history={data.history} />
+            <ErrorLogSettings />
+            <Section title="Start over">
         {confirmReset ? (
           <div className="banner stop">
             <b>Delete everything?</b>
@@ -310,8 +307,53 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
         ) : (
           <button type="button" className="btn danger" onClick={() => setConfirmReset(true)}>Reset all data</button>
         )}
-      </section>
+            </Section>
+          </>
+        )}
+      </div>
+    );
+  }
 
+  const style = loadStyle();
+  const dayNames = s.reminders ? `${s.reminders.days.map((d) => WEEKDAY_SHORT[d]).join(", ")} · ${s.reminders.time}` : "Off";
+  return (
+    <div className="stack-lg">
+      <header className="stack">
+        <p className="eyebrow accent">{APP_NAME}</p>
+        <h1 className="title">Settings</h1>
+      </header>
+
+      <button type="button" className="card line" style={{ paddingInline: 16 }} onClick={() => open("profile")} aria-label="Your profile">
+        <span className="stamp big"><Icon name="user" size={23} /></span>
+        <span className="grow">
+          <span className="h3" style={{ display: "block" }}>{account?.state.link.username ?? "Your profile"}</span>
+          <span className="sub">{placesOf(core).length === 2 ? "Home and gym" : placesOf(core)[0] === "gym" ? "Gym" : "Home"} · {plural(core.profile.daysPerWeek, "day")} a week</span>
+        </span>
+        <Icon name="pen" />
+      </button>
+
+      <Section title="Training">
+        <div className="card list">
+          <LineButton icon="timer" name="Workout preferences" sub="Rest, feedback and tips" onClick={() => open("workout")} />
+          <LineButton icon="dumbbell" name="Profile & equipment" sub="Schedule, weights and units" onClick={() => open("profile")} />
+          <LineButton icon="bell" name="Reminders" sub={dayNames} onClick={() => open("reminders")} />
+          <LineButton icon="style" name="Appearance" sub={`${familyOf(style).name} · ${style === "classic" ? "Match phone" : LOOKS[style].theme === "dark" ? "Dark" : "Light"}`} onClick={() => open("look")} />
+        </div>
+      </Section>
+
+      <Section title="Safety & privacy">
+        <div className="card list">
+          <LineButton icon="alert" name="Safety notice" sub="Read before training" onClick={() => open("safety")} />
+          <PrivacyRow />
+          {account ? <LineButton icon="user" name="Account" sub={signedIn ? "Sign-in and backup" : "Not signed in"} onClick={() => open("account")} /> : null}
+          {health ? <LineButton icon="heart" name="Apple Health" sub="Workouts and body weight" onClick={() => open("health")} /> : null}
+          {IS_NATIVE && SUBSCRIPTION_ENABLED ? <LineButton icon="cup" name="Subscription" sub="RepCurve Pro" onClick={() => open("pro")} /> : null}
+          <LineButton icon="data" name="Data & diagnostics" sub="Backups, error log and starting over" onClick={() => open("data")} />
+        </div>
+      </Section>
+
+      <InstallCard />
+      <div style={{ display: "flex", justifyContent: "center", paddingTop: 10 }}><Logo /></div>
     </div>
   );
 }
@@ -327,84 +369,88 @@ function CountsSettings(props: { history: SessionRecord[] }): React.ReactElement
     setResult(r === "failed" ? "Couldn't make a file here. You can copy the counts above." : r === "declined" ? null : "Done. Only the counts above are in it.");
   };
   return (
-    <section className="card stack">
-      <h2 className="h3">How the plan is working</h2>
+    <Section title="How the plan is working">
       <p className="meta">Simple counts from your log, like how often a weight was too heavy. They stay with your data unless you share them.</p>
       <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide the counts" : "Show the counts"}</button>
       {open ? (
         <>
-          <ul className="howto-list" aria-label="Counts">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+          <ul className="howto-list card list" aria-label="Counts">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
           <button type="button" className="btn" onClick={() => void share()}>Save or share the counts</button>
           <p className="meta small">No name, age, body weight or dates are included.</p>
         </>
       ) : null}
       {result ? <p className="meta small" role="status">{result}</p> : null}
-    </section>
+    </Section>
   );
 }
 
 /**
- * The app's look, per device. Each look shows a small preview in its own colours and fonts;
- * Bluebird and Classic are free, and the others are earned (all open in the test app).
+ * The app's look, per device: light or dark, then the look. Fieldhouse and Clubhouse are free, and
+ * the others are earned (all open in the test app).
  */
 function StyleSettings(props: { history: SessionRecord[]; core: Core }): React.ReactElement {
   const [style, setStyle] = useState<StyleId>(loadStyle);
   const current = familyOf(style);
   const looks = useLooks(props.history, props.core);
-  // The look whose light and dark versions are showing, if any.
-  const [open, setOpen] = useState<StyleFamily["id"] | null>(null);
   const choose = (id: StyleId) => {
     if (!looks.get(familyOf(id).id)?.open) return;
     setStyle(id);
     saveStyle(id);
     applyStyle(id);
   };
-  const versions = (f: StyleFamily) => [
-    { value: f.light, label: "Light" },
-    { value: f.dark, label: "Dark" },
-    ...(f.auto ? [{ value: f.auto, label: "Match phone" }] : []),
+  const phoneDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches === true;
+  const modes: { id: StyleId; label: string; icon?: IconName }[] = [
+    { id: current.light, label: "Light", icon: "sun" },
+    { id: current.dark, label: "Dark", icon: "moon" },
+    ...(current.auto ? [{ id: current.auto, label: "Match phone" }] : []),
   ];
   return (
-    <section className="card stack">
-      <h2 className="h3">Style</h2>
-      {/* Each look is its own one-item list, so its versions row below it isn't styled as a list item. */}
-      <div className="style-list" role="group" aria-label="Style">
-        {FAMILIES.map((f) => {
-          const status = looks.get(f.id)!;
-          const locked = !status.open;
-          const expanded = open === f.id && !locked;
-          return (
-            <React.Fragment key={f.id}>
-              <div className="choice">
-                <button
-                  type="button"
-                  aria-pressed={current.id === f.id}
-                  aria-expanded={locked ? undefined : expanded}
-                  aria-disabled={locked || undefined}
-                  onClick={() => {
-                    if (!locked) setOpen(expanded ? null : f.id);
-                  }}
-                >
-                  <LookPreview family={f} />
-                  <span>{current.id === f.id ? `${f.hint} In use: ${versions(f).find((v) => v.value === style)!.label.toLowerCase()}.` : f.hint}</span>
+    <>
+      <div className="field">
+        <span className="label">Color mode</span>
+        <div className={modes.length === 3 ? "grid-3" : "grid-2"} role="group" aria-label="Color mode">
+          {modes.map((m) => (
+            <button key={m.id} type="button" className="chip row" style={{ justifyContent: "center", gap: 7 }} aria-pressed={style === m.id} onClick={() => choose(m.id)}>
+              {m.icon ? <Icon name={m.icon} size={19} /> : null}
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <span className="label">Collection</span>
+        <div className="choice" role="group" aria-label="Style">
+          {FAMILIES.map((f) => {
+            const status = looks.get(f.id)!;
+            const locked = !status.open;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                className="look-row"
+                aria-pressed={current.id === f.id}
+                aria-disabled={locked || undefined}
+                onClick={() => {
+                  if (!locked && current.id !== f.id) choose(versionLike(f, style, phoneDark));
+                }}
+              >
+                <Swatches family={f} />
+                <span className="look-text">
+                  <b>{f.name}</b>
+                  <span>{f.was} · {status.routes.length === 0 ? "Free" : status.earned ? "Unlocked" : status.routes[0]!.route.label}</span>
                   {status.earned ? null : (
                     <span className="look-routes">
-                      {locked ? <Lock /> : null}
                       {locked ? `Locked. Unlocks with: ${routesText(status)}.` : `Open in the test app. In RepCurve it unlocks with: ${routesText(status)}.`}
                     </span>
                   )}
-                </button>
-              </div>
-              {expanded ? (
-                <div className="style-versions">
-                  <Seg label={`${f.name} version`} value={current.id === f.id ? style : undefined} options={versions(f)} onChange={choose} />
-                </div>
-              ) : null}
-            </React.Fragment>
-          );
-        })}
+                </span>
+                {locked ? <Lock /> : null}
+              </button>
+            );
+          })}
+        </div>
       </div>
-    </section>
+    </>
   );
 }
 
@@ -419,8 +465,7 @@ function HealthSettings(props: { core: Core }): React.ReactElement | null {
   }, []);
   if (!IS_NATIVE || !available) return null;
   return (
-    <section className="card stack jump-target" id="set-health">
-      <h2 className="h3">Apple Health</h2>
+    <section className="card stack" id="set-health">
       <Toggle
         id="health"
         label="Save workouts to Apple Health"
@@ -479,8 +524,7 @@ function TipsSettings(): React.ReactElement | null {
   const [replayed, setReplayed] = React.useState(false);
   if (!tips) return null;
   return (
-    <section className="card stack">
-      <h2 className="h3">Tips</h2>
+    <section className="card stack" aria-label="Tips">
       <Toggle
         id="tips"
         label="Show tips"
@@ -494,7 +538,6 @@ function TipsSettings(): React.ReactElement | null {
       <button
         type="button"
         className="btn"
-        style={{ alignSelf: "flex-start" }}
         onClick={() => {
           tips.replay();
           setReplayed(true);

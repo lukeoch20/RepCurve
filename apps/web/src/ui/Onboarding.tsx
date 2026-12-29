@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { SPLIT_MIN_STRENGTH_DAYS, effectiveSplit, hasGymEquipment, strengthDaysPerWeek, type Prescription } from "@repcurve/engine";
 import { kgToLb, lbToKg, loadUnitsFor } from "@repcurve/shared";
 import type { Equipment, Goal, Injury, Profile, Sex, Split, TrainingHistory, Units } from "@repcurve/shared";
-import { Choice, CurveMark, Icon, Seg } from "./common";
+import { Art, ChipGrid, Choice, Hero, Icon, LineButton, Logo, Section, Seg, Sheet, TopBar } from "./common";
 import { EquipmentEditor, eqDraftFrom, toEquipment, type EqDraft } from "./EquipmentEditor";
 import { Lineup } from "./Lineup";
 import { previewFirstSession, previewProgram, previewProjection, weightedExercises } from "../model/projection";
@@ -13,7 +13,6 @@ import { InstallCard } from "./Install";
 import { SignInLink } from "./Account";
 import { PlanExplanation } from "./PlanExplanation";
 import { PrivacyLink } from "./Privacy";
-import { APP_NAME } from "../platform/channel";
 import { parseBackup, previewBackup } from "../model/backup";
 import { keepSafetyCopy } from "../platform/safetyCopy";
 import { BackupPreviewList } from "./BackupPreview";
@@ -212,10 +211,10 @@ function SplitPicker(props: { draft: Draft; onPick: (split: Split) => void }): R
   return (
     <div className="field">
       <span className="label">How your lifting days are split</span>
-      <div className="card tint stack" style={{ gap: 4 }}>
+      <div className="banner info stack" style={{ gap: 4 }}>
         <div className="spread">
-          <b>{d.split === null || d.split === rec.split ? "Recommended" : "Your choice"}: {SPLIT_LABEL[shown]}</b>
-          <button type="button" className="btn ghost small" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <b style={{ margin: 0 }}>{d.split === null || d.split === rec.split ? "Recommended" : "Your choice"}: {SPLIT_LABEL[shown]}</b>
+          <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? "Done" : "Change"}
           </button>
         </div>
@@ -315,17 +314,10 @@ export function Onboarding(props: {
   };
 
   return (
-    <main className="app stack-lg" style={{ paddingBottom: 32 }}>
+    <main className="app has-dock stack-lg">
       {step !== "welcome" ? (
         <div className="stack" style={{ gap: 10 }}>
-          <div className="spread">
-            <button type="button" className="icon-btn" aria-label={i === 0 ? "Cancel" : "Back"} onClick={back} style={{ border: 0, background: "transparent" }}>
-              <Icon name="chevronLeft" size={22} />
-            </button>
-            <span className="steps-count">
-              {i + (editing ? 1 : 0)} of {steps.filter((s) => s !== "welcome").length}
-            </span>
-          </div>
+          <TopBar onBack={back} backLabel={i === 0 ? "Cancel" : "Back"} label={`${i + (editing ? 1 : 0)} of ${steps.filter((s) => s !== "welcome").length}`} />
           <div className="steps" aria-hidden="true">
             {steps.filter((s) => s !== "welcome").map((s, k) => (
               <i key={s} className={k <= i - (editing ? 0 : 1) ? "on" : ""} />
@@ -334,13 +326,13 @@ export function Onboarding(props: {
         </div>
       ) : null}
 
-      {step === "welcome" ? <Welcome onStart={next} /> : null}
+      {step === "welcome" ? <Welcome /> : null}
 
       {step === "you" ? (
         <section className="stack-lg">
           <header className="stack">
-            <p className="eyebrow">About you</p>
-            <h1 className="title">Start from where you are</h1>
+            <p className="eyebrow accent">Starting point</p>
+            <h1 className="title">About you</h1>
             <p className="meta">Used to set safe starting weights and to compare your progress with people like you.</p>
           </header>
           <div className="field">
@@ -352,24 +344,24 @@ export function Onboarding(props: {
             <Seg label="Sex" value={d.sex} onChange={(sex) => up({ sex })} options={[{ value: "female", label: "Female" }, { value: "male", label: "Male" }]} />
             <span className="meta small">Strength norms differ by sex, so this sets your starting point.</span>
           </div>
-          <div className="row-wrap" style={{ alignItems: "flex-end" }}>
-            <div className="field" style={{ flex: "1 1 6rem" }}>
+          <div className="grid-2" style={{ alignItems: "end" }}>
+            <div className="field">
               <label htmlFor="age">Age</label>
               <input id="age" className="input num" inputMode="numeric" value={d.age} onChange={(e) => up({ age: e.target.value })} placeholder="e.g. 33" />
             </div>
-            <div className="field" style={{ flex: "1 1 6rem" }}>
+            <div className="field">
               <label htmlFor="weight">Weight ({d.units})</label>
               <input id="weight" className="input num" inputMode="decimal" value={d.weight} onChange={(e) => up({ weight: e.target.value })} placeholder={d.units === "lb" ? "e.g. 185" : "e.g. 84"} />
             </div>
           </div>
           {d.units === "lb" ? (
-            <div className="row-wrap" style={{ alignItems: "flex-end" }}>
-              <div className="field" style={{ flex: "1 1 6rem" }}>
+            <div className="grid-2" style={{ alignItems: "end" }}>
+              <div className="field">
                 <label htmlFor="ft">Height (ft)</label>
                 <input id="ft" className="input num" inputMode="numeric" value={d.heightFt} onChange={(e) => up({ heightFt: e.target.value })} placeholder="e.g. 5" />
               </div>
-              <div className="field" style={{ flex: "1 1 6rem" }}>
-                <label htmlFor="in">(in)</label>
+              <div className="field">
+                <label htmlFor="in">Height (in)</label>
                 <input id="in" className="input num" inputMode="numeric" value={d.heightIn} onChange={(e) => up({ heightIn: e.target.value })} placeholder="e.g. 10" />
               </div>
             </div>
@@ -385,8 +377,8 @@ export function Onboarding(props: {
       {step === "experience" ? (
         <section className="stack-lg">
           <header className="stack">
-            <p className="eyebrow">Experience</p>
-            <h1 className="title">Have you lifted before?</h1>
+            <p className="eyebrow accent">Training</p>
+            <h1 className="title">Your experience</h1>
           </header>
           <Choice
             label="Training history"
@@ -399,8 +391,8 @@ export function Onboarding(props: {
               { value: "regular", label: "I train regularly", hint: "Most weeks for the past six months or more" },
             ]}
           />
-          <div className="field">
-            <span className="label">What matters most?</span>
+          <div className="stack">
+            <h2 className="h2">Your priority</h2>
             <Choice
               label="Goal"
               value={d.goal}
@@ -418,8 +410,8 @@ export function Onboarding(props: {
       {step === "schedule" ? (
         <section className="stack-lg">
           <header className="stack">
-            <p className="eyebrow">Schedule</p>
-            <h1 className="title">How much time do you really have?</h1>
+            <p className="eyebrow accent">Schedule</p>
+            <h1 className="title">Make time to train</h1>
             <p className="meta">Pick what you can do on a busy week. Sessions run in order, so a missed day just waits for you.</p>
           </header>
           <div className="field">
@@ -428,12 +420,12 @@ export function Onboarding(props: {
           </div>
           <div className="field">
             <span className="label">Minutes per session</span>
-            <Seg label="Minutes per session" value={d.minutes} onChange={(minutes) => up({ minutes })} options={[10, 15, 20, 25, 30, 45, 60].map((n) => ({ value: n, label: String(n) }))} />
+            <ChipGrid label="Minutes per session" cols={4} value={d.minutes} onChange={(minutes) => up({ minutes })} options={[10, 15, 20, 25, 30, 45, 60].map((n) => ({ value: n, label: String(n) }))} />
           </div>
-          <p className="meta">
-            That's <b className="num">{d.days * d.minutes} minutes</b> a week.{" "}
-            {d.days * d.minutes >= 60 ? "Enough to make steady progress for a long time as a newer lifter." : "Short, but still enough to get measurably stronger."}
-          </p>
+          <Hero eyebrow="Each week" title={`${d.days * d.minutes} minutes`} art="stopwatch">
+            <p className="meta num">{d.days} days × {d.minutes} min</p>
+          </Hero>
+          <p className="meta small">{d.days * d.minutes >= 60 ? "Enough to make steady progress for a long time as a newer lifter." : "Short, but still enough to get measurably stronger."}</p>
           <SplitPicker draft={d} onPick={(split) => up({ split })} />
         </section>
       ) : null}
@@ -441,18 +433,19 @@ export function Onboarding(props: {
       {step === "where" ? (
         <section className="stack-lg">
           <header className="stack">
-            <p className="eyebrow">Equipment</p>
-            <h1 className="title">Where do you train?</h1>
+            <p className="eyebrow accent">Location</p>
+            <h1 className="title">Your training space</h1>
             <p className="meta">Home plans use what you own. Gym plans use machines, cables and barbells as well as dumbbells.</p>
           </header>
+          <div style={{ display: "grid", placeItems: "center" }}><Art name="house" /></div>
           <Choice
             label="Where you train"
             value={d.where}
             onChange={(where) => up({ where, tab: where === "gym" ? "gym" : "home", at: where === "gym" ? "gym" : d.at })}
             options={[
-              { value: "home", label: "At home", hint: "Dumbbells, bands, bodyweight: whatever you have" },
-              { value: "gym", label: "At a gym", hint: "Machines, cables, barbells and dumbbells" },
-              { value: "both", label: "Both", hint: "Set up each place, then pick where you are on the day" },
+              { value: "home", icon: "home", label: "At home", hint: "Dumbbells, bands, bodyweight: whatever you have" },
+              { value: "gym", icon: "gym", label: "At a gym", hint: "Machines, cables, barbells and dumbbells" },
+              { value: "both", icon: "swap", label: "Both", hint: "Set up each place, then pick where you are on the day" },
             ]}
           />
         </section>
@@ -461,7 +454,7 @@ export function Onboarding(props: {
       {step === "equipment" ? (
         <section className="stack-lg">
           <header className="stack">
-            <p className="eyebrow">Equipment</p>
+            <p className="eyebrow accent">Training space</p>
             <h1 className="title">{editingPlace === "gym" ? "What does your gym have?" : "What do you have at home?"}</h1>
             <p className="meta">Every exercise and weight comes from this list, so be exact about your dumbbells.</p>
           </header>
@@ -489,11 +482,11 @@ export function Onboarding(props: {
       {step === "body" ? (
         <section className="stack-lg">
           <header className="stack">
-            <p className="eyebrow">Look after yourself</p>
+            <p className="eyebrow accent">Before you lift</p>
             <h1 className="title">Anything that hurts?</h1>
-            <p className="meta">Exercises that tend to bother these areas are left out. You can flag pain on any set later: that exercise stops for the day and comes back lighter, after a check-in.</p>
+            <p className="meta">Select any areas that bother you. Exercises that tend to aggravate them are left out.</p>
           </header>
-          <div className="row-wrap" role="group" aria-label="Areas to protect">
+          <div className="grid-2 checks" role="group" aria-label="Areas to protect">
             {([
               ["knee", "Knees"],
               ["low_back", "Lower back"],
@@ -508,7 +501,12 @@ export function Onboarding(props: {
               );
             })}
           </div>
-          <p className="meta small">RepCurve isn't medical advice. If something hurts sharply or keeps hurting, stop and get it looked at.</p>
+          <div className="banner info">
+            <b className="banner-title"><Icon name="heart" /> You're in control</b>
+            Tap It hurt on any set to stop that exercise for the day. It comes back lighter, after a check-in.
+          </div>
+          <p className="meta">RepCurve isn't medical advice. If something hurts sharply or keeps hurting, stop and get it looked at.</p>
+          <SafetyLink />
         </section>
       ) : null}
 
@@ -527,8 +525,15 @@ export function Onboarding(props: {
 
       {youMissing ? <p className="meta small" role="status">{bodyProblem(d) ?? "Fill in sex, age, height and weight to continue."}</p> : null}
 
-      {step === "welcome" ? null : (
-        <div className="footer-actions">
+      {step === "welcome" ? (
+        <div className="dock">
+          <button type="button" className="btn primary" onClick={next}>
+            Set up my plan
+            <Icon name="arrowRight" size={19} />
+          </button>
+        </div>
+      ) : (
+        <div className="dock pair">
           {i > 0 || props.onCancel ? (
             <button type="button" className="btn" onClick={back}>
               {i === 0 ? "Cancel" : "Back"}
@@ -536,6 +541,7 @@ export function Onboarding(props: {
           ) : null}
           <button type="button" className="btn primary" onClick={next} disabled={!canNext}>
             {step === "review" ? (editing ? "Save changes" : "Start training") : step === "recent" && recent === "skipped" ? "Skip" : "Next"}
+            <Icon name="arrowRight" size={19} />
           </button>
         </div>
       )}
@@ -543,69 +549,64 @@ export function Onboarding(props: {
   );
 }
 
+/** The safety notice again, from the step about aches and injuries. */
+function SafetyLink(): React.ReactElement {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="link" style={{ alignSelf: "flex-start" }} onClick={() => setOpen(true)}>
+        <Icon name="alert" size={19} />
+        Read the safety notice
+      </button>
+      {open ? <Sheet title="Safety" onClose={() => setOpen(false)}><Disclaimer id="safety-again" /></Sheet> : null}
+    </>
+  );
+}
+
 /** The first screen: the promise and the way in come first, then installing, an example and restoring. */
-function Welcome(props: { onStart: () => void }): React.ReactElement {
+function Welcome(): React.ReactElement {
   return (
     <section className="stack-lg">
-      <div className="brand">
-        <CurveMark size={34} />
-        <span>{APP_NAME}</span>
-      </div>
-      <header className="stack">
-        <h1 className="title" style={{ fontSize: "2.7rem" }}>Real training in the minutes you have</h1>
-        <p className="meta">
-          Workouts that fit your time and your equipment, and get harder as you do. RepCurve picks every weight and rep for you, and adjusts each session from how the last one felt.
-        </p>
-      </header>
-      <Disclaimer note="By setting up a plan, you confirm you've read this." />
-      <div className="stack">
-        <button type="button" className="btn primary" onClick={props.onStart}>
-          Set up my plan
-        </button>
-        <SignInLink />
-      </div>
-      <InstallCard beforeSetup />
-      <svg className="hero-curve" viewBox="0 0 320 120" role="img" aria-label="A strength curve rising quickly at first, then levelling off">
-        <line x1="8" y1="108" x2="312" y2="108" stroke="var(--line)" strokeWidth="1" />
-        <path d="M8 104 C 70 96, 110 60, 160 42 S 260 20, 312 16 L312 108 L8 108 Z" fill="var(--chart-wash)" />
-        <path d="M8 104 C 70 96, 110 60, 160 42 S 260 20, 312 16" fill="none" stroke="var(--chart)" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="160" cy="42" r="5" fill="var(--chart)" stroke="var(--card)" strokeWidth="2" />
-        <text x="168" y="60" fontSize="11" fill="var(--muted)">week 12</text>
-        <text x="8" y="22" fontSize="11" fill="var(--muted)">strength</text>
-      </svg>
-      <div className="card stack">
-        <div className="spread">
-          <span className="h3">Push day · 20 min</span>
-          <span className="example-tag">Example</span>
-        </div>
-        <div className="lineup">
-          <div className="lineup-group">
-            <div className="lineup-tag">A</div>
-            <div>
-              <div className="lineup-item"><span>Push-up</span><span className="dose">3 × 10</span></div>
-              <div className="lineup-item"><span>Goblet squat</span><span className="dose">3 × 12 · 25 lb</span></div>
-            </div>
-          </div>
-          <div className="lineup-group">
-            <div className="lineup-tag">B</div>
-            <div>
-              <div className="lineup-item"><span>Dumbbell overhead press</span><span className="dose">3 × 10 · 15 lb each</span></div>
-              <div className="lineup-item"><span>Overhead triceps extension</span><span className="dose">3 × 12 · 15 lb</span></div>
-            </div>
-          </div>
-        </div>
-        <p className="meta small">Pairs of exercises alternate, so the main muscles of one mostly rest while you do the other. That's how a real workout fits in 20 minutes.</p>
-      </div>
-      <RestoreBackup />
-      <footer className="row" style={{ justifyContent: "center" }}>
+      <div className="mast">
+        <Logo />
         <PrivacyLink />
-      </footer>
+      </div>
+      <Hero heading={1} eyebrow="Welcome" title="Your plan">
+        <p className="meta">Workouts that fit your day.</p>
+      </Hero>
+      <p className="meta">Tell RepCurve how long you have and what you can lift. It picks every exercise, weight and rep, and adjusts each session from how the last one felt.</p>
+      <Disclaimer />
+      <p className="meta small">By setting up a plan, you confirm you've read this notice.</p>
+      <SignInLink />
+      <InstallCard beforeSetup />
+      <Section title="What you'll get" action={<span className="example-tag">Example</span>}>
+        <div className="card list">
+          <div className="lineup" aria-label="Push day, 20 minutes">
+            {EXAMPLE.map(([mark, name, sets, load]) => (
+              <div key={mark} className="lineup-item">
+                <span className="stamp" aria-hidden="true">{mark}</span>
+                <span className="what">{name}</span>
+                <span className="dose"><b>{sets}</b>{load ? <><br />{load}</> : null}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <p className="meta small">A 20-minute push day. Pairs of exercises alternate, so the main muscles of one mostly rest while you do the other. That's how a real workout fits in 20 minutes.</p>
+      </Section>
+      <RestoreBackup />
     </section>
   );
 }
 
+const EXAMPLE = [
+  ["A1", "Push-up", "3 × 10", ""],
+  ["A2", "Goblet squat", "3 × 12", "25 lb"],
+  ["B1", "Dumbbell overhead press", "3 × 10", "15 lb each"],
+  ["B2", "Overhead triceps extension", "3 × 12", "15 lb"],
+] as const;
+
 /** Start from a backup instead of setting up, e.g. when moving from the claude.ai version. */
-export function RestoreBackup({ intro = "Already use RepCurve somewhere else? Export a backup there (Settings → Export backup), then restore it here." }: { intro?: string }): React.ReactElement {
+export function RestoreBackup({ intro = "Already use RepCurve somewhere else? Export a backup there (Settings → Data & diagnostics), then restore it here." }: { intro?: string }): React.ReactElement {
   const store = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<AppData | null>(null);
@@ -691,7 +692,7 @@ function RecentStep(props: {
   return (
     <section className="stack-lg">
       <header className="stack">
-        <p className="eyebrow">Your weights</p>
+        <p className="eyebrow accent">Your weights</p>
         <h1 className="title">What have you lifted lately?</h1>
         <p className="meta">One set you've done in the last four weeks, with good form. That exercise starts from it, and the others start from a cautious guess. No idea? Skip this.</p>
       </header>
@@ -702,12 +703,12 @@ function RecentStep(props: {
           {options.map((p) => <option key={p.exerciseId} value={p.exerciseId}>{p.name}</option>)}
         </select>
       </div>
-      <div className="row-wrap" style={{ alignItems: "flex-end" }}>
-        <div className="field" style={{ flex: "1 1 6rem" }}>
+      <div className="grid-2" style={{ alignItems: "end" }}>
+        <div className="field">
           <label htmlFor="recent-weight">{chosen?.loadType === "dumbbell_pair" ? `Weight of each (${units})` : `Weight lifted (${units})`}</label>
           <input id="recent-weight" className="input num" inputMode="decimal" value={value.weight} onChange={(e) => props.onChange({ weight: e.target.value })} />
         </div>
-        <div className="field" style={{ flex: "1 1 6rem" }}>
+        <div className="field">
           <label htmlFor="recent-reps">{chosen?.unilateral ? "Reps per side" : "Reps"}</label>
           <input id="recent-reps" className="input num" inputMode="numeric" value={value.reps} onChange={(e) => props.onChange({ reps: e.target.value })} />
         </div>
@@ -727,33 +728,19 @@ function Review(props: { profile: Profile; equipment: Equipment; recent: RecentW
   const projection = useMemo(() => previewProjection(props.profile, props.equipment, undefined, props.logged), [props.profile, props.equipment, props.logged]);
   return (
     <section className="stack-lg">
-      <header className="stack">
-        <p className="eyebrow">Your plan</p>
-        <h1 className="title">
-          {/* Each part stays whole, so a line never starts with a stray "·". */}
-          <span style={{ whiteSpace: "nowrap" }}>{props.profile.daysPerWeek} days</span> ·{" "}
-          <span style={{ whiteSpace: "nowrap" }}>{props.profile.minutesPerSession} minutes ·</span>{" "}
-          <span style={{ whiteSpace: "nowrap" }}>{SPLIT_LABEL[effectiveSplit(props.profile, strengthDaysPerWeek(props.profile.daysPerWeek, props.profile.goal, props.equipment))]}</span>
-        </h1>
-      </header>
+      <Hero heading={1} eyebrow="Your plan" title={SPLIT_LABEL[effectiveSplit(props.profile, strengthDaysPerWeek(props.profile.daysPerWeek, props.profile.goal, props.equipment))]}>
+        <p className="meta num">{props.profile.daysPerWeek} days × {props.profile.minutesPerSession} minutes</p>
+      </Hero>
       {first ? (
-        <div className="card stack">
-          <div className="spread">
-            <span className="h3">First session · {first.name}</span>
-            <span className="meta num">about {Math.round(first.estimatedMinutes)} min</span>
+        <Section title="First session" action={<span className="meta small num">about {Math.round(first.estimatedMinutes)} min</span>}>
+          <div className="card list">
+            <Lineup plan={first} units={loadUnitsFor(props.profile, props.equipment)} />
           </div>
-          <Lineup plan={first} units={loadUnitsFor(props.profile, props.equipment)} />
-        </div>
+        </Section>
       ) : null}
       {/* Defaults such as pairs, a chair and a mat are filled in for the user: show them before any plan uses them. */}
-      <section className="card stack" aria-label="Equipment the plan uses">
-        <div className="spread">
-          <span className="h3">Planned for this equipment</span>
-          <button type="button" className="btn ghost small" onClick={props.onChangeEquipment}>Change</button>
-        </div>
-        <ul className="meta small" style={{ margin: 0, paddingLeft: 18 }}>
-          {equipmentSummary(props.equipment).map((line) => <li key={line}>{line}</li>)}
-        </ul>
+      <section className="card list" aria-label="Equipment the plan uses">
+        <LineButton icon="dumbbell" name="Change equipment" sub={equipmentSummary(props.equipment).map((line) => <span key={line} style={{ display: "block" }}>{line}</span>)} onClick={props.onChangeEquipment} />
       </section>
       <PlanExplanation lines={program.explanation} />
       <ProjectionCard projection={projection} units={props.profile.units} compact />

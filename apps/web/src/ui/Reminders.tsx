@@ -3,6 +3,7 @@ import { DEFAULT_REMINDER_TIME, remindersCalendar, suggestedDays, WEEKDAY_SHORT,
 import type { Core } from "../model/types";
 import { openCalendarFile } from "../platform/download";
 import { storageKey } from "../platform/channel";
+import { Hero } from "./common";
 import { useStore } from "../store/useAppStore";
 import { scheduleReminders } from "../platform/native";
 import { IS_NATIVE } from "../platform/runtime";
@@ -50,16 +51,16 @@ export function ReminderSettings(props: { core: Core }): React.ReactElement {
   };
 
   return (
-    <section className="card stack">
-      <h2 className="h3">Reminders</h2>
+    <section className="stack-lg" aria-label="Reminders">
+      <Hero eyebrow="Schedule" title="Training days" art="stopwatch"><p className="meta">A nudge on the days you train.</p></Hero>
       <p className="meta small">
         {IS_NATIVE
           ? "A notification on your training days, at the time you pick. Change the days here any time."
           : "Your phone's calendar reminds you on your training days. Changed your mind? Delete the old RepCurve event in your calendar, then add the new days here."}
       </p>
-      <div className="row-wrap" role="group" aria-label="Training days">
+      <div className="grid-4 checks" role="group" aria-label="Training days">
         {order.map((d) => (
-          <button key={d} type="button" className="chip" aria-pressed={days.includes(d)} onClick={() => toggle(d)}>
+          <button key={d} type="button" className="chip row" style={{ justifyContent: "center", gap: 6 }} aria-pressed={days.includes(d)} onClick={() => toggle(d)}>
             {WEEKDAY_SHORT[d]}
           </button>
         ))}

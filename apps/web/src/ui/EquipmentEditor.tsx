@@ -170,7 +170,7 @@ export function EquipmentEditor(props: { place: Location; draft: EqDraft; onChan
       {d.dbKind === "fixed" ? (
         <div className="field">
           <span className="label">Tap every weight you have ({d.dbUnits})</span>
-          <div className="weights" role="group" aria-label="Dumbbell weights">
+          <div className="weights checks" role="group" aria-label="Dumbbell weights">
             {(d.dbUnits === "lb" ? LB_WEIGHTS : KG_WEIGHTS).map((w) => {
               const on = d.weights.includes(w);
               return (
@@ -184,7 +184,7 @@ export function EquipmentEditor(props: { place: Location; draft: EqDraft; onChan
         </div>
       ) : null}
       {d.dbKind === "adjustable" ? (
-        <div className="row-wrap" role="group" aria-label="Common adjustable sets">
+        <div className="grid-2" role="group" aria-label="Common adjustable sets">
           {ADJ_PRESETS[d.dbUnits].map((p) => {
             const on = d.adjMin === p.adjMin && d.adjMax === p.adjMax && d.adjStep === p.adjStep;
             return (
@@ -209,10 +209,10 @@ export function EquipmentEditor(props: { place: Location; draft: EqDraft; onChan
           ))}
         </div>
       ) : null}
-      {d.dbKind !== "none" ? <Toggle id={id("pairs")} label="I have pairs" hint="Two of each weight, for presses and rows with both hands" checked={d.pairs} onChange={(pairs) => up({ pairs })} /> : null}
+      {d.dbKind !== "none" ? <div className="card"><Toggle id={id("pairs")} label="I have pairs" hint="Two of each weight, for presses and rows with both hands" checked={d.pairs} onChange={(pairs) => up({ pairs })} /></div> : null}
 
       <div className="field">
-        <span className="label">{gym ? "Benches, bars and floor" : "What else do you have?"}</span>
+        <h2 className="h2">{gym ? "Benches, bars and floor" : "What else do you have?"}</h2>
         <span className="meta small">Select all that apply. A flat bench is a padded bench you lie on to press; an adjustable one inclines too.</span>
         <div className="tiles" style={{ marginTop: 4 }}>
           <Tile icon="bench" label="Sturdy chair, step or couch" checked={d.bench} onChange={(bench) => up({ bench })} />
@@ -228,17 +228,17 @@ export function EquipmentEditor(props: { place: Location; draft: EqDraft; onChan
         </div>
       </div>
       {d.bands.length > 0 ? (
-        <Toggle
+        <div className="card"><Toggle
           id={id("anchor")}
           label="A door anchor or sturdy post for the bands"
           hint="Standing rows and pulldowns need the band fixed at chest or head height. Without one, you row sitting down with the band around your feet."
           checked={d.bandAnchor}
           onChange={(bandAnchor) => up({ bandAnchor })}
-        />
+        /></div>
       ) : null}
 
       <div className="field">
-        <span className="label">Cardio</span>
+        <h2 className="h2">Cardio</h2>
         <div className="tiles" style={{ marginTop: 4 }}>
           <Tile icon="treadmill" label="Treadmill" checked={d.treadmill} onChange={(treadmill) => up({ treadmill })} />
           <Tile icon="bike" label="Exercise bike" checked={d.bike} onChange={(bike) => up({ bike })} />
@@ -250,13 +250,13 @@ export function EquipmentEditor(props: { place: Location; draft: EqDraft; onChan
       </div>
 
       {!showGymKit ? (
-        <button type="button" className="btn ghost" style={{ alignSelf: "flex-start" }} onClick={() => setShowGymKit(true)}>
+        <button type="button" className="link" style={{ alignSelf: "flex-start" }} onClick={() => setShowGymKit(true)}>
           Barbell or cables at home?
         </button>
       ) : (
         <>
           <div className="field">
-            <span className="label">Bars and cables</span>
+            <h2 className="h2">Bars and cables</h2>
             <div className="tiles" style={{ marginTop: 4 }}>
               <Tile icon="barbell" label="Barbell and plates" checked={d.barbell} onChange={(barbell) => up({ barbell })} />
               {d.barbell ? <Tile icon="machine" label="Rack" hint="with safeties" checked={d.rack} onChange={(rack) => up({ rack })} /> : null}
@@ -268,12 +268,12 @@ export function EquipmentEditor(props: { place: Location; draft: EqDraft; onChan
           </div>
           <div className="field">
             <div className="spread">
-              <span className="label">Machines</span>
-              <button type="button" className="btn ghost small" onClick={() => up({ machines: d.machines.length === MACHINES.length ? [] : [...MACHINES] })}>
+              <h2 className="h2">Machines</h2>
+              <button type="button" className="link" onClick={() => up({ machines: d.machines.length === MACHINES.length ? [] : [...MACHINES] })}>
                 {d.machines.length === MACHINES.length ? "None" : "All"}
               </button>
             </div>
-            <div className="row-wrap" role="group" aria-label="Machines">
+            <div className="grid-2 checks" role="group" aria-label="Machines">
               {MACHINES.map((m) => {
                 const on = d.machines.includes(m);
                 return (

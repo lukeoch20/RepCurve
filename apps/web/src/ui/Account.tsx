@@ -3,13 +3,13 @@ import { CloudError, type CloudProblem, type NameResult } from "../cloud/api";
 import { useAccountInfo, type Account } from "../cloud/useAccount";
 import type { CloudState } from "../cloud/sync";
 import { EMPTY_DATA, type AppData } from "../model/types";
-import { APP_NAME, storageKey } from "../platform/channel";
+import { storageKey } from "../platform/channel";
 import { ACCOUNT_REQUIRED, cloudConfig } from "../platform/cloudConfig";
 import { clearCrashLog } from "../platform/crashLog";
 import { dropSafetyCopy } from "../platform/safetyCopy";
 import { useStore } from "../store/useAppStore";
 import { BackupButton } from "./Backup";
-import { CurveMark, Sheet, Toggle } from "./common";
+import { Burst, Icon, Logo, Sheet, Toggle, TopBar } from "./common";
 import { PrivacyLink } from "./Privacy";
 
 const PROBLEMS: Record<CloudProblem, string> = {
@@ -68,13 +68,13 @@ function UsernameForm(props: { account: Account; onDone: () => void; label: stri
         <span id="username-hint" className="meta small">3 to 20 letters, numbers or underscores. You can change it later.</span>
       </div>
       {task.error ? <p className="meta small warn" role="alert">{task.error}</p> : null}
-      <button type="submit" className="btn primary" disabled={task.busy || !name.trim()}>{task.busy ? "Saving…" : props.label}</button>
+      <button type="submit" className="btn primary" disabled={task.busy || !name.trim()}>{task.busy ? "Saving…" : <>{props.label} <Icon name="arrowRight" size={19} /></>}</button>
     </form>
   );
 }
 
 /** Email, then the emailed code. Signing in changes the account's state, which moves the screen on. */
-function SignInForm(props: { account: Account; onSent?: (sent: boolean) => void }): React.ReactElement {
+function SignInForm(props: { account: Account; onSent?: (sent: boolean) => void; children?: React.ReactNode }): React.ReactElement {
   const { api, sync } = props.account;
   const [email, setEmail] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -102,27 +102,30 @@ function SignInForm(props: { account: Account; onSent?: (sent: boolean) => void 
           task.run(() => sync.signIn(address, code));
         }}
       >
-        <p className="prose">We emailed a code to <b>{address}</b>. It can take a minute, and may land in spam.</p>
+        <p className="prose meta">We emailed a code to <b>{address}</b>. It can take a minute, and may land in spam.</p>
         <div className="field">
           <label htmlFor="signin-code">Code</label>
-          <input id="signin-code" className="input num" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))} />
+          <input id="signin-code" className="input code num" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))} />
         </div>
         {task.error ? <p className="meta small warn" role="alert">{task.error}</p> : null}
-        <button type="submit" className="btn primary" disabled={task.busy || code.length < 6}>{task.busy ? "Checking…" : "Sign in"}</button>
-        <div className="row-wrap">
-          <button type="button" className="btn small" disabled={task.busy} onClick={send}>Send a new code</button>
-          <button type="button" className="btn small ghost" disabled={task.busy} onClick={() => setSent(false)}>Change email</button>
+        <button type="submit" className="btn primary" disabled={task.busy || code.length < 6}>{task.busy ? "Checking…" : <>Sign in <Icon name="arrowRight" size={19} /></>}</button>
+        <div className="links">
+          <button type="button" className="link" disabled={task.busy} onClick={send}>Send a new code</button>
+          <button type="button" className="link" disabled={task.busy} onClick={() => setSent(false)}>Change email</button>
         </div>
+        {props.children}
       </form>
     );
   }
   return (
-    <form className="stack" onSubmit={(e) => { e.preventDefault(); send(); }}>
-      <p className="prose">Your workouts are backed up to your account. If you delete the app or change phones, sign in with the same email and they come back. There's no password: we email you a code.</p>
+    <>
+    <form id="signin" className="stack-lg" onSubmit={(e) => { e.preventDefault(); send(); }}>
+      <p className="prose meta">Your workouts are backed up to your account. If you delete the app or change phones, sign in with the same email and they come back. There's no password: we email you a code.</p>
       <div className="field">
-        <label htmlFor="signin-email">Email</label>
+        <label htmlFor="signin-email">Email address</label>
         <input id="signin-email" className="input" type="email" autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
+      <div className="card">
       <Toggle
         id="signin-agree"
         label="Store my data in my account"
@@ -130,10 +133,15 @@ function SignInForm(props: { account: Account; onSent?: (sent: boolean) => void 
         checked={agreed}
         onChange={setAgreed}
       />
+      </div>
       <PrivacyLink label="How it's kept" />
       {task.error ? <p className="meta small warn" role="alert">{task.error}</p> : null}
-      <button type="submit" className="btn primary" disabled={task.busy || !agreed || !/^\S+@\S+\.\S+$/.test(address)}>{task.busy ? "Sending…" : "Email me a code"}</button>
     </form>
+    {props.children}
+    <div className="dock">
+      <button type="submit" form="signin" className="btn primary" disabled={task.busy || !agreed || !/^\S+@\S+\.\S+$/.test(address)}>{task.busy ? "Sending…" : <>Email me a code <Icon name="arrowRight" size={19} /></>}</button>
+    </div>
+    </>
   );
 }
 
@@ -142,7 +150,7 @@ function SignIn(props: { account: Account; onClose: () => void }): React.ReactEl
   const [sent, setSent] = useState(false);
   if (!state.link.person) {
     return (
-      <Sheet title={sent ? "Enter your code" : "Create an account or sign in"} onClose={props.onClose}>
+      <Sheet title={sent ? "Check your inbox" : "Sign in or join"} onClose={props.onClose}>
         <SignInForm account={props.account} onSent={setSent} />
       </Sheet>
     );
@@ -205,13 +213,18 @@ function AccountGate(props: { account: Account; onSkip?: () => void }): React.Re
   const { account } = props;
   const store = useStore();
   const [confirm, setConfirm] = useState(false);
+  const [sent, setSent] = useState(false);
   const { link, nameless } = account.state;
   return (
-    <main className="app stack-lg" style={{ paddingBottom: 32 }}>
-      <div className="brand">
-        <CurveMark size={34} />
-        <span>{APP_NAME}</span>
-      </div>
+    <main className="app has-dock stack-lg">
+      {link.person || sent ? (
+        <TopBar label="Account" />
+      ) : (
+        <div className="poster">
+          <Burst />
+          <Logo />
+        </div>
+      )}
       {link.person ? (
         nameless ? (
           <section className="stack">
@@ -223,11 +236,11 @@ function AccountGate(props: { account: Account; onSkip?: () => void }): React.Re
         )
       ) : (
         <>
-          <section className="stack">
-            <h1 className="title">Create an account or sign in</h1>
-            <SignInForm account={account} />
-            {props.onSkip ? <button type="button" className="btn ghost" onClick={props.onSkip}>Not now</button> : null}
-          </section>
+          <header className="stack">
+            <h1 className="title">{sent ? "Check your inbox" : "Sign in or join"}</h1>
+          </header>
+          <SignInForm account={account} onSent={setSent}>
+          {props.onSkip ? <button type="button" className="btn ghost" onClick={props.onSkip}>Not now</button> : null}
           {store.data.core ? (
             <section className="card stack">
               <h2 className="h3">Workouts on this phone</h2>
@@ -258,6 +271,7 @@ function AccountGate(props: { account: Account; onSkip?: () => void }): React.Re
               ) : null}
             </section>
           ) : null}
+          </SignInForm>
         </>
       )}
     </main>
@@ -304,8 +318,7 @@ export function AccountSettings(): React.ReactElement | null {
   const { sync, state } = account;
   const { person, username } = state.link;
   return (
-    <section className="card stack jump-target" id="set-account">
-      <h2 className="h3">Account</h2>
+    <section className="card stack" id="set-account">
       {person ? (
         <>
           <p className="meta">
