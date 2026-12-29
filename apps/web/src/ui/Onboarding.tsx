@@ -558,7 +558,7 @@ function Welcome(props: { onStart: () => void }): React.ReactElement {
         </p>
       </header>
       <Disclaimer note="By setting up a plan, you confirm you've read this." />
-      <div className="footer-actions">
+      <div className="stack">
         <button type="button" className="btn primary" onClick={props.onStart}>
           Set up my plan
         </button>
