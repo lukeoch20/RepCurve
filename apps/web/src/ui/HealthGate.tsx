@@ -2,9 +2,11 @@ import React, { useState } from "react";
 import type { Injury } from "@repcurve/shared";
 import { holdReason } from "../model/health";
 import type { Core, HealthAnswers } from "../model/types";
+import { cloudConfig } from "../platform/cloudConfig";
 import { useStore } from "../store/useAppStore";
 import { Choice, Seg } from "./common";
 
+const accounts = cloudConfig() !== null;
 const QUESTIONS: { key: keyof HealthAnswers; text: string; label: string }[] = [
   { key: "condition", label: "Health condition", text: "Has a doctor told you that you have a heart, kidney or metabolic condition, such as diabetes?" },
   { key: "symptoms", label: "Symptoms", text: "Do you get chest pain, dizziness, fainting or unusual breathlessness, at rest or when active?" },
@@ -19,7 +21,7 @@ export function HealthQuestions(): React.ReactElement {
   return (
     <section className="card stack" aria-labelledby="health-q">
       <h2 className="h3" id="health-q">Three questions before you start</h2>
-      <p className="meta small">A yes means a quick check with your doctor first. Your answers stay with your training data and go nowhere else.</p>
+      <p className="meta small">A yes means a quick check with your doctor first. {accounts ? "Your answers are kept in the app on this device, not in your account, so you may be asked again after a reinstall." : "Your answers stay with your training data and go nowhere else."}</p>
       {QUESTIONS.map((q) => (
         <div key={q.key} className="field">
           <span>{q.text}</span>

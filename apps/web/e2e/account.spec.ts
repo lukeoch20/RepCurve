@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, setUpAt70 } from "./helpers";
 
 /** A pretend account server, kept outside the browser so it outlives a "deleted" app. */
 const URL_ = "https://accounts.example.test";
@@ -134,6 +134,34 @@ test("create an account, delete the app, sign in with the same email: the workou
   await again.getByRole("button", { name: "Delete everything" }).click();
   await expect(again.getByRole("button", { name: "I have an account" })).toBeVisible();
   expect(server.copy?.sessions).toHaveLength(1);
+  await again.context().close();
+});
+
+test("answers to the health questions stay on the phone, and are asked again after a reinstall", async ({ browser }) => {
+  const server = new Server();
+  const page = await newPhone(browser, server);
+  await setUpAt70(page, "/test/");
+  const q = page.getByRole("region", { name: "Three questions before you start" });
+  await expect(q).toContainText("not in your account");
+  for (const name of ["Health condition", "Symptoms", "Doctor's limits"]) {
+    await q.getByRole("group", { name }).getByRole("button", { name: "Yes" }).click();
+  }
+  await q.getByRole("button", { name: "Save my answers" }).click();
+  await expect(page.getByRole("heading", { name: "Check with your doctor first" })).toBeVisible();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Create an account or sign in" }).click();
+  await signIn(page);
+  await page.getByLabel("Username").fill("ann_lifts");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.locator("#set-account")).toContainText("Backed up");
+  expect(server.copy?.core).toHaveProperty("profile");
+  expect(server.copy?.core).not.toHaveProperty("health");
+  await page.context().close();
+
+  const again = await newPhone(browser, server);
+  await again.getByRole("button", { name: "I have an account" }).click();
+  await signIn(again);
+  await expect(again.getByRole("region", { name: "Three questions before you start" })).toBeVisible();
   await again.context().close();
 });
 

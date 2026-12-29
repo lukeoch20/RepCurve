@@ -126,7 +126,7 @@ function SignInForm(props: { account: Account; onSent?: (sent: boolean) => void 
       <Toggle
         id="signin-agree"
         label="Store my data in my account"
-        hint="Your email, username, profile, injuries, answers to health questions and workouts. You can delete it at any time."
+        hint="Your email, username, profile, injuries, reasons for a break and workouts. Answers about health conditions and symptoms stay on this device. You can delete it at any time."
         checked={agreed}
         onChange={setAgreed}
       />
