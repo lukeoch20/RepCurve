@@ -7,7 +7,8 @@
  * each thing sent. That tells a change made here from one made on another phone. When both changed and
  * neither holds everything the other has, the person chooses; nothing is dropped quietly.
  *
- * A workout under way isn't copied: it goes up once finished. Body weight from Apple Health isn't either.
+ * A workout under way isn't copied: it goes up once finished. Body weight from Apple Health and the
+ * answers to the health questions (`core.health`) never are: they stay on the phone.
  */
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackup, stable } from "../model/backup";
 import { withHealthWeight, withoutHealthWeight } from "../model/healthWeight";
@@ -68,7 +69,12 @@ function print(x: object, content: () => object): string {
   if (!p) prints.set(x, (p = hash(stable(content()))));
   return p;
 }
-const printCore = (c: Core) => print(c, () => withoutHealthWeight(c));
+/** The setup as the account may have it: without Apple Health's weight or the answers to the health questions. */
+export function forAccount(core: Core): Core {
+  const { health: _, ...rest } = withoutHealthWeight(core);
+  return rest;
+}
+const printCore = (c: Core) => print(c, () => forAccount(c));
 const printRecord = (r: SessionRecord) => print(r, () => r);
 
 export function baseOf(rev: number, core: Core, history: SessionRecord[]): Base {
@@ -102,7 +108,7 @@ export function settle(local: AppData, cloud: AppData): "same" | "send" | "load"
 export function readCopy(copy: CloudCopy): AppData | null {
   const r = parseBackup(JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, core: copy.core, active: null, history: copy.sessions }));
   // Fewer sessions than were saved means some couldn't be read: don't treat that as the whole copy.
-  return r.ok && r.data.core && r.data.history.length === copy.sessions.length ? { ...r.data, active: null } : null;
+  return r.ok && r.data.core && r.data.history.length === copy.sessions.length ? { ...r.data, core: forAccount(r.data.core), active: null } : null;
 }
 
 export interface Deps {
@@ -231,7 +237,7 @@ export class CloudSync {
 
   /** Send everything (`sessions` null) or only the sessions given. */
   private async send(epoch: number, rev: number, local: AppData, sessions: SessionRecord[] | null): Promise<void> {
-    const core = withoutHealthWeight(local.core!);
+    const core = forAccount(local.core!);
     const next = await this.d.api.save(rev, core, sessions ?? local.history, sessions === null);
     if (epoch !== this.epoch) return;
     // Another phone got in first: look again.
@@ -252,7 +258,10 @@ export class CloudSync {
 
   private async take(epoch: number, rev: number, cloud: AppData, local: AppData, undo: boolean): Promise<void> {
     // The weight from Apple Health lives on this phone only, so it stays when the rest is replaced.
-    const core = local.core?.healthWeight ? withHealthWeight(cloud.core!, local.core.profile.bodyweightKg) : cloud.core!;
+    let core = local.core?.healthWeight ? withHealthWeight(cloud.core!, local.core.profile.bodyweightKg) : cloud.core!;
+    // So do the health answers, unless they were for someone else's training: then they're asked again.
+    const { owner, person } = this.state.link;
+    if (local.core?.health && (owner === null || owner === person!.id)) core = { ...core, health: local.core.health };
     await this.d.replaceLocal({ ...cloud, core }, undo && local.core !== null);
     if (epoch !== this.epoch) return;
     this.link(rev, cloud);

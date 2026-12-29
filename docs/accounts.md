@@ -17,7 +17,7 @@ signing in with the same email after a reinstall or on a new phone brings everyt
 - **If the database loses its data,** each phone that is still signed in fills it again. The free plan has
   no automatic backups, so this is the safety net; someone who has also deleted the app would lose theirs.
 - **Not copied:** a workout under way (it goes up once finished), body weight read from Apple Health, the
-  error log, the look and other small per-phone preferences.
+  answers to the health questions for new lifters 65+ (asked again after a reinstall), the error log, the look and other small per-phone preferences.
 - **Access.** `supabase/accounts.sql` keeps the tables out of the web API. The app can only call six functions,
   each limited to the signed-in person's own rows. `apps/web/src/cloud/schema.test.ts` runs that file on a
   real Postgres and checks this.

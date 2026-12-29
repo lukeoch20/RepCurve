@@ -1,23 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { onboard } from "./helpers";
-
-/** A 70-year-old who has never trained, set up through the first screens. */
-async function setUpAt70(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Set up my plan" }).click();
-  await page.getByRole("group", { name: "Sex" }).getByRole("button", { name: "Female", exact: true }).click();
-  await page.getByLabel("Age").fill("70");
-  await page.getByLabel("Weight (lb)").fill("150");
-  await page.getByLabel("Height (ft)").fill("5");
-  await page.getByLabel("(in)").fill("5");
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: /New to it/ }).click();
-  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("group", { name: "Dumbbells" }).getByRole("button", { name: "None" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Start training" }).click();
-}
+import { expect, test } from "@playwright/test";
+import { onboard, setUpAt70 } from "./helpers";
 
 test("health questions at 70: a yes puts training on hold until a doctor has cleared them", async ({ page }) => {
   await setUpAt70(page);
