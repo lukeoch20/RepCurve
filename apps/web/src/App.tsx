@@ -24,7 +24,7 @@ import { BackupButton } from "./ui/Backup";
 import { useNativeTimerAlerts } from "./ui/nativeAlerts";
 import { Paywall, useAccess } from "./ui/Pro";
 import { AccountContext, useAccount } from "./cloud/useAccount";
-import { AccountQuestion } from "./ui/Account";
+import { AccountQuestion, useAccountGate } from "./ui/Account";
 
 type Tab = "today" | "plan" | "progress" | "settings";
 const TABS: { id: Tab; label: string }[] = [
@@ -101,6 +101,8 @@ export function App(): React.ReactElement {
   }, [tab]);
 
   const { core, active, history } = store.data;
+  // Data that isn't saved on this device can't be copied to an account, so the app opens as it is.
+  const gate = useAccountGate(store.storage === "device" ? account : null, core !== null);
   useNativeTimerAlerts(active, core?.settings.sound ?? true);
 
   let body: React.ReactElement;
@@ -113,6 +115,8 @@ export function App(): React.ReactElement {
     );
   } else if (!core && store.damagedCore && !setUpAgain) {
     body = <DamagedData text={store.damagedCore.text} onSetUpAgain={() => { setSetUpAgain(true); window.scrollTo(0, 0); }} />;
+  } else if (gate && !active && !store.mobility && !store.finished) {
+    body = gate;
   } else if (!core || editingSetup) {
     body = (
       <Onboarding
@@ -192,7 +196,7 @@ export function App(): React.ReactElement {
       {store.storageWarning ? (
         <div className="banner stop storage-warning" role="alert">{store.storageWarning}</div>
       ) : null}
-      {active || store.mobility || store.finished ? null : <AccountQuestion />}
+      {gate || active || store.mobility || store.finished ? null : <AccountQuestion />}
       {update && updateOffered(active !== null || store.mobility !== null) ? (
         <div className="banner info storage-warning" role="status">
           <b>A new version of RepCurve is ready</b>

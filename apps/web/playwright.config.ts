@@ -25,6 +25,9 @@ export default defineConfig({
             { name: "repcurve-test.tips", value: TIPS_OFF },
             { name: "repcurve.pats", value: "off" },
             { name: "repcurve-test.pats", value: "off" },
+            // Accounts are off except in e2e/account.spec.ts, which uses a pretend server.
+            { name: "repcurve.cloudConfig", value: '"off"' },
+            { name: "repcurve-test.cloudConfig", value: '"off"' },
           ],
         },
       ],

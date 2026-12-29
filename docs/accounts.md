@@ -1,11 +1,10 @@
 # Accounts
 
-Optional accounts: an email, a username and a copy of the person's training in a Supabase database, so
-signing in with the same email after a reinstall or on a new phone brings everything back. The app works
-the same without one.
+Accounts: an email, a username and a copy of the person's training in a Supabase database, so
+signing in with the same email after a reinstall or on a new phone brings everything back.
 
 **State.** Built, and switched off in both apps until `apps/web/src/platform/cloudConfig.ts` has a
-project in it. Version 1.0 on the App Store has no accounts.
+project in it. Luke wants them in version 1.0, before it's submitted.
 
 ## How it works
 
@@ -45,31 +44,23 @@ joins it to the app) and `apps/web/src/ui/Account.tsx`.
 A free project pauses after about a week with nobody using it and has to be woken from its dashboard. Until
 then sign-in fails with a "can't reach the account server" message and phones keep saving locally.
 
-## Before switching it on in the real app
+## The account screen
 
-Change all of these in the same update, not earlier: the live pages describe the version people have now.
-`cloudConfig.test.ts` fails if `main` is filled in while the first two still say there are no accounts.
+`ACCOUNT_REQUIRED` in `cloudConfig.ts`: with true nobody uses the app without an account; with false, sign-up still
+comes first but has "Not now". Apple's guideline 5.1.1(v) says to let people use an app without a login when it has no
+significant account-based features, so a required account may be turned down in review; this is the line to change.
+Someone already signed in is never locked out by the server: not when it's down, and not when it ends their sign-in.
 
-1. **`apps/web/public/privacy.html`**, with a new effective date:
-   - Short version: "RepCurve works without an account, and then what you enter stays on your device. If you create
-     an account, a copy of your training is stored in our database so you can get it back. No analytics, no ads,
-     no tracking, and we never sell or share your data."
-   - New section, **If you create an account**: "We store your email address, your username, and a copy of your profile
-     (sex, age, height, typed weight), injuries, pain and soreness notes, answers to health questions, plan,
-     workouts, mobility sessions and settings. We use them only to sign you in and bring your training back. The
-     database is hosted by Supabase in the United States, which processes it for us; [email sender] delivers the
-     sign-in codes. As the people who run the database we can technically see what's in it, and only look to fix
-     a problem or answer you. Weight read from Apple Health is never sent."
-   - Deleting: "Settings → Account → Delete account deletes your account and everything in it from our database
-     straight away. Reset all data on your phone doesn't delete your account." Remove "we hold none of your data".
-   - Children: "We do not knowingly collect anything from anyone under 14."
-   - "Where it's kept" and "Changes": remove the statements that nothing is ever sent.
-2. **`apps/web/ios/App/App/PrivacyInfo.xcprivacy`**: `NSPrivacyCollectedDataTypes` gets Email Address, User ID, Health and
-   Fitness (`NSPrivacyCollectedDataTypeEmailAddress`, `…UserID`, `…Health`, `…Fitness`), each linked to the person,
-   not used for tracking, purpose App Functionality.
-3. **App Store Connect → App Privacy** (`docs/app-store/privacy-answers.md`): "Yes, we collect data", with the same four types,
-   linked to the user, App Functionality only, no tracking.
-4. **`docs/app-store/review-notes.md`**: accounts are optional; how to reach sign-in and Delete account; and a demo login.
-   Apple asks for one, and sign-in uses an emailed code, so this needs a mailbox the reviewer can open.
-5. **Listing and support page**: remove "no account" and "stays on your device" wording, and say how to delete an account.
-6. The email sender works for an address outside the project's team.
+## Apple's reviewer
+
+A reviewer can't open an emailed code. In Supabase, Authentication → Users → Add user: an email of ours, a password of
+8 to 10 **digits**, and auto-confirm on. Put the email in `cloudConfig.ts` as `demo`. The password goes only in App
+Store Connect. The app signs that one email in with it, and the review notes say so.
+
+## Switching it on in the real app
+
+1. Fill in `CLOUD.main` in `cloudConfig.ts`.
+2. The privacy policy, support page, privacy manifest, `privacy-answers.md` and `review-notes.md` already describe accounts. They
+   go live with the same merge to `main`; publish the App Privacy answers in App Store Connect with the build that has accounts.
+3. If `ACCOUNT_REQUIRED` is false, say in the review notes that "Not now" skips the account, and set "Sign-in required" to match.
+4. Check that a code reaches an address outside the project's team.

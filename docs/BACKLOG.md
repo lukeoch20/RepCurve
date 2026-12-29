@@ -301,8 +301,8 @@ about you" screen; routines for shoulders and ankles; a harder fourth level.
 
 ## B8. Accounts and cloud sync (after launch)
 
-**Update, 29 Dec 2026.** Luke chose accounts with our own database (CS-04 to CS-07) for the first update after
-launch, ahead of iCloud sync. Built and switched off: see `docs/accounts.md`. The rest of this section is the
+**Update, 29 Dec 2026.** Luke chose accounts with our own database (CS-04 to CS-07) in version
+1.0, ahead of iCloud sync. Built and switched off: see `docs/accounts.md`. The rest of this section is the
 earlier scope.
 
 **Status.** Scoped 18 Dec 2026, not scheduled. Luke decided to launch on the App Store without sync or

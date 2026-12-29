@@ -57,7 +57,7 @@ interface Failure {
 export function problemOf(e: Failure, status = e.status): CloudProblem {
   const { code = "", message = "", name = "" } = e;
   if (code === "over_email_send_rate_limit" || code === "over_request_rate_limit" || status === 429) return "wait";
-  if (code === "otp_expired") return "code";
+  if (code === "otp_expired" || code === "invalid_credentials") return "code";
   if (code === "email_address_invalid" || code === "email_address_not_authorized" || code === "validation_failed") return "email";
   if (name === "AuthSessionMissingError" || ["refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired", "user_not_found", "bad_jwt", "28000", "23503", "PGRST301", "PGRST303"].includes(code) || status === 401) return "signedOut";
   if (name === "AuthRetryableFetchError" || !status || status >= 500 || /fetch|network|load failed|abort|timed? ?out/i.test(message)) return "offline";
@@ -99,11 +99,13 @@ export function supabaseApi(config: CloudConfig): CloudApi {
   };
   return {
     async sendCode(email) {
+      if (email === config.demo) return;
       const { error } = await (await client()).auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
       if (error) fail(error);
     },
     async verifyCode(email, token) {
-      const { data, error } = await (await client()).auth.verifyOtp({ email, token, type: "email" });
+      const { auth } = await client();
+      const { data, error } = email === config.demo ? await auth.signInWithPassword({ email, password: token }) : await auth.verifyOtp({ email, token, type: "email" });
       if (error) fail(error);
       if (!data.user || !data.session) throw new CloudError("code");
       return { id: data.user.id, email: data.user.email ?? email };

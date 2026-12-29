@@ -1,5 +1,5 @@
-import { CHANNEL, IS_TEST, storageKey } from "./channel";
-import { RUNTIME } from "./runtime";
+import { CHANNEL, storageKey } from "./channel";
+import { IS_NATIVE, RUNTIME } from "./runtime";
 
 /**
  * The Supabase projects behind accounts (docs/accounts.md). Both values are meant to be public: the
@@ -13,7 +13,21 @@ import { RUNTIME } from "./runtime";
 export interface CloudConfig {
   url: string;
   key: string;
+  /**
+   * Email of the account Apple's reviewer signs in with. It has a fixed code instead of an emailed one:
+   * its password in Supabase, which is in App Store Connect and never in this public repo.
+   */
+  demo?: string;
+  /** Overrides ACCOUNT_REQUIRED, for tests. */
+  required?: boolean;
 }
+
+/**
+ * Whether the app can't be used without an account (Luke, 29 Dec 2026). With false, sign-up still comes
+ * first but has "Not now". Apple's guideline 5.1.1(v) asks for a way in without one when an app has no
+ * significant account-based features, so this is the one line to change if review turns it down.
+ */
+export const ACCOUNT_REQUIRED = true;
 export const CLOUD: Record<"main" | "test", CloudConfig | null> = {
   main: null,
   test: null,
@@ -22,10 +36,11 @@ export const CLOUD: Record<"main" | "test", CloudConfig | null> = {
 /** The project this app uses, or null. The claude.ai page never has accounts: it saves to Claude. */
 export function cloudConfig(): CloudConfig | null {
   if (RUNTIME === "artifact") return null;
-  if (IS_TEST) {
-    // RepCurve Test can be pointed at another project on one device; the e2e tests use a pretend one.
+  if (!IS_NATIVE) {
+    // In a browser, the e2e tests use a pretend project, or none ("off").
     try {
-      const c = JSON.parse(localStorage.getItem(storageKey("cloudConfig")) ?? "null") as CloudConfig | null;
+      const c = JSON.parse(localStorage.getItem(storageKey("cloudConfig")) ?? "null") as CloudConfig | "off" | null;
+      if (c === "off") return null;
       if (c && typeof c.url === "string" && typeof c.key === "string") return c;
     } catch {
       // the usual project

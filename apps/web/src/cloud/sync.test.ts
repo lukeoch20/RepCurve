@@ -2,7 +2,8 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { freshCore } from "../model/plan";
 import type { AppData, Core, SessionRecord } from "../model/types";
 import { CloudError, problemOf, type CloudApi, type CloudCopy, type CloudProblem } from "./api";
-import { CloudSync, NO_LINK, readCopy, type Link } from "./sync";
+import { CloudSync, NO_LINK, readCopy, type CloudState, type Link } from "./sync";
+import { accountFirst } from "../ui/Account";
 
 const profile = { sex: "male", age: 33, heightCm: 178, bodyweightKg: 84, trainingHistory: "never", goal: "both", daysPerWeek: 4, minutesPerSession: 20, split: "full_body", injuries: [], units: "lb" } as unknown as Core["profile"];
 const equipment = { dumbbells: { kind: "fixed", unit: "lb", weights: [10, 20] } } as unknown as Core["equipment"];
@@ -234,7 +235,7 @@ test("an ended sign-in says so and keeps the workouts; deleting the account does
   await a.sync.signIn("a@b.co", "1");
   server.down = "signedOut";
   await a.sync.now();
-  expect(a.sync.state).toMatchObject({ problem: "signedOut", link: { person: null } });
+  expect(a.sync.state).toMatchObject({ problem: "signedOut", link: { person: null, ended: true } });
   server.down = null;
   await a.sync.signIn("a@b.co", "1");
   server.down = "offline";
@@ -254,4 +255,20 @@ test("server answers are told apart", () => {
   expect(problemOf({ code: "over_email_send_rate_limit" }, 429)).toBe("wait");
   expect(problemOf({ code: "PGRST301" }, 401)).toBe("signedOut");
   expect(problemOf({ code: "PGRST202", message: "no function" }, 404)).toBe("other");
+});
+
+test("the account screen comes first, but never locks out someone the server dropped or can't reach", () => {
+  const state = (link: Partial<Link>, rest: Partial<CloudState> = {}): CloudState => ({ link: { ...NO_LINK, ...link }, syncing: false, problem: null, question: null, nameless: false, ...rest });
+  const person = { id: "ann", email: "a@b.co" };
+  // Required: new people, and people who already have a plan here.
+  expect(accountFirst(state({}), false, true, false)).toBe(true);
+  expect(accountFirst(state({}), true, true, true)).toBe(true);
+  // Skippable: new people only, until they skip.
+  expect(accountFirst(state({}), false, false, false)).toBe(true);
+  expect(accountFirst(state({}), false, false, true)).toBe(false);
+  expect(accountFirst(state({}), true, false, false)).toBe(false);
+  // Signed in with the server down, or signed out by the server: the app opens.
+  expect(accountFirst(state({ person }, { problem: "offline" }), true, true, false)).toBe(false);
+  expect(accountFirst(state({ ended: true }), true, true, false)).toBe(false);
+  expect(accountFirst(state({ person }, { nameless: true }), true, true, false)).toBe(true);
 });

@@ -30,8 +30,10 @@ export interface Link {
   /** Whose account this phone's training was last copied to, kept after signing out. */
   owner: string | null;
   lastAt: number | null;
+  /** The sign-in stopped working by itself. The app stays usable: only a chosen sign-out closes it. */
+  ended: boolean;
 }
-export const NO_LINK: Link = { person: null, username: null, base: null, replace: false, owner: null, lastAt: null };
+export const NO_LINK: Link = { person: null, username: null, base: null, replace: false, owner: null, lastAt: null, ended: false };
 
 /** Two copies that have to be chosen between. `cloud` is null when the account has nothing saved yet. */
 export interface Question {
@@ -43,6 +45,8 @@ export interface CloudState {
   syncing: boolean;
   problem: CloudProblem | "damaged" | null;
   question: Question | null;
+  /** The server says this account has no username yet. */
+  nameless: boolean;
 }
 
 /** 53-bit string hash (cyrb53): only ever compared with others made here. */
@@ -128,7 +132,7 @@ export class CloudSync {
   private epoch = 0;
 
   constructor(private d: Deps, link: Link) {
-    this.state = { link, syncing: false, problem: null, question: null };
+    this.state = { link, syncing: false, problem: null, question: null, nameless: false };
   }
 
   private set(patch: Partial<CloudState>): void {
@@ -179,7 +183,7 @@ export class CloudSync {
     if (epoch !== this.epoch) return;
     if (problem === null && this.state.problem === "damaged") problem = "damaged";
     this.set({ syncing: false, problem });
-    if (problem === "signedOut") this.leave();
+    if (problem === "signedOut") this.leave(true);
     else if (problem === "offline" || problem === "wait" || problem === "other") this.soon(RETRY_MS);
   }
 
@@ -192,6 +196,7 @@ export class CloudSync {
       const username = await api.username();
       if (epoch !== this.epoch) return;
       if (username !== null) this.setLink({ username });
+      this.set({ nameless: username === null });
     }
     const rev = await api.rev();
     if (epoch !== this.epoch) return;
@@ -277,7 +282,7 @@ export class CloudSync {
       if (epoch !== this.epoch) return;
       // Not done: the question comes back at the next try.
       this.set({ syncing: false, problem });
-      if (problem === "signedOut") this.leave();
+      if (problem === "signedOut") this.leave(true);
       else if (problem) this.soon(RETRY_MS);
     })().finally(() => {
       this.running = null;
@@ -299,8 +304,8 @@ export class CloudSync {
   async signIn(email: string, code: string): Promise<void> {
     const person = await this.d.api.verifyCode(email, code);
     this.epoch++;
-    this.setLink({ person, username: null, base: null, replace: false, lastAt: null });
-    this.set({ problem: null, question: null, syncing: false });
+    this.setLink({ person, username: null, base: null, replace: false, lastAt: null, ended: false });
+    this.set({ problem: null, question: null, syncing: false, nameless: false });
     // Any request still out belongs to before.
     await this.running;
     await this.now();
@@ -309,20 +314,23 @@ export class CloudSync {
   async setUsername(name: string): Promise<"ok" | "taken" | "reserved" | "invalid"> {
     const epoch = this.epoch;
     const r = await this.d.api.setUsername(name);
-    if (r === "ok" && epoch === this.epoch) this.setLink({ username: name });
+    if (r === "ok" && epoch === this.epoch) {
+      this.setLink({ username: name });
+      this.set({ nameless: false });
+    }
     return r;
   }
 
   /** Forget the sign-in on this phone. The training here and in the account both stay. */
-  private leave(): void {
+  private leave(ended: boolean): void {
     this.epoch++;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    this.setLink({ person: null, username: null, base: null, replace: false, lastAt: null });
-    this.set({ question: null, syncing: false });
+    this.setLink({ person: null, username: null, base: null, replace: false, lastAt: null, ended });
+    this.set({ question: null, syncing: false, nameless: false });
   }
   async signOut(): Promise<void> {
-    this.leave();
+    this.leave(false);
     this.set({ problem: null });
     await this.d.api.signOut().catch(() => {});
   }

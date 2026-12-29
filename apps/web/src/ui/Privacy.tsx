@@ -18,7 +18,7 @@ function PrivacyNote(): React.ReactElement {
   return (
     <>
       <p className="prose">
-        {accounts ? "An account is optional. Without one, nothing you enter leaves this device. No analytics and no ads either way." : "No account, no analytics, no ads, and no server that receives your data."}
+        {accounts ? "A copy of your training is stored in your RepCurve account, so you can get it back. No analytics, no ads, and nothing is sold." : "No account, no analytics, no ads, and no server that receives your data."}
       </p>
       <section className="howto">
         <h3 className="eyebrow">What it keeps</h3>
@@ -37,7 +37,7 @@ function PrivacyNote(): React.ReactElement {
           {inClaude
             ? "In your Claude account, through claude.ai's storage for this page, so it follows you to any device where you open it. RepCurve doesn't send it anywhere else."
             : accounts
-              ? "On this device, in this app's own storage. RepCurve sends it nowhere unless you create an account."
+              ? "On this device, in this app's own storage, with a copy in your account once you sign in."
               : "On this device, in this app's own storage. RepCurve doesn't send it anywhere."}
         </p>
         <p className="prose">
@@ -50,7 +50,7 @@ function PrivacyNote(): React.ReactElement {
       </section>
       {accounts ? (
         <section className="howto">
-          <h3 className="eyebrow">If you create an account</h3>
+          <h3 className="eyebrow">Your account</h3>
           <p className="prose">Your email, your username and a copy of your profile, injuries, soreness, answers to health questions, plan, workouts and settings are stored in RepCurve's database, hosted by Supabase, so they can be brought back when you sign in. The developer runs that database and could see what's in it. It isn't sold, shared or used for ads. Weight read from Apple Health and the error log are never sent.</p>
           <p className="prose">Settings → Account → Delete account deletes all of it from the database straight away. The copy on this device stays until you delete that too.</p>
         </section>
@@ -114,7 +114,7 @@ export function PrivacySettings(): React.ReactElement {
   return (
     <section className="card stack">
       <h2 className="h3">Privacy</h2>
-      <p className="meta">{inClaude ? "Your data stays in your Claude account." : accounts ? "Your data stays on this device unless you create an account." : "Your data stays on this device."} {accounts ? "No analytics, no ads." : "No account, no analytics, no ads."}</p>
+      <p className="meta">{inClaude ? "Your data stays in your Claude account." : accounts ? "Your data is saved on this device and in your account." : "Your data stays on this device."} {accounts ? "No analytics, no ads." : "No account, no analytics, no ads."}</p>
       <PrivacyLink label="What RepCurve keeps" className="btn" />
     </section>
   );

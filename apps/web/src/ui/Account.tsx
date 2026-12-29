@@ -1,8 +1,15 @@
 import React, { useState } from "react";
 import { CloudError, type CloudProblem, type NameResult } from "../cloud/api";
 import { useAccountInfo, type Account } from "../cloud/useAccount";
-import type { AppData } from "../model/types";
-import { Sheet, Toggle } from "./common";
+import type { CloudState } from "../cloud/sync";
+import { EMPTY_DATA, type AppData } from "../model/types";
+import { APP_NAME, storageKey } from "../platform/channel";
+import { ACCOUNT_REQUIRED, cloudConfig } from "../platform/cloudConfig";
+import { clearCrashLog } from "../platform/crashLog";
+import { dropSafetyCopy } from "../platform/safetyCopy";
+import { useStore } from "../store/useAppStore";
+import { BackupButton } from "./Backup";
+import { CurveMark, Sheet, Toggle } from "./common";
 import { PrivacyLink } from "./Privacy";
 
 const PROBLEMS: Record<CloudProblem, string> = {
@@ -66,16 +73,19 @@ function UsernameForm(props: { account: Account; onDone: () => void; label: stri
   );
 }
 
-/** Email, then the emailed code, then a username for someone new. */
-function SignIn(props: { account: Account; onClose: () => void }): React.ReactElement {
-  const { api, sync, state } = props.account;
+/** Email, then the emailed code. Signing in changes the account's state, which moves the screen on. */
+function SignInForm(props: { account: Account; onSent?: (sent: boolean) => void }): React.ReactElement {
+  const { api, sync } = props.account;
   const [email, setEmail] = useState("");
   const [agreed, setAgreed] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSentState] = useState(false);
   const [code, setCode] = useState("");
   const task = useTask();
   const address = email.trim().toLowerCase();
-
+  const setSent = (v: boolean) => {
+    setSentState(v);
+    props.onSent?.(v);
+  };
   const send = () =>
     task.run(async () => {
       await api.sendCode(address);
@@ -83,66 +93,174 @@ function SignIn(props: { account: Account; onClose: () => void }): React.ReactEl
       setCode("");
     });
 
-  if (state.link.person) {
-    // The question about two copies, if there is one, is on the screen behind.
+  if (sent) {
     return (
-      <Sheet title="You're signed in" onClose={props.onClose}>
-        {state.link.username === null && !state.problem ? (
-          <>
-            <p className="prose">Pick a username for your account.</p>
-            <UsernameForm account={props.account} onDone={props.onClose} label="Save username" />
-          </>
-        ) : (
-          <>
-            <p className="prose">{state.problem ? PROBLEMS[state.problem === "damaged" ? "other" : state.problem] : `Welcome back, ${state.link.username}.`}</p>
-            <button type="button" className="btn primary" onClick={props.onClose}>Done</button>
-          </>
-        )}
-      </Sheet>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          task.run(() => sync.signIn(address, code));
+        }}
+      >
+        <p className="prose">We emailed a code to <b>{address}</b>. It can take a minute, and may land in spam.</p>
+        <div className="field">
+          <label htmlFor="signin-code">Code</label>
+          <input id="signin-code" className="input num" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))} />
+        </div>
+        {task.error ? <p className="meta small warn" role="alert">{task.error}</p> : null}
+        <button type="submit" className="btn primary" disabled={task.busy || code.length < 6}>{task.busy ? "Checking…" : "Sign in"}</button>
+        <div className="row-wrap">
+          <button type="button" className="btn small" disabled={task.busy} onClick={send}>Send a new code</button>
+          <button type="button" className="btn small ghost" disabled={task.busy} onClick={() => setSent(false)}>Change email</button>
+        </div>
+      </form>
     );
   }
   return (
-    <Sheet title={sent ? "Enter your code" : "Create an account or sign in"} onClose={props.onClose}>
-      {sent ? (
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            task.run(() => sync.signIn(address, code));
-          }}
-        >
-          <p className="prose">We emailed a code to <b>{address}</b>. It can take a minute, and may land in spam.</p>
-          <div className="field">
-            <label htmlFor="signin-code">Code</label>
-            <input id="signin-code" className="input num" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))} />
-          </div>
-          {task.error ? <p className="meta small warn" role="alert">{task.error}</p> : null}
-          <button type="submit" className="btn primary" disabled={task.busy || code.length < 6}>{task.busy ? "Checking…" : "Sign in"}</button>
-          <div className="row-wrap">
-            <button type="button" className="btn small" disabled={task.busy} onClick={send}>Send a new code</button>
-            <button type="button" className="btn small ghost" disabled={task.busy} onClick={() => setSent(false)}>Change email</button>
-          </div>
-        </form>
-      ) : (
-        <form className="stack" onSubmit={(e) => { e.preventDefault(); send(); }}>
-          <p className="prose">Your workouts are backed up to your account. If you delete the app or change phones, sign in with the same email and they come back. There's no password: we email you a code.</p>
-          <div className="field">
-            <label htmlFor="signin-email">Email</label>
-            <input id="signin-email" className="input" type="email" autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </div>
-          <Toggle
-            id="signin-agree"
-            label="Store my data in my account"
-            hint="Your email, username, profile, injuries, answers to health questions and workouts. You can delete it at any time."
-            checked={agreed}
-            onChange={setAgreed}
-          />
-          <PrivacyLink label="How it's kept" />
-          {task.error ? <p className="meta small warn" role="alert">{task.error}</p> : null}
-          <button type="submit" className="btn primary" disabled={task.busy || !agreed || !/^\S+@\S+\.\S+$/.test(address)}>{task.busy ? "Sending…" : "Email me a code"}</button>
-        </form>
-      )}
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); send(); }}>
+      <p className="prose">Your workouts are backed up to your account. If you delete the app or change phones, sign in with the same email and they come back. There's no password: we email you a code.</p>
+      <div className="field">
+        <label htmlFor="signin-email">Email</label>
+        <input id="signin-email" className="input" type="email" autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </div>
+      <Toggle
+        id="signin-agree"
+        label="Store my data in my account"
+        hint="Your email, username, profile, injuries, answers to health questions and workouts. You can delete it at any time."
+        checked={agreed}
+        onChange={setAgreed}
+      />
+      <PrivacyLink label="How it's kept" />
+      {task.error ? <p className="meta small warn" role="alert">{task.error}</p> : null}
+      <button type="submit" className="btn primary" disabled={task.busy || !agreed || !/^\S+@\S+\.\S+$/.test(address)}>{task.busy ? "Sending…" : "Email me a code"}</button>
+    </form>
+  );
+}
+
+function SignIn(props: { account: Account; onClose: () => void }): React.ReactElement {
+  const { state } = props.account;
+  const [sent, setSent] = useState(false);
+  if (!state.link.person) {
+    return (
+      <Sheet title={sent ? "Enter your code" : "Create an account or sign in"} onClose={props.onClose}>
+        <SignInForm account={props.account} onSent={setSent} />
+      </Sheet>
+    );
+  }
+  // Someone new picks a username next, on the account screen (AccountGate).
+  return (
+    <Sheet title="You're signed in" onClose={props.onClose}>
+      <p className="prose" role="status">{state.problem ? syncWords(props.account) : state.link.username ? `Welcome back, ${state.link.username}.` : "Looking for your workouts…"}</p>
+      <button type="button" className="btn primary" onClick={props.onClose}>Done</button>
     </Sheet>
+  );
+}
+
+const SKIPPED = storageKey("accountSkipped");
+const skipped = (): boolean => {
+  try {
+    return localStorage.getItem(SKIPPED) !== null;
+  } catch {
+    return false;
+  }
+};
+const required = (): boolean => cloudConfig()?.required ?? ACCOUNT_REQUIRED;
+
+/**
+ * Whether the account screen comes before the app. Never because the server can't be reached or ended
+ * the sign-in by itself: someone already using RepCurve keeps their workouts either way.
+ */
+export function accountFirst(state: CloudState, hasPlan: boolean, must: boolean, notNow: boolean): boolean {
+  const { person, base, ended } = state.link;
+  // Signed in: a username to pick, or workouts on their way back.
+  if (person) return state.nameless || (!hasPlan && !base && state.syncing && !state.problem);
+  if (ended) return false;
+  return must || (!hasPlan && !notNow);
+}
+
+/** The account screen, or null when the app should show. */
+export function useAccountGate(account: Account | null, hasPlan: boolean): React.ReactElement | null {
+  const [notNow, setNotNow] = useState(skipped);
+  if (!account || !accountFirst(account.state, hasPlan, required(), notNow)) return null;
+  return (
+    <AccountGate
+      account={account}
+      {...(required()
+        ? {}
+        : {
+            onSkip: () => {
+              try {
+                localStorage.setItem(SKIPPED, "1");
+              } catch {
+                // asked again next time
+              }
+              setNotNow(true);
+            },
+          })}
+    />
+  );
+}
+
+function AccountGate(props: { account: Account; onSkip?: () => void }): React.ReactElement {
+  const { account } = props;
+  const store = useStore();
+  const [confirm, setConfirm] = useState(false);
+  const { link, nameless } = account.state;
+  return (
+    <main className="app stack-lg" style={{ paddingBottom: 32 }}>
+      <div className="brand">
+        <CurveMark size={34} />
+        <span>{APP_NAME}</span>
+      </div>
+      {link.person ? (
+        nameless ? (
+          <section className="stack">
+            <h1 className="title">Pick a username</h1>
+            <UsernameForm account={account} onDone={() => window.scrollTo(0, 0)} label="Continue" />
+          </section>
+        ) : (
+          <p className="meta" role="status">Looking for your workouts…</p>
+        )
+      ) : (
+        <>
+          <section className="stack">
+            <h1 className="title">Create an account or sign in</h1>
+            <SignInForm account={account} />
+            {props.onSkip ? <button type="button" className="btn ghost" onClick={props.onSkip}>Not now</button> : null}
+          </section>
+          {store.data.core ? (
+            <section className="card stack">
+              <h2 className="h3">Workouts on this phone</h2>
+              <p className="meta">{count(store.data)} still here. Sign in to carry on with them.</p>
+              <div className="row-wrap">
+                <BackupButton label="Save a backup file" />
+                {confirm ? null : <button type="button" className="btn small danger" onClick={() => setConfirm(true)}>Delete from this phone</button>}
+              </div>
+              {confirm ? (
+                <div className="banner stop">
+                  <b>Delete everything on this phone?</b>
+                  Your profile, progress and every workout saved here will be gone.
+                  <div className="row" style={{ marginTop: 10 }}>
+                    <button type="button" className="btn" onClick={() => setConfirm(false)}>Cancel</button>
+                    <button
+                      type="button"
+                      className="btn danger solid"
+                      onClick={() => {
+                        clearCrashLog();
+                        // If it didn't finish, what's left still shows here.
+                        void dropSafetyCopy().then(() => store.replaceAll(EMPTY_DATA)).catch(() => {}).finally(() => setConfirm(false));
+                      }}
+                    >
+                      Delete everything
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+        </>
+      )}
+    </main>
   );
 }
 
@@ -205,7 +323,7 @@ export function AccountSettings(): React.ReactElement | null {
           {confirm ? (
             <div className="banner stop">
               <b>Delete your account?</b>
-              Your email, username and the workouts in your account are deleted for good, straight away. The workouts on this phone stay.
+              Your email, username and the workouts in your account are deleted for good, straight away. The workouts on this phone stay{required() ? ", but you'll need an account to open them" : ""}.
               {task.error ? <p className="small" role="alert" style={{ margin: "6px 0 0" }}>{task.error} Your account hasn't been deleted.</p> : null}
               <div className="row" style={{ marginTop: 10 }}>
                 <button type="button" className="btn" disabled={task.busy} onClick={() => setConfirm(false)}>Cancel</button>
@@ -232,8 +350,8 @@ export function AccountSettings(): React.ReactElement | null {
       ) : (
         <>
           {deleted ? <p className="meta small" role="status">Your account was deleted. Your workouts are still on this phone.</p> : null}
-          {state.problem === "signedOut" ? <p className="meta small warn" role="status">You've been signed out, so workouts aren't being backed up. They're still saved on this phone. Sign in to carry on.</p> : null}
-          <p className="meta">Optional. Back up your workouts, and get them back on a new phone or after deleting the app.</p>
+          {state.link.ended ? <p className="meta small warn" role="status">You've been signed out, so workouts aren't being backed up. They're still saved on this phone. Sign in to carry on.</p> : null}
+          <p className="meta">Back up your workouts, and get them back on a new phone or after deleting the app.</p>
           <button type="button" className="btn" onClick={() => setSignIn(true)}>Create an account or sign in</button>
         </>
       )}
@@ -247,11 +365,28 @@ const count = (d: AppData): string => {
   return `${n} workout${n === 1 ? "" : "s"}`;
 };
 
-/** This phone and the account hold different workouts: the person picks. Shown over every tab. */
+/** Over every tab: this phone and the account hold different workouts, or backing up has stopped. */
 export function AccountQuestion(): React.ReactElement | null {
   const account = useAccountInfo();
   const [sure, setSure] = useState(false);
+  const [signIn, setSignIn] = useState(false);
   const q = account?.state.question;
+  if (account && (account.state.link.ended || signIn)) {
+    return (
+      <>
+        {account.state.link.ended ? (
+          <div className="banner adjust storage-warning" role="status">
+            <b>You've been signed out</b>
+            Your workouts are still saved on this phone, but they aren't being backed up.
+            <div className="row-wrap" style={{ marginTop: 10 }}>
+              <button type="button" className="btn small" onClick={() => setSignIn(true)}>Sign in</button>
+            </div>
+          </div>
+        ) : null}
+        {signIn ? <SignIn account={account} onClose={() => setSignIn(false)} /> : null}
+      </>
+    );
+  }
   if (!account || !q) return null;
   const answer = (keep: "account" | "phone") => {
     setSure(false);
