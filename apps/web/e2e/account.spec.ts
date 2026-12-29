@@ -221,7 +221,10 @@ test("with accounts required: sign up comes first, and the app opens with the se
   await gateSignIn(page);
   await page.getByLabel("Username").fill("ann_lifts");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("button", { name: "Set up my plan" })).toBeVisible();
+  // The button keeps the full width with the signed-in line below it.
+  await expect(page.getByText("Signed in as ann@example.com")).toBeVisible();
+  const main = (await page.getByRole("main").boundingBox())!;
+  expect((await page.getByRole("button", { name: "Set up my plan" }).boundingBox())!.width).toBeGreaterThan(main.width * 0.85);
   await onboard(page, "/test/");
   await expect.poll(() => server.copy?.rev ?? 0).toBeGreaterThan(0);
 
