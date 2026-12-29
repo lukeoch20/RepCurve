@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Sheet } from "./common";
 import { SUPPORT_URL } from "../platform/subscription";
+import { cloudConfig } from "../platform/cloudConfig";
 
 declare const __RUNTIME__: "pwa" | "artifact" | "ios";
 
@@ -9,11 +10,16 @@ const inClaude = (typeof __RUNTIME__ === "undefined" ? "artifact" : __RUNTIME__)
 /** The App Store app: no browser, and Apple Health when the person turns it on. */
 const native = typeof __RUNTIME__ !== "undefined" && __RUNTIME__ === "ios";
 
+/** Accounts exist in this build, so data can leave the device when the person makes one. */
+const accounts = cloudConfig() !== null;
+
 /** What RepCurve keeps, where, and how to delete it. Plain facts only. */
 function PrivacyNote(): React.ReactElement {
   return (
     <>
-      <p className="prose">No account, no analytics, no ads, and no server that receives your data.</p>
+      <p className="prose">
+        {accounts ? "A copy of your training is stored in your RepCurve account, so you can get it back. No analytics, no ads, and nothing is sold." : "No account, no analytics, no ads, and no server that receives your data."}
+      </p>
       <section className="howto">
         <h3 className="eyebrow">What it keeps</h3>
         <ul className="howto-list">
@@ -30,14 +36,25 @@ function PrivacyNote(): React.ReactElement {
         <p className="prose">
           {inClaude
             ? "In your Claude account, through claude.ai's storage for this page, so it follows you to any device where you open it. RepCurve doesn't send it anywhere else."
-            : "On this device, in this app's own storage. RepCurve doesn't send it anywhere."}
+            : accounts
+              ? "On this device, in this app's own storage, with a copy in your account once you sign in."
+              : "On this device, in this app's own storage. RepCurve doesn't send it anywhere."}
         </p>
         <p className="prose">
           {inClaude
             ? "Fonts and everything else are built into the page, so it asks no other site for anything."
-            : "Fonts and everything else are built into the app, so it asks no other site for anything, and it works offline."}
+            : accounts
+              ? "Fonts and everything else are built into the app, and it works offline."
+              : "Fonts and everything else are built into the app, so it asks no other site for anything, and it works offline."}
         </p>
       </section>
+      {accounts ? (
+        <section className="howto">
+          <h3 className="eyebrow">Your account</h3>
+          <p className="prose">Your email, your username and a copy of your profile, injuries, soreness, answers to health questions, plan, workouts and settings are stored in RepCurve's database, hosted by Supabase, so they can be brought back when you sign in. The developer runs that database and could see what's in it. It isn't sold, shared or used for ads. Weight read from Apple Health and the error log are never sent.</p>
+          <p className="prose">Settings → Account → Delete account deletes all of it from the database straight away. The copy on this device stays until you delete that too.</p>
+        </section>
+      ) : null}
       <section className="howto">
         <h3 className="eyebrow">Backups</h3>
         <p className="prose">A backup is a plain file (or text you copy) with all of the above in it. You choose where it goes, and anyone who has it can read it.</p>
@@ -97,7 +114,7 @@ export function PrivacySettings(): React.ReactElement {
   return (
     <section className="card stack">
       <h2 className="h3">Privacy</h2>
-      <p className="meta">{inClaude ? "Your data stays in your Claude account." : "Your data stays on this device."} No account, no analytics, no ads.</p>
+      <p className="meta">{inClaude ? "Your data stays in your Claude account." : accounts ? "Your data is saved on this device and in your account." : "Your data stays on this device."} {accounts ? "No analytics, no ads." : "No account, no analytics, no ads."}</p>
       <PrivacyLink label="What RepCurve keeps" className="btn" />
     </section>
   );

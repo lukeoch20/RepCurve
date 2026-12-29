@@ -26,6 +26,8 @@ import { ErrorLogSettings } from "./ErrorLog";
 import { Lock, LookPreview, useLooks } from "./Looks";
 import { KnowsLink } from "./Knows";
 import { Disclaimer } from "./Disclaimer";
+import { AccountSettings } from "./Account";
+import { useAccountInfo } from "../cloud/useAccount";
 
 const JUMPS: readonly [string, string][] = [
   ["set-workout", "Workout"],
@@ -42,6 +44,9 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
   const store = useStore();
   const { dispatch, data, storage } = store;
   const s = core.settings;
+  const account = useAccountInfo();
+  const signedIn = account !== null && account.state.link.person !== null;
+  const jumps = account ? [...JUMPS.slice(0, 3), ["set-account", "Account"] as const, ...JUMPS.slice(3)] : JUMPS;
   const [msg, setMsg] = useState<{ tone: "good" | "stop"; text: string } | null>(null);
   const [backupText, setBackupText] = useState<string | null>(null);
   const [importText, setImportText] = useState("");
@@ -66,7 +71,8 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
   const [undo, setUndo] = useState<{ savedAt: number; data: AppData } | null>(null);
   useEffect(() => {
     void safetyCopy().then(setUndo);
-  }, []);
+    // Bringing in the account's workouts keeps a copy too.
+  }, [account?.state.link.base?.rev]);
   const restore = async (d: AppData) => {
     // Keep what's here first: a restore replaces everything.
     const kept = await keepSafetyCopy(data, Date.now());
@@ -107,7 +113,9 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
   const where =
     storage === "claude"
       ? "Saved to your Claude account, private to you, so it follows you to any device where you open this page. Use one device at a time: if another device saves first, this one loads its version."
-      : storage === "device"
+      : storage === "device" && signedIn
+        ? "Saved on this device, and backed up to your account."
+        : storage === "device"
         ? "Saved on this device only. Export a backup now and then."
         : "Not being saved: storage isn't available here. Export a backup before closing.";
 
@@ -120,7 +128,7 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
 
       {/* A long page: jump straight to a section. */}
       <nav className="row-wrap jump" aria-label="Settings sections">
-        {JUMPS.map(([id, label]) => (
+        {jumps.map(([id, label]) => (
           <button key={id} type="button" className="chip" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
             {label}
           </button>
@@ -191,6 +199,8 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
           </div>
         ) : null}
       </section>
+
+      <AccountSettings />
 
       <InstallCard />
 
@@ -278,6 +288,7 @@ export function Settings(props: { core: Core; onEditSetup: () => void }): React.
           <div className="banner stop">
             <b>Delete everything?</b>
             Your profile, progress and every logged session will be gone. Export a backup first if you might want it.
+            {signedIn ? " You'll be signed out here, and your account keeps its copy. To delete that too, use Delete account first." : ""}
             <div className="row" style={{ marginTop: 10 }}>
               <button type="button" className="btn" onClick={() => setConfirmReset(false)}>Cancel</button>
               <button

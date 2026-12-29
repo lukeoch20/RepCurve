@@ -40,6 +40,10 @@ fail() {
   exit 1
 }
 
+# The first screen is the account one once the real app has accounts (src/platform/cloudConfig.ts).
+first="Set up my plan"
+grep -q "^  main: null" "$(dirname "$0")/../src/platform/cloudConfig.ts" || first="Create an account or sign in"
+
 # opens "what it's for" "text the first screen has to show"
 opens() {
   echo "== $1"
@@ -65,7 +69,7 @@ sys.exit(1 if problems else 0)
 PY
 }
 
-opens "A new install shows the first screen" "Set up my plan"
+opens "A new install shows the first screen" "$first"
 [ -d "$saved" ] || fail "The app didn't create its data folder ($saved)."
 xattr -p com.apple.metadata:com_apple_backup_excludeItem "$data/Library/NoCloud" >/dev/null 2>&1 \
   || fail "Library/NoCloud isn't left out of backups, so the weight from Apple Health could reach iCloud."
@@ -77,7 +81,7 @@ opens "A damaged setup is reported, not treated as a new user" "RepCurve can't r
 
 xcrun simctl terminate "$device" "$id"
 printf '{"core.json":null,"active.json":null}' > "$saved/changes.json"
-opens "A save cut short is finished on the next launch" "Set up my plan"
+opens "A save cut short is finished on the next launch" "$first"
 [ ! -e "$saved/changes.json" ] && [ ! -e "$saved/core.json" ] || fail "The save that was cut short wasn't finished."
 
 echo "The app opens, its plugins answer and its files work."

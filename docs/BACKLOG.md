@@ -301,6 +301,10 @@ about you" screen; routines for shoulders and ankles; a harder fourth level.
 
 ## B8. Accounts and cloud sync (after launch)
 
+**Update, 29 Dec 2026.** Luke chose accounts with our own database (CS-04 to CS-07) in version
+1.0, ahead of iCloud sync. Built and switched off: see `docs/accounts.md`. The rest of this section is the
+earlier scope.
+
 **Status.** Scoped 18 Dec 2026, not scheduled. Luke decided to launch on the App Store without sync or
 server work, so nothing here blocks launch. The subscription, the 2-week trial and friend codes don't need
 it either: Apple ties purchases to the Apple ID, and Restore Purchases works without our own accounts.

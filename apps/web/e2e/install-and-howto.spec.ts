@@ -90,6 +90,8 @@ test("in an app's built-in browser on iPhone, it says to open Safari", async ({ 
     viewport: { width: 390, height: 844 },
     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 300.0.0",
   });
+  // Accounts off, as playwright.config.ts does for the usual page.
+  await ctx.addInitScript(() => localStorage.setItem("repcurve.cloudConfig", '"off"'));
   const page = await ctx.newPage();
   await page.goto("./");
   await expect(page.getByRole("region", { name: "Install RepCurve" })).toContainText("Open this page in Safari");

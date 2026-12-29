@@ -10,6 +10,7 @@ import { equipmentSummary } from "../model/equipment";
 import { ProjectionCard } from "./ProjectionCard";
 import { Disclaimer } from "./Disclaimer";
 import { InstallCard } from "./Install";
+import { SignInLink } from "./Account";
 import { PlanExplanation } from "./PlanExplanation";
 import { PrivacyLink } from "./Privacy";
 import { APP_NAME } from "../platform/channel";
@@ -561,6 +562,7 @@ function Welcome(props: { onStart: () => void }): React.ReactElement {
         <button type="button" className="btn primary" onClick={props.onStart}>
           Set up my plan
         </button>
+        <SignInLink />
       </div>
       <InstallCard beforeSetup />
       <svg className="hero-curve" viewBox="0 0 320 120" role="img" aria-label="A strength curve rising quickly at first, then levelling off">

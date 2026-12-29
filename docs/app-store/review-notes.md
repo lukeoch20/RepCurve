@@ -1,15 +1,18 @@
 # App Review Information
 
-**Sign-in required:** No (there are no accounts). Leave username and password empty.
+**Sign-in required:** Yes. Username: the reviewer's email (`demo` in `apps/web/src/platform/cloudConfig.ts`). Password: its fixed
+code. This repo is public, so the code is only ever typed into App Store Connect and Supabase.
 
 **Contact information:** your name, phone and email (App Review only; not shown publicly).
 
 **Notes** (paste into the Notes box):
 
-> RepCurve is free, with no account, sign-in, purchases or ads. All data stays on the device.
+> RepCurve is free, with no purchases or ads. An account backs up the person's training, so it comes back after a reinstall or on a new phone.
+>
+> To sign in: enter the email above, turn on "Store my data in my account", tap "Email me a code", then type the password above as the code. This review account has a fixed code; everyone else is emailed a new one each time. To delete an account: Settings → Account → Delete account (please use an account of your own for this, since it is immediate).
 >
 > To reach and finish a workout:
-> 1. Open the app. The "Not medical advice" notice is on the first screen, right above "Set up my plan". Tap "Set up my plan".
+> 1. Sign in as above. The "Not medical advice" notice is on the first screen, right above "Set up my plan". Tap "Set up my plan".
 > 2. Enter any profile (age must be 14 or over) and tap Next through the steps. On the equipment step, pick at least one dumbbell weight or tap "None" under Dumbbells, or Next stays greyed out. On the last step tap "Start training". This takes about a minute.
 > 3. On Today, a tip card may appear: tap "Skip all tips". Then tap "Start session".
 > 4. Each set is pre-filled. Optionally pick how it felt (Easy, Right, Too hard, Form broke), then tap "Done · set N"; the rest timer runs between sets. First-time lifters get one set per exercise, so choosing "I train regularly" for experience gives a fuller session. To finish early, tap "Finish early" at the bottom of the session (or "End" at the top), then "Finish and save".
