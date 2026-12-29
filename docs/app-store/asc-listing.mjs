@@ -15,6 +15,9 @@
 //   SUBMIT         "true" to submit for review at the end, after everything else succeeded
 //   DRY_RUN        "true" to read and report without changing anything
 //   CONTACT_FIRST, CONTACT_LAST, CONTACT_PHONE, CONTACT_EMAIL   review contact; left as is when empty
+//   SIGN_IN        "keep" (default) leaves App Review's sign-in setting and demo account as they are
+//                  (Luke types the demo account into App Store Connect; it never goes in the repo);
+//                  "not_required" says the app needs no sign-in
 // Node 22, no dependencies.
 
 import { createHash, createPrivateKey, sign } from "node:crypto";
@@ -253,7 +256,8 @@ async function reviewDetail(version, l) {
     contactEmail: env("CONTACT_EMAIL"),
   };
   for (const k of Object.keys(contact)) if (!contact[k]) delete contact[k];
-  const attrs = { ...contact, demoAccountRequired: false, notes: l.notes };
+  const attrs = { ...contact, notes: l.notes };
+  if (env("SIGN_IN", "keep") === "not_required") attrs.demoAccountRequired = false;
   let detail;
   try { detail = (await get(`/v1/appStoreVersions/${version.id}/appStoreReviewDetail`)).data; } catch (e) { if (e.status !== 404) throw e; }
   if (detail) {
@@ -265,7 +269,8 @@ async function reviewDetail(version, l) {
   }
   const have = { ...(detail?.attributes ?? {}), ...contact };
   const missing = ["contactFirstName", "contactLastName", "contactPhone", "contactEmail"].filter((k) => !have[k]);
-  step(`Review notes, sign-in not required${Object.keys(contact).length ? ", review contact" : ""}`);
+  const signIn = attrs.demoAccountRequired === false ? "sign-in not required" : `sign-in left as is (${detail?.attributes?.demoAccountRequired ? "demo account required" : "not required"})`;
+  step(`Review notes, ${signIn}${Object.keys(contact).length ? ", review contact" : ""}`);
   if (missing.length) warn(`Review contact still missing: ${missing.join(", ")}`);
 }
 
@@ -320,24 +325,34 @@ async function availability(app) {
   }
 }
 
+/** Apple's reasons, including the "associated errors" it attaches to a refused review submission. */
+function reasons(e) {
+  const out = [];
+  for (const x of e.errors ?? []) {
+    if (x.detail) out.push(x.detail);
+    for (const list of Object.values(x.meta?.associatedErrors ?? {})) for (const a of list) out.push(a.detail ?? a.title ?? a.code);
+  }
+  return [...new Set(out.filter(Boolean))];
+}
+
 async function submit(app, version) {
-  const open = (await get(`/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES&limit=5`)).data;
-  let sub = open[0];
-  if (!sub) {
-    sub = (await call("POST", "/v1/reviewSubmissions", { data: { type: "reviewSubmissions", attributes: { platform: "IOS" }, relationships: { app: { data: { type: "apps", id: app.id } } } } })).data;
-  }
-  const items = (await get(`/v1/reviewSubmissions/${sub.id}/items`)).data;
-  if (items.length === 0) {
-    await call("POST", "/v1/reviewSubmissionItems", {
-      data: { type: "reviewSubmissionItems", relationships: { reviewSubmission: { data: { type: "reviewSubmissions", id: sub.id } }, appStoreVersion: { data: { type: "appStoreVersions", id: version.id } } } },
-    });
-  }
   try {
+    const open = (await get(`/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES&limit=5`)).data;
+    let sub = open[0];
+    if (!sub) {
+      sub = (await call("POST", "/v1/reviewSubmissions", { data: { type: "reviewSubmissions", attributes: { platform: "IOS" }, relationships: { app: { data: { type: "apps", id: app.id } } } } })).data;
+    }
+    const items = (await get(`/v1/reviewSubmissions/${sub.id}/items`)).data;
+    if (items.length === 0) {
+      await call("POST", "/v1/reviewSubmissionItems", {
+        data: { type: "reviewSubmissionItems", relationships: { reviewSubmission: { data: { type: "reviewSubmissions", id: sub.id } }, appStoreVersion: { data: { type: "appStoreVersions", id: version.id } } } },
+      });
+    }
     await patch("reviewSubmissions", sub.id, { submitted: true });
     step("SUBMITTED FOR REVIEW");
   } catch (e) {
-    const why = e.errors.flatMap((x) => [x.detail, ...(x.meta?.associatedErrors ? Object.values(x.meta.associatedErrors).flat().map((a) => a.detail) : [])]).filter(Boolean);
-    warn(`Apple refused the submission. What it says is missing:\n- ${[...new Set(why)].join("\n- ") || e.message}`);
+    const why = reasons(e);
+    warn(`Apple refused the submission. What it says is missing:\n- ${why.join("\n- ") || e.message}`);
   }
 }
 
