@@ -30,7 +30,8 @@ export interface CloudConfig {
 export const ACCOUNT_REQUIRED = true;
 export const CLOUD: Record<"main" | "test", CloudConfig | null> = {
   main: null,
-  test: null,
+  // The "RepCurve Accounts" project.
+  test: { url: "https://fcicdfahemgcvqacfudh.supabase.co", key: "sb_publishable_CjHhP2DGGvjXPSVwHecGiQ_Hn6qKD16" },
 };
 
 /** The project this app uses, or null. The claude.ai page never has accounts: it saves to Claude. */

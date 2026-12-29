@@ -3,8 +3,8 @@
 Accounts: an email, a username and a copy of the person's training in a Supabase database, so
 signing in with the same email after a reinstall or on a new phone brings everything back.
 
-**State.** Built, and switched off in both apps until `apps/web/src/platform/cloudConfig.ts` has a
-project in it. Luke wants them in version 1.0, before it's submitted.
+**State.** Built. RepCurve Test uses the Supabase project "RepCurve Accounts"; the real app stays off until `CLOUD.main` in
+`apps/web/src/platform/cloudConfig.ts` is filled in. Luke wants them in version 1.0, before it's submitted.
 
 ## How it works
 
