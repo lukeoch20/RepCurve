@@ -14,7 +14,7 @@ import { Today } from "./ui/Today";
 import { TipsProvider } from "./ui/tips";
 import { CurveMark, Icon } from "./ui/common";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
-import { EMPTY_DATA } from "./model/types";
+import { EMPTY_DATA, type AppData } from "./model/types";
 import { applyUpdate, onUpdateReady, updateOffered, updateReady } from "./platform/update";
 import { dropSafetyCopy } from "./platform/safetyCopy";
 import { IS_TEST, storageKey } from "./platform/channel";
@@ -23,6 +23,8 @@ import { STORAGE_FULL } from "./store/persistence";
 import { BackupButton } from "./ui/Backup";
 import { useNativeTimerAlerts } from "./ui/nativeAlerts";
 import { Paywall, useAccess } from "./ui/Pro";
+import { AccountContext, useAccount } from "./cloud/useAccount";
+import { AccountQuestion } from "./ui/Account";
 
 type Tab = "today" | "plan" | "progress" | "settings";
 const TABS: { id: Tab; label: string }[] = [
@@ -42,7 +44,28 @@ function rememberedTab(): Tab {
 }
 
 export function App(): React.ReactElement {
-  const raw = useAppStore();
+  const saved = useAppStore();
+  const account = useAccount(saved);
+  // Data replaced on purpose here (a backup restored, or that undone) is matched up with the account.
+  const sync = account?.sync;
+  const raw = useMemo(
+    () =>
+      sync
+        ? {
+            ...saved,
+            replaceAll: async (d: AppData) => {
+              sync.replacing(true);
+              try {
+                await saved.replaceAll(d);
+              } catch (e) {
+                sync.replacing(false);
+                throw e;
+              }
+            },
+          }
+        : saved,
+    [saved, sync],
+  );
   // App Store app: without RepCurve Pro, starting a workout opens the offer instead. Everything
   // else (plan, history, settings, backups) stays open, and a workout under way always finishes.
   const access = useAccess();
@@ -141,6 +164,7 @@ export function App(): React.ReactElement {
 
   return (
     <StoreContext.Provider value={store}>
+    <AccountContext.Provider value={account}>
       <div className="status-shade" aria-hidden="true" />
       {IS_TEST ? (
         <div className="test-strip" role="note">
@@ -168,6 +192,7 @@ export function App(): React.ReactElement {
       {store.storageWarning ? (
         <div className="banner stop storage-warning" role="alert">{store.storageWarning}</div>
       ) : null}
+      {active || store.mobility || store.finished ? null : <AccountQuestion />}
       {update && updateOffered(active !== null || store.mobility !== null) ? (
         <div className="banner info storage-warning" role="status">
           <b>A new version of RepCurve is ready</b>
@@ -188,6 +213,7 @@ export function App(): React.ReactElement {
         </ErrorBoundary>
         {paywall && access !== "open" ? <Paywall reason="start" onClose={() => setPaywall(false)} /> : null}
       </TipsProvider>
+    </AccountContext.Provider>
     </StoreContext.Provider>
   );
 }
