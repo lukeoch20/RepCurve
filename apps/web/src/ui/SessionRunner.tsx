@@ -29,8 +29,9 @@ import { beep, keepAwake, unlockAudio } from "../platform/device";
 import { haptic } from "../platform/haptics";
 import { patsOn } from "../platform/pats";
 import { useNow, useStore } from "../store/useAppStore";
-import { Art, Hero, Icon, Section, Seg, Sheet, Toggle, TopBar } from "./common";
-import { ExerciseInfo, TIER_LABEL, artFor } from "./ExerciseInfo";
+import { Hero, Icon, Section, Seg, Sheet, Toggle, TopBar } from "./common";
+import { ExerciseInfo, TIER_LABEL } from "./ExerciseInfo";
+import { PoseBadge } from "./StartPose";
 import { PatOnTheBack } from "./PatOnTheBack";
 import { useTip } from "./tips";
 
@@ -502,7 +503,6 @@ function CurrentSet(props: Shared & { up: SetRef; p: Prescription; drafts: Map<s
   const [swap, setSwap] = useState<"swap" | "gentler" | null>(null);
   const menuTip = useTip("run.menu", active.sets.length >= 4);
   const logged = setsForSlot(active, p.slot).length;
-  const art = artFor(p.exerciseId);
   const items = sessionItems(active);
   const tag = items.find((x) => x.p.slot === p.slot)?.tag ?? up.label;
   const key = `${p.slot} ${p.exerciseId} ${up.setIndex}`;
@@ -539,7 +539,7 @@ function CurrentSet(props: Shared & { up: SetRef; p: Prescription; drafts: Map<s
             </div>
             <div className="spread">
               <h1 className="title">{p.name}</h1>
-              {art ? <span className="now-art"><Art name={art} /></span> : null}
+              <PoseBadge id={p.exerciseId} />
             </div>
             <div className="now-links" ref={menuTip}>
               <button type="button" className="link" aria-haspopup="dialog" onClick={() => setInfoOpen(true)}>

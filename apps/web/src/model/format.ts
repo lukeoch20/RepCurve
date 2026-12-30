@@ -14,10 +14,13 @@ export const ACTIVITY_NAME: Record<CardioActivity, string> = {
   marching: "March indoors",
 };
 
+/** The activity a cardio session is planned as; plans from before activities were separate were walks or rope. */
+export const cardioActivity = (c: CardioPlan): CardioActivity => c.activity ?? (c.mode === "jump_rope" ? "jump_rope" : "walking");
+
 /** What a cardio session is done on or as, e.g. "Treadmill walk", "Bike". */
 export function cardioLabel(c: CardioPlan | null | undefined): string {
   if (!c) return "Cardio";
-  const activity = c.activity ?? (c.mode === "jump_rope" ? "jump_rope" : "walking");
+  const activity = cardioActivity(c);
   if (activity === "walking") return c.mode === "treadmill" ? "Treadmill walk" : "Walk or jog";
   if (activity === "running") return c.mode === "treadmill" ? "Treadmill run" : "Run";
   return ACTIVITY_NAME[activity];
