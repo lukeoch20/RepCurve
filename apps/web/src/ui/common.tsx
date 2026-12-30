@@ -331,11 +331,12 @@ export const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
-export function Icon(props: { name: IconName; size?: number; strokeWidth?: number }): React.ReactElement {
+/** `drawn` gives the line a length of 1, so CSS can draw it with stroke-dashoffset. */
+export function Icon(props: { name: IconName; size?: number; strokeWidth?: number; drawn?: boolean }): React.ReactElement {
   const s = props.size ?? 21;
   return (
     <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={props.strokeWidth ?? 2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={ICONS[props.name]} />
+      <path d={ICONS[props.name]} {...(props.drawn ? { pathLength: 1 } : {})} />
     </svg>
   );
 }
