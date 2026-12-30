@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Set up a new user: 33-year-old man, never trained, 10–30 lb dumbbells, treadmill and ab roller.
@@ -64,6 +64,17 @@ export async function openSettings(page: Page, row?: string): Promise<void> {
 
 /** The Collection list on the Appearance page, from anywhere with the tab bar. */
 export const openLooks = (page: Page): Promise<void> => openSettings(page, "Appearance");
+
+/**
+ * Log the set that's up (or the one `button` finds), then answer what it had left. With no answer the
+ * question is closed, which leaves it blank.
+ */
+export async function logSet(page: Page, answer?: "0" | "1" | "2" | "3+", button: Locator = page.getByRole("button", { name: /^Log set \d+$/ }).first()): Promise<void> {
+  await button.click();
+  const ask = page.getByRole("dialog", { name: /^(Reps|Seconds) in reserve$/ });
+  await ask.getByRole("button", { name: answer ?? "Close", exact: true }).click();
+  await expect(ask).toHaveCount(0);
+}
 
 /** During a workout: every exercise with its sets, instead of the one set up next. */
 export async function allSets(page: Page): Promise<void> {

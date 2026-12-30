@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, openSettings } from "./helpers";
+import { onboard, openSettings, logSet } from "./helpers";
 
 // The other specs turn the pat on the back off for this device (playwright.config.ts); these turn it back on.
 async function patsOn(page: Page) {
@@ -23,7 +23,7 @@ async function logUntilPat(page: Page) {
     if (await pat(page).isVisible()) return;
     if ((await nextDone(page).count()) === 0) return;
     const before = await progress(page).textContent();
-    await nextDone(page).click();
+    await logSet(page);
     await expect(progress(page)).not.toHaveText(before!);
     await pat(page).waitFor({ state: "visible", timeout: 300 }).catch(() => undefined);
   }
@@ -73,7 +73,7 @@ test("the pat on the back can be turned off in Settings, for this device", async
   await page.getByRole("button", { name: "Start workout" }).click();
   const before = await page.getByText(/^\d+ of \d+ sets$/).textContent();
   // A whole superset's worth of sets, and nothing pops up.
-  for (let i = 0; i < 4; i++) await nextDone(page).click();
+  for (let i = 0; i < 4; i++) await logSet(page);
   await expect(page.getByText(/^\d+ of \d+ sets$/)).not.toHaveText(before!);
   await expect(pat(page)).toHaveCount(0);
 });
@@ -83,9 +83,9 @@ test("a tip waits until the pat on the back has closed", async ({ page }) => {
   await patsOn(page);
   await page.getByRole("button", { name: "Start workout" }).click();
   // Tips on, those for the workout screen itself already seen: the one about switching is due as the first exercise is done.
-  await page.evaluate(() => localStorage.setItem("repcurve.tips", JSON.stringify({ off: false, seen: ["run.warmup", "run.set", "run.effort", "run.done"] })));
+  await page.evaluate(() => localStorage.setItem("repcurve.tips", JSON.stringify({ off: false, seen: ["run.warmup", "run.set", "run.done"] })));
   await page.reload();
-  await nextDone(page).click();
+  await logSet(page);
   const cheer = page.locator(".pat");
   await expect(cheer).toBeVisible();
   // Tips look for a place every 0.4 s.
@@ -105,15 +105,9 @@ test("about one set in four gets something extra between sets", async ({ page })
   let sets = 0;
   for (; sets < 8 && (await nextDone(page).count()) > 0; sets++) {
     const before = await progress(page).textContent();
-    await nextDone(page).click();
+    await logSet(page);
     await expect(progress(page)).not.toHaveText(before!);
-    await pat(page).waitFor({ state: "visible", timeout: 300 }).catch(() => undefined);
-    // Asked for reps in reserve: leave it blank.
-    const ask = page.getByRole("dialog", { name: /in reserve$/ });
-    if (await ask.isVisible()) {
-      await ask.getByRole("button", { name: "Close", exact: true }).click();
-      await page.locator(".pat").waitFor({ state: "visible", timeout: 300 }).catch(() => undefined);
-    }
+    await page.locator(".pat").waitFor({ state: "visible", timeout: 300 }).catch(() => undefined);
     if ((await extra.count()) > 0) seen++;
     if (await pat(page).isVisible()) await pat(page).getByRole("button", { name: /Keep going|Not yet/ }).click();
   }

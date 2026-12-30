@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, openSettings, allSets } from "./helpers";
+import { onboard, openSettings, allSets, logSet } from "./helpers";
 
 /** As if every exercise done so far had enough good sessions, a month back, to be ready for a test set. */
 async function readyToTest(page: Page) {
@@ -50,12 +50,12 @@ test("What RepCurve knows: what hurt, what was swapped and working weights, each
   const swappedOut = (await sheet.getByText(/^Replacing /).textContent())!.replace(/^Replacing /, "");
   await sheet.getByRole("group", { name: "Why swap" }).getByRole("button", { name: "Don't like it" }).click();
   await sheet.locator(".swap-list .line").first().click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   await page.getByRole("button", { name: "It hurt" }).first().click();
   await page.getByRole("group", { name: "Where it hurt" }).getByRole("button", { name: "Knee" }).click();
   await page.getByRole("button", { name: "Continue without this exercise" }).click();
   // The rest go fine.
-  while (await page.getByRole("button", { name: /^Log set \d+$/ }).count()) await page.getByRole("button", { name: /^Log set \d+$/ }).click();
+  while (await page.getByRole("button", { name: /^Log set \d+$/ }).count()) await logSet(page);
   await finish(page);
 
   await openSettings(page, "Profile & equipment");
@@ -116,8 +116,8 @@ test("Still sore: asked before a session that works the same muscles, and very s
   await expect(page.getByRole("heading", { name: /Still sore/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Start workout" }).click();
   // Push day: a set of push-ups and a set of goblet squats (quads and glutes).
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
+  await logSet(page);
   await finish(page);
 
   // Pull day's deadlift works the glutes again. Nothing is asked straight after the session...
@@ -153,7 +153,7 @@ test("Still sore: asked before a session that works the same muscles, and very s
   await allSets(page);
   await expect(page.locator("article.block", { hasText: "Romanian deadlift" }).locator(".block-target").first()).toContainText("2 sets");
   await page.getByRole("button", { name: "Back to current set" }).last().click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   await finish(page);
 
   // The profile learned it.

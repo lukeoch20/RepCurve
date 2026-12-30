@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { onboard, openSettings } from "./helpers";
+import { onboard, openSettings, logSet } from "./helpers";
 
 // Record vibrations instead of making them.
 test.beforeEach(async ({ page }) => {
@@ -14,9 +14,9 @@ const buzzes = (page: import("@playwright/test").Page) => page.evaluate(() => (w
 test("each set gets a buzz, and finishing gets a celebration: stats, calories, the week and why it matters", async ({ page }) => {
   await onboard(page);
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   expect(await buzzes(page)).toEqual([30]);
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   expect(await buzzes(page)).toEqual([30, 30]);
 
   await page.getByRole("button", { name: "End" }).click();
@@ -39,6 +39,6 @@ test("the buzz can be turned off in Settings", async ({ page }) => {
   await page.getByRole("switch", { name: /Vibrate when you finish a set/ }).uncheck();
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   expect(await buzzes(page)).toEqual([]);
 });

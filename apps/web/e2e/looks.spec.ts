@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, openLooks } from "./helpers";
+import { onboard, openLooks, logSet } from "./helpers";
 
 const styleGroup = (page: Page) => page.getByRole("group", { name: "Style" });
 const look = (page: Page, name: string) => styleGroup(page).getByRole("button", { name: new RegExp(`^${name}`) });
@@ -15,7 +15,7 @@ async function quickSession(page: Page) {
     await page.getByRole("button", { name: "Save", exact: true }).click();
     return;
   }
-  await set.click();
+  await logSet(page);
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
 }

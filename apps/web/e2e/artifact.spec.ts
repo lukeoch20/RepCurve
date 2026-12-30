@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { logSet } from "./helpers";
 
 // Serves the claude.ai build the way the Artifact publisher would (wrapped in a document), with a stand-in
 // for the claude.ai runtime whose database persists in localStorage. The page must need no third-party scripts.
@@ -106,7 +107,7 @@ test("the claude.ai page saves to the account database and survives a reload", a
   await p.getByRole("button", { name: "Next" }).click();
   await p.getByRole("button", { name: "Start training" }).click();
   await p.getByRole("button", { name: "Start workout" }).click();
-  await p.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(p);
   await expect(p.getByRole("timer")).toBeVisible();
 
   await p.reload();

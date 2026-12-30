@@ -30,7 +30,7 @@ import { beep, keepAwake, unlockAudio } from "../platform/device";
 import { haptic } from "../platform/haptics";
 import { patsOn } from "../platform/pats";
 import { useNow, useStore } from "../store/useAppStore";
-import { Art, Hero, Icon, Section, Seg, Sheet, Toggle, TopBar } from "./common";
+import { Art, ChipGrid, Hero, Icon, Section, Seg, Sheet, Toggle, TopBar } from "./common";
 import { ExerciseInfo, TIER_LABEL, artFor } from "./ExerciseInfo";
 import { PatOnTheBack } from "./PatOnTheBack";
 import { useTip } from "./tips";
@@ -51,6 +51,8 @@ interface Shared {
   checked: ReadonlySet<string>;
   onChecked: (slot: string) => void;
   onPain: (slot: string, setIndex: number) => void;
+  /** A new set was logged without pain: ask what it had left. */
+  onLogged: (slot: string, setIndex: number) => void;
 }
 
 export function SessionRunner(props: { core: Core; active: ActiveSession }): React.ReactElement {
@@ -65,6 +67,8 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
   const [pauseOpen, setPauseOpen] = useState(false);
   // The set just flagged as painful: asked about after its exercise has left the screen.
   const [pain, setPain] = useState<{ slot: string; setIndex: number } | null>(null);
+  // The set just logged, while its reps in reserve are asked for. It's saved already, and the rest timer runs.
+  const [asking, setAsking] = useState<{ slot: string; setIndex: number } | null>(null);
   // Exercises whose "how does it feel today?" was answered with "fine".
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   // A set part way through being filled in, kept while its screen is away.
@@ -87,6 +91,8 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
   const [cheer, setCheer] = useState<Cheer | null>(null);
   const cheered = useRef<Set<string> | null>(null);
   useEffect(() => {
+    // The answer can change what there is to cheer about, so it comes first.
+    if (asking) return;
     const done = prescriptionsOf(active.plan).filter((p) => exerciseDone(active, p)).map((p) => p.slot);
     if (cheered.current === null) {
       cheered.current = new Set(done);
@@ -100,7 +106,7 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
     if (!slot || !patsOn()) return;
     const c = cheerFor(active, slot, data.history, loadUnitsFor(core.profile, core.equipment));
     if (c) setCheer(c);
-  }, [active, data.history, core.profile, core.equipment]);
+  }, [active, asking, data.history, core.profile, core.equipment]);
 
   // Finishing with sets still to do always asks first, so a stray tap can't end the workout.
   const finish = () => {
@@ -128,6 +134,7 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
     checked,
     onChecked: (slot) => setChecked((c) => new Set(c).add(slot)),
     onPain: (slot, setIndex) => setPain({ slot, setIndex }),
+    onLogged: (slot, setIndex) => setAsking({ slot, setIndex }),
   };
   const planned = up ? prescriptionsOf(active.plan).find((p) => p.slot === up.slot) : undefined;
   const timer = active.timer ? <TimerCard core={core} active={active} now={now} /> : null;
@@ -237,7 +244,7 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
               </div>
             ) : null}
             {timer}
-            <AfterSet core={core} active={active} up={up} />
+            <AfterSet core={core} active={active} up={up} waiting={asking !== null} />
             {notes}
             {active.sets.length === 0 ? <Warmup active={active} /> : null}
             {up && planned ? (
@@ -267,7 +274,9 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
 
       {pain ? <PainSheet active={active} slot={pain.slot} setIndex={pain.setIndex} onClose={() => setPain(null)} /> : null}
 
-      {cheer && !leftOpen && !endOpen && !pain ? (
+      {asking && !leftOpen ? <ReserveSheet core={core} active={active} slot={asking.slot} setIndex={asking.setIndex} onClose={() => setAsking(null)} /> : null}
+
+      {cheer && !leftOpen && !endOpen && !pain && !asking ? (
         <PatOnTheBack
           cheer={cheer}
           onClose={() => setCheer(null)}
@@ -369,12 +378,17 @@ function LeftOpenSheet(props: { core: Core; active: ActiveSession; now: number; 
 }
 
 function Warmup(props: { active: ActiveSession }): React.ReactElement | null {
-  const { dispatch } = useStore();
+  const { data, dispatch } = useStore();
   const items = props.active.plan.warmup;
   const [open, setOpen] = useState(props.active.sets.length === 0);
   const tip = useTip("run.warmup", props.active.sets.length === 0);
   if (items.length === 0) return null;
   const doneCount = items.filter((w) => props.active.warmupDone.includes(w.name)).length;
+  // A light tap for each step, and a stronger double one for the last. Unticking is silent.
+  const toggle = (name: string, on: boolean) => {
+    if (!on && data.core?.settings.haptics) haptic(doneCount + 1 === items.length ? "checkAll" : "check");
+    dispatch({ type: "warmup", name });
+  };
   return (
     <section className="block" ref={tip}>
       <button type="button" className="line" onClick={() => setOpen(!open)} aria-expanded={open}>
@@ -391,13 +405,14 @@ function Warmup(props: { active: ActiveSession }): React.ReactElement | null {
         ? items.map((w) => {
             const on = props.active.warmupDone.includes(w.name);
             return (
-              <div key={w.name} className={`set${on ? " done" : ""}`}>
-                <button type="button" className="set-row wide" onClick={() => dispatch({ type: "warmup", name: w.name })} aria-pressed={on}>
+              <div key={w.name} className={`set warm${on ? " done" : ""}`}>
+                <button type="button" className="set-row wide" onClick={() => toggle(w.name, on)} aria-pressed={on}>
                   <span className="grow">
                     <b>{w.name}</b>
                     <span className="meta small" style={{ display: "block" }}>{w.prescription}</span>
                   </span>
-                  <span className="tick" aria-hidden="true">{on ? <Icon name="check" size={16} strokeWidth={2.6} /> : null}</span>
+                  {/* Always there, so the check can draw itself in when it's tapped (styles.css). */}
+                  <span className="tick" aria-hidden="true"><Icon name="check" size={16} strokeWidth={2.6} drawn /></span>
                 </button>
               </div>
             );
@@ -454,21 +469,22 @@ const adviceText = (active: ActiveSession, slot: string, message: string): strin
 /**
  * Something extra about the set just logged, on about one set in four. An exercise's last set says
  * it in the pat on the back instead, and turning pats off turns this off too. The coach's note about
- * the set shares its card, so the next set isn't pushed further down the screen.
+ * the set shares its card, so the next set isn't pushed further down the screen. It waits while reps in reserve are being asked for: the
+ * answer can change the coaching.
  */
-function AfterSet(props: { core: Core; active: ActiveSession; up: SetRef | null }): React.ReactElement | null {
-  const { core, active, up } = props;
+function AfterSet(props: { core: Core; active: ActiveSession; up: SetRef | null; waiting: boolean }): React.ReactElement | null {
+  const { core, active, up, waiting } = props;
   const { data } = useStore();
   const units = loadUnitsFor(core.profile, core.equipment);
   const extra = useMemo(() => {
     const last = latestSet(active);
     const p = prescriptionsOf(active.plan).find((x) => x.slot === last?.slot);
     // Coaching to ease off or stop has the floor to itself.
-    if (!last || !p || !patsOn() || active.advice[p.slot]?.tone !== "good") return null;
+    if (waiting || !last || !p || !patsOn() || active.advice[p.slot]?.tone !== "good") return null;
     // The pat on the back has this one. A set added after that doesn't get a pat, so it's said here.
     if (exerciseDone(active, p) && !last.extra) return null;
     return extraFor(active, data.history, units);
-  }, [active, data.history, units]);
+  }, [active, data.history, units, waiting]);
   const note = lastAdvice(active, up);
   if (!extra) return <LastAdvice active={active} up={up} />;
   return (
@@ -554,7 +570,8 @@ function CurrentSet(props: Shared & { up: SetRef; p: Prescription; drafts: Map<s
   return (
     <>
       <SetEditor
-        key={key}
+        // An answer about the last set can change this one's weight and reps.
+        key={`${key} ${JSON.stringify(active.nextSet[p.slot] ?? null)}`}
         docked
         core={core}
         active={active}
@@ -566,6 +583,7 @@ function CurrentSet(props: Shared & { up: SetRef; p: Prescription; drafts: Map<s
         onSave={(values) => {
           drafts.delete(key);
           if (values.painFlag) props.onPain(p.slot, up.setIndex);
+          else props.onLogged(p.slot, up.setIndex);
           if (core.settings.haptics) haptic("set");
           dispatch({ type: "log", ref: up, values, now: Date.now() });
         }}
@@ -740,6 +758,7 @@ function ExerciseBlock(props: Shared & { p: Prescription; tag: string; group: nu
                   else {
                     if (core.settings.haptics) haptic("set");
                     dispatch({ type: "log", ref, values, now: Date.now() });
+                    if (!values.painFlag) props.onLogged(p.slot, setIndex);
                   }
                   setEditing(null);
                 }}
@@ -803,7 +822,7 @@ function ExerciseBlock(props: Shared & { p: Prescription; tag: string; group: nu
   );
 }
 
-/** What a set records: weight, reps and how it felt. `docked` is the current set, whose buttons sit in the bar along the bottom. */
+/** What a set records: weight and reps, and its reps in reserve once it's logged (see ReserveSheet). `docked` is the current set, whose buttons sit in the bar along the bottom. */
 function SetEditor(props: {
   core: Core;
   active: ActiveSession;
@@ -861,18 +880,11 @@ function SetEditor(props: {
     if (n !== undefined) setLoadKg(n);
   };
 
-  const effortHint =
-    feel === null
-      ? isTime
-        ? "How much longer could you have held it well? Leave it out and nothing changes."
-        : "How many more good reps could you have done? Leave it out and nothing changes."
-      : RESERVE_OPTIONS.find((o) => o.rir === Math.min(rir, 3))!.hint;
+  const effortHint = feel === null ? reserveQuestion(p) : RESERVE_OPTIONS.find((o) => o.rir === Math.min(rir, 3))!.hint;
   const fresh = !props.existing;
   const setTip = useTip("run.set", fresh);
-  const effortTip = useTip("run.effort", fresh);
   const doneTip = useTip("run.done", fresh);
   const hurtTip = useTip("run.hurt", fresh && active.sets.length >= 3);
-  const isBenchmark = p.benchmarkSet && setIndex === 0;
 
   const big = props.docked ? " big" : "";
   const repsName = isTime ? "Seconds" : p.unilateral ? "Reps per side" : "Reps";
@@ -931,24 +943,23 @@ function SetEditor(props: {
       {p.loadType === "barbell" && loadKg !== null ? (
         <p className="plates" aria-live="polite" style={{ margin: 0 }}>{plateText(platesFor(loadKg, exercise.barKg, units), units)}</p>
       ) : null}
-      <div className="effort stack" style={{ gap: 6 }} ref={effortTip}>
-        <div className="spread">
+      {props.existing ? (
+        <div className="effort stack" style={{ gap: 6 }}>
           <span className="h3">{isTime ? "Seconds in reserve" : "Reps in reserve"}</span>
-          <span className="meta small">Optional</span>
+          <Seg<string>
+            label={isTime ? "Seconds in reserve" : "Reps in reserve"}
+            value={feel === null ? undefined : String(Math.min(rir, 3))}
+            onChange={(v) => {
+              tick();
+              const o = RESERVE_OPTIONS.find((x) => String(x.rir) === v)!;
+              setRir(o.rir);
+              setFeel(o.feel);
+            }}
+            options={RESERVE_OPTIONS.map((o) => ({ value: String(o.rir), label: reserveLabel(o.rir, p.loadType) }))}
+          />
+          <span className="effort-hint">{effortHint}</span>
         </div>
-        <Seg<string>
-          label={isTime ? "Seconds in reserve" : "Reps in reserve"}
-          value={feel === null ? undefined : String(Math.min(rir, 3))}
-          onChange={(v) => {
-            tick();
-            const o = RESERVE_OPTIONS.find((x) => String(x.rir) === v)!;
-            setRir(o.rir);
-            setFeel(o.feel);
-          }}
-          options={RESERVE_OPTIONS.map((o) => ({ value: String(o.rir), label: reserveLabel(o.rir, p.loadType) }))}
-        />
-        <span className="effort-hint">{isBenchmark ? "For the benchmark, stop when you have about 2 left." : effortHint}</span>
-      </div>
+      ) : null}
       {props.existing ? (
         <Toggle id={`pain-${p.slot}-${setIndex}`} label="It hurt" hint="Flags pain: this exercise stops for today and comes back lighter, after a check-in." checked={pain} onChange={setPain} />
       ) : null}
@@ -972,6 +983,43 @@ function SetEditor(props: {
       <div className="editor-actions">{actions}</div>
       {props.children}
     </div>
+  );
+}
+
+const reserveQuestion = (p: Prescription): string => (p.loadType === "time" ? "How much longer could you have held it well?" : "How many more good reps could you have done?");
+
+/**
+ * Asked right after a set is logged: how many good reps were left. One tap answers it. The set is saved
+ * either way, and closing this leaves it blank, which changes nothing.
+ */
+function ReserveSheet(props: { core: Core; active: ActiveSession; slot: string; setIndex: number; onClose: () => void }): React.ReactElement | null {
+  const { active, slot, setIndex } = props;
+  const { dispatch } = useStore();
+  const set = loggedSet(active, slot, setIndex);
+  const p = prescriptionsOf(active.plan).find((x) => x.slot === slot);
+  if (!set || !p) return null;
+  const title = p.loadType === "time" ? "Seconds in reserve" : "Reps in reserve";
+  // Words, not a button, at the bottom: a second tap on Log set lands there.
+  return (
+    <Sheet title={title} onClose={props.onClose}>
+      <div>
+        <p className="eyebrow accent">{p.name} · set {setIndex + 1} logged</p>
+        <p style={{ margin: "6px 0 0" }}>{reserveQuestion(p)}</p>
+      </div>
+      <ChipGrid<string>
+        cols={4}
+        label={title}
+        value={undefined}
+        options={RESERVE_OPTIONS.map((o) => ({ value: String(o.rir), label: reserveLabel(o.rir, p.loadType) }))}
+        onChange={(v) => {
+          const o = RESERVE_OPTIONS.find((x) => String(x.rir) === v)!;
+          if (props.core.settings.haptics) haptic("tick");
+          dispatch({ type: "edit", slot, setIndex, values: { loadKg: set.loadKg, reps: set.reps, rir: o.rir, feel: o.feel } });
+          props.onClose();
+        }}
+      />
+      <p className="meta small">{reserveLabel(1, p.loadType)} or {reserveLabel(2, p.loadType)} is on target. Pick 0 if your form slipped too. Not sure? Close this and nothing changes.</p>
+    </Sheet>
   );
 }
 

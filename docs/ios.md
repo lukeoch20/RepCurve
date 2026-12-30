@@ -7,7 +7,8 @@ needs Node 24, and this repo builds on Node 22.
 What the `ios` build changes (all behind `IS_NATIVE` in `src/platform/runtime.ts`):
 
 - No service worker, install screens or "update ready" banner; no browser or Safari wording.
-- Real haptics (`@capacitor/haptics`): a tap per set, a tick per stepper or effort notch, a
+- Real haptics (`@capacitor/haptics`): a tap per set, a light tap per warm-up step and a strong
+  double one for the last, a tick per stepper or effort notch, a
   buzz when rest is over, a warning on "It hurt".
 - A rest, switch or cardio segment that ends while the phone is locked sends a notification
   (`@capacitor/local-notifications`), and shows a live countdown on the Lock Screen and in the

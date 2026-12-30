@@ -25,10 +25,11 @@ async function quietly<T>(fn: () => Promise<T>): Promise<T | null> {
 
 /**
  * What a buzz is for. set: a set logged. session: a session finished or a new record.
+ * check: a warm-up step ticked off. checkAll: the last one, so the warm-up is done.
  * tick: a stepper or a choice moved one notch. rest: a rest or switch is over. warning: something
  * that needs care (it hurt, deleting).
  */
-export type NativeHaptic = "set" | "session" | "tick" | "rest" | "warning";
+export type NativeHaptic = "set" | "session" | "check" | "checkAll" | "tick" | "rest" | "warning";
 
 export async function nativeHaptic(kind: NativeHaptic): Promise<boolean> {
   if (!NATIVE) return false;
@@ -36,7 +37,12 @@ export async function nativeHaptic(kind: NativeHaptic): Promise<boolean> {
     (await quietly(async () => {
       const { Haptics, ImpactStyle, NotificationType } = await import("@capacitor/haptics");
       if (kind === "set") await Haptics.impact({ style: ImpactStyle.Medium });
-      else if (kind === "tick") await Haptics.selectionChanged();
+      else if (kind === "check") await Haptics.impact({ style: ImpactStyle.Light });
+      else if (kind === "checkAll") {
+        await Haptics.impact({ style: ImpactStyle.Heavy });
+        await new Promise((r) => setTimeout(r, 130));
+        await Haptics.impact({ style: ImpactStyle.Heavy });
+      } else if (kind === "tick") await Haptics.selectionChanged();
       else if (kind === "rest") await Haptics.notification({ type: NotificationType.Success });
       else if (kind === "warning") await Haptics.notification({ type: NotificationType.Warning });
       else {

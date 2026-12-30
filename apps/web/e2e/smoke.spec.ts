@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { onboard, openSettings } from "./helpers";
+import { onboard, openSettings, logSet } from "./helpers";
 
 
 test("a new user sets up, logs sets with the rest timer, finishes, and keeps progress after reload", async ({ page }) => {
@@ -8,16 +8,15 @@ test("a new user sets up, logs sets with the rest timer, finishes, and keeps pro
   await expect(page.getByRole("heading", { name: "Full body A" })).toBeVisible();
   await page.getByRole("button", { name: "Start workout" }).click();
 
-  // Say what the first set had left, log it, and get coaching plus a switch timer.
-  await page.getByRole("group", { name: "Reps in reserve" }).getByRole("button", { name: "2" }).click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  // Log the first set, say what it had left, and get coaching plus a switch timer.
+  await logSet(page, "2");
   await expect(page.getByRole("status").filter({ hasText: /Same (weight|again) next round/ }).first()).toBeVisible();
   const dock = page.getByRole("timer");
   await expect(dock).toContainText("Switch");
   await dock.getByRole("button", { name: "+15 s" }).click();
 
   // Second exercise of the pair, then a full rest.
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   await expect(dock).toContainText("Rest");
   await dock.getByRole("button", { name: "Skip" }).click();
   await expect(page.getByText(/^2 of \d+ sets$/)).toBeVisible();

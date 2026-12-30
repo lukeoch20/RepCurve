@@ -4,7 +4,7 @@ import type { Equipment, Profile } from "@repcurve/shared";
 import { describe, expect, it } from "vitest";
 import { extraFor, isExtraTurn, SCIENCE, thingFor, THINGS, varyOpener, type Extra } from "./afterSet";
 import { newCore } from "./plan";
-import { finishSession, logSet, setOrder, startSession } from "./session";
+import { editSet, finishSession, logSet, setOrder, startSession } from "./session";
 import type { ActiveSession, SessionRecord } from "./types";
 
 const profile: Profile = {
@@ -78,6 +78,22 @@ describe("what's said after a set", () => {
     const text = train(12, "kg").flat().map((x) => x?.text ?? "").join(" ");
     expect(text).toMatch(/\d kg/);
     expect(text).not.toMatch(/\d lb/);
+  });
+
+  it("says the same once reps in reserve are answered, which edits the set just logged", () => {
+    const core = newCore(profile, equipment, T0);
+    let active: ActiveSession = startSession(core, [], T0, null);
+    let said = 0;
+    setOrder(active.plan).forEach((ref, n) => {
+      const p = prescriptionsOf(active.plan).find((x) => x.slot === ref.slot)!;
+      const values = { loadKg: p.loadKg, reps: p.targetReps, rir: 2 as const };
+      active = logSet(active, ref, { ...values, feel: null }, core, T0 + n * 60_000);
+      const before = extraFor(active, [], "lb");
+      active = editSet(active, ref.slot, ref.setIndex, { ...values, feel: "right" }, core);
+      expect(extraFor(active, [], "lb")).toEqual(before);
+      if (before) said++;
+    });
+    expect(said).toBeGreaterThan(0);
   });
 
   it("stays quiet about an exercise that hurt", () => {
