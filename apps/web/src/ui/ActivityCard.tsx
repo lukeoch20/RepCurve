@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { WHO_AEROBIC_MAX, WHO_AEROBIC_MIN, WHO_STRENGTH_DAYS, extraCredit, weekActivity } from "../model/activity";
 import type { Core, SessionRecord } from "../model/types";
 import { useStore } from "../store/useAppStore";
-import { Toggle } from "./common";
+import { ChipGrid, Icon, Section, Sheet, Toggle } from "./common";
 
 const KINDS = ["Walk", "Run", "Bike", "Swim", "Sport", "Other"];
 
@@ -18,11 +18,9 @@ export function ActivityCard(props: { core: Core; history: SessionRecord[]; now:
   const valid = Number.isFinite(mins) && mins >= 1 && mins <= 600;
   const share = Math.min(1, w.aerobic / WHO_AEROBIC_MIN);
   return (
-    <section className="card stack">
-      <div className="card-head">
-        <h2 className="h3">This week's activity</h2>
-        <span className="meta small">WHO guidelines</span>
-      </div>
+    <Section title="This week's activity">
+      <div className="card stack">
+      <span className="eyebrow">WHO guidelines</span>
       <div className="stack" style={{ gap: 6 }}>
         <div className="spread">
           <span>Heart and lungs</span>
@@ -57,20 +55,22 @@ export function ActivityCard(props: { core: Core; history: SessionRecord[]; now:
           ))}
         </div>
       ) : null}
+      <button type="button" className="btn" onClick={() => setAdding(true)}>
+        <Icon name="plus" size={19} />
+        Log other activity
+      </button>
+      </div>
       {adding ? (
-        <div className="stack">
-          <div className="row-wrap" role="group" aria-label="Activity">
-            {KINDS.map((k) => (
-              <button key={k} type="button" className="chip" aria-pressed={name === k} onClick={() => setName(k)}>{k}</button>
-            ))}
-          </div>
+        <Sheet title="Other activity" onClose={() => setAdding(false)}>
+          <ChipGrid label="Activity" cols={3} value={name} options={KINDS.map((k) => ({ value: k, label: k }))} onChange={setName} />
           <div className="field">
             <label htmlFor="extra-min">Minutes</label>
             <input id="extra-min" className="input num" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
           </div>
-          <Toggle id="extra-vig" label="Vigorous" hint="Breathing hard, only a few words at a time" checked={vigorous} onChange={setVigorous} />
-          <div className="row">
-            <button type="button" className="btn" onClick={() => setAdding(false)}>Cancel</button>
+          <div className="card">
+            <Toggle id="extra-vig" label="Vigorous" hint="Breathing hard, only a few words at a time" checked={vigorous} onChange={setVigorous} />
+          </div>
+          <div className="dock">
             <button
               type="button"
               className="btn primary"
@@ -80,13 +80,12 @@ export function ActivityCard(props: { core: Core; history: SessionRecord[]; now:
                 setAdding(false);
               }}
             >
-              Add
+              Log activity
+              <Icon name="check" size={19} />
             </button>
           </div>
-        </div>
-      ) : (
-        <button type="button" className="btn" onClick={() => setAdding(true)}>Log other activity</button>
-      )}
-    </section>
+        </Sheet>
+      ) : null}
+    </Section>
   );
 }

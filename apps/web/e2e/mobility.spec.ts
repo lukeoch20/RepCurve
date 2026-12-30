@@ -3,8 +3,8 @@ import { onboard } from "./helpers";
 
 const MONDAY = new Date("2026-10-05T07:00:00");
 const timer = (page: Page) => page.getByRole("timer");
-/** The line beside the timer: which side, set or amount this step is. */
-const target = (page: Page) => page.locator(".cardio-clock .block-target");
+/** The line under the timer: which side, set or amount this step is. */
+const target = (page: Page) => page.locator(".timer.big .target");
 const finished = (page: Page) => page.getByRole("heading", { level: 1, name: /^(All of it, done|Done for today)$/ });
 
 /**
@@ -44,7 +44,7 @@ async function restore(page: Page, core: { injuries?: string[]; mobility?: unkno
   await page.getByLabel("Backup text").fill(JSON.stringify(backup));
   await page.getByRole("button", { name: "Check backup" }).click();
   await page.getByRole("button", { name: "Restore", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Start session" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start workout" })).toBeVisible();
 }
 
 test("the hips block starts under Plan, each hold starts on a tap, and the session counts", async ({ page }) => {
@@ -52,7 +52,7 @@ test("the hips block starts under Plan, each hold starts on a tap, and the sessi
   await onboard(page, "/", "Push / Pull");
   // Today has a way in; Plan lists the routines.
   await expect(page.getByRole("button", { name: /Stretch and loosen up/ })).toBeVisible();
-  await page.getByRole("button", { name: "Plan" }).click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
   const mobility = page.getByRole("region", { name: "Mobility" });
   await expect(mobility.getByRole("button", { name: /Hips: mobility and strength/ })).toContainText("6-week block");
   await expect(mobility.getByRole("button", { name: /Morning mobility/ })).toContainText("Quick session");
@@ -65,17 +65,17 @@ test("the hips block starts under Plan, each hold starts on a tap, and the sessi
   await expect(mobility.getByRole("button", { name: /Hips: mobility and strength/ })).toContainText("Session 1 of 18");
 
   // Today shows the session beside the workout: what comes first, and what the two add up to.
-  await page.getByRole("button", { name: "Today" }).click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
   const today = page.getByRole("region", { name: "Hips: session 1 of 18" });
   await expect(today).toContainText(/Your workout comes first\. Do this after it or on a day off: with today's push day it comes to about \d+ minutes\./);
   // The workout can be shortened to fit both into the usual time. It's a choice, never done for you.
   await today.getByRole("button", { name: /^Only have 20 minutes\? Shorten today's workout to 10$/ }).click();
-  await expect(page.getByRole("group", { name: "Time" })).toContainText("10");
+  await expect(page.getByRole("button", { name: "Today's time: 10 min" })).toBeVisible();
   await expect(today.getByRole("button", { name: /Only have/ })).toHaveCount(0);
 
   await today.getByRole("button", { name: "Start hips session" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Hips: mobility and strength" })).toBeVisible();
-  await expect(page.getByText("Mobility · session 1 of 18 · level 1")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Hip circles on all fours" })).toBeVisible();
+  await expect(page.getByText("Level 1 / session 1 of 18")).toBeVisible();
   // Nothing begins by itself: the first drill waits for Start, and says which side comes first.
   await expect(timer(page)).toHaveAccessibleName("Ready: tap start");
   await expect(target(page)).toHaveText("4 circles each way, each side · left leg first");
@@ -117,12 +117,12 @@ test("the hips block starts under Plan, each hold starts on a tap, and the sessi
   await expect(page.getByRole("region", { name: "This session" })).toContainText("6 of 6");
   await expect(page.getByText("Session 1 of 18 done. 1 of 3 this week.")).toBeVisible();
   // Leaving the summary lands back on the tabs.
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: "Back to Today" }).click();
   await expect(page.getByRole("heading", { name: "Hips: session 2 of 18" })).toBeVisible();
   await expect(page.getByText("Done for today. The next one is ready whenever you are.")).toBeVisible();
   // A workout still starts as before.
-  await expect(page.getByRole("button", { name: "Start session" })).toBeVisible();
-  await page.getByRole("button", { name: "Progress" }).click();
+  await expect(page.getByRole("button", { name: "Start workout" })).toBeVisible();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(page.getByRole("region", { name: "Mobility" })).toContainText("Hips block: 1 of 18 sessions");
 });
 
@@ -136,7 +136,7 @@ test("hands-free on: holds follow by themselves; something hurts pauses first, a
   await expect(desk.getByRole("switch", { name: /Hands-free/ })).not.toBeChecked();
   await desk.getByRole("switch", { name: /Hands-free/ }).check();
   await desk.getByRole("button", { name: "Start this session" }).click();
-  await expect(page.getByText("Mobility", { exact: true })).toBeVisible();
+  await expect(page.locator(".runner-head")).toContainText("Mobility");
   await expect(timer(page)).toHaveAccessibleName(/^Get ready: 0:(10|0[89]) left$/);
   await expect(target(page)).toHaveText("45 s each side · left knee down first");
   await expect(page.getByRole("button", { name: "Start now" })).toBeVisible();
@@ -194,7 +194,7 @@ test("hands-free on: holds follow by themselves; something hurts pauses first, a
   // Part of two drills: neither counts as done.
   await expect(page.getByRole("region", { name: "This session" })).toContainText("0 of 5");
   await expect(page.getByText("You stopped half-kneeling hip-flexor stretch")).toBeVisible();
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: "Back to Today" }).click();
 
   // Next time the routine says so, and the drill can be left out and brought back.
   await page.getByRole("button", { name: /Stretch and loosen up/ }).click();
@@ -211,7 +211,7 @@ test("hands-free on: holds follow by themselves; something hurts pauses first, a
 test("hands-free can be turned on in the middle of a session, and the choice sticks", async ({ page }) => {
   await page.clock.install({ time: MONDAY });
   await onboard(page);
-  await page.getByRole("button", { name: "Plan" }).click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("region", { name: "Mobility" }).getByRole("button", { name: /Desk-day reset/ }).click();
   const routine = page.getByRole("dialog", { name: "Desk-day reset" });
   await expect(routine.getByRole("switch", { name: /Hands-free/ })).not.toBeChecked();
@@ -239,7 +239,7 @@ test("hands-free can be turned on in the middle of a session, and the choice sti
 test("sore knees get gentler drills, and the routine says what changed", async ({ page }) => {
   await page.clock.install({ time: MONDAY });
   await restore(page, { injuries: ["knee"] });
-  await page.getByRole("button", { name: "Plan" }).click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("region", { name: "Mobility" }).getByRole("button", { name: /Hips: mobility and strength/ }).click();
   const sheet = page.getByRole("dialog", { name: "Hips: mobility and strength" });
   await sheet.getByRole("group", { name: "Level" }).getByRole("button", { name: "Level 3" }).click();
@@ -274,7 +274,7 @@ test("a finished block asks what's next, and another round stays at the top leve
   await review.getByRole("button", { name: "Go another 6 weeks" }).click();
   const again = page.getByRole("region", { name: "Hips: session 1 of 18" });
   await again.getByRole("button", { name: "Start hips session" }).click();
-  await expect(page.getByText("Mobility · session 1 of 18 · level 3")).toBeVisible();
+  await expect(page.getByText("Level 3 / session 1 of 18")).toBeVisible();
   // Nothing done: there's nothing to save, only to discard.
   await page.getByRole("button", { name: "End", exact: true }).click();
   const end = page.getByRole("dialog", { name: "End this session?" });
@@ -285,7 +285,7 @@ test("a finished block asks what's next, and another round stays at the top leve
 
 test("the app says what stretching does and doesn't do, with its sources", async ({ page }) => {
   await onboard(page);
-  await page.getByRole("button", { name: "Plan" }).click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "What stretching does, and what it doesn't" }).click();
   const facts = page.getByRole("dialog", { name: "What stretching does" });
   for (const heading of ["What it does", "What it doesn't", "What isn't settled", "When to take care"]) {

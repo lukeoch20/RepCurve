@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, openSettings } from "./helpers";
 
 // The other specs turn the pat on the back off for this device (playwright.config.ts); these turn it back on.
 async function patsOn(page: Page) {
@@ -9,7 +9,7 @@ async function patsOn(page: Page) {
 }
 
 const pat = (page: Page) => page.getByRole("dialog");
-const nextDone = (page: Page) => page.getByRole("button", { name: /^Done · set \d+$/ }).first();
+const nextDone = (page: Page) => page.getByRole("button", { name: /^Log set \d+$/ }).first();
 
 const progress = (page: Page) => page.getByText(/^\d+ of \d+ sets$/);
 
@@ -33,13 +33,13 @@ test("finishing an exercise gets a pat on the back: a cheer, something fun and a
   await page.clock.install({ time: new Date("2026-10-05T07:00:00") });
   await onboard(page);
   await patsOn(page);
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
 
   // The first exercise's last set brings it up, with focus on the way to carry on.
   await logUntilPat(page);
   await expect(pat(page)).toBeVisible();
   await expect(pat(page)).toContainText(/ done\./);
-  await expect(pat(page)).toContainText(/lifted|reps in the bank|holding strong/);
+  await expect(pat(page)).toContainText(/lifted|reps in the bank|holding strong/i);
   const keepGoing = pat(page).getByRole("button", { name: "Keep going" });
   await expect(keepGoing).toBeFocused();
   await keepGoing.click();
@@ -66,12 +66,12 @@ test("finishing an exercise gets a pat on the back: a cheer, something fun and a
 test("the pat on the back can be turned off in Settings, for this device", async ({ page }) => {
   await onboard(page);
   await patsOn(page);
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openSettings(page, "Workout preferences");
   const toggle = page.getByRole("switch", { name: /Pat on the back after each exercise/ });
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
-  await page.getByRole("button", { name: "Today" }).click();
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
   const before = await page.getByText(/^\d+ of \d+ sets$/).textContent();
   // A whole superset's worth of sets, and nothing pops up.
   for (let i = 0; i < 4; i++) await nextDone(page).click();
@@ -82,7 +82,7 @@ test("the pat on the back can be turned off in Settings, for this device", async
 test("a tip waits until the pat on the back has closed", async ({ page }) => {
   await onboard(page);
   await patsOn(page);
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
   // Tips on, those for the workout screen itself already seen: the one about switching is due as the first exercise is done.
   await page.evaluate(() => localStorage.setItem("repcurve.tips", JSON.stringify({ off: false, seen: ["run.warmup", "run.set", "run.effort", "run.done"] })));
   await page.reload();

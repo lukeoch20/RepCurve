@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSettings } from "./helpers";
 
 async function setUp(page: Page, split?: string) {
   await page.goto("/");
@@ -39,10 +40,10 @@ test("full body is the default split for a new lifter", async ({ page }) => {
 test("push/pull and upper/lower can be chosen instead, and changed later", async ({ page }) => {
   await setUp(page, "Push / Pull");
   await expect(page.getByRole("heading", { name: "Push day" })).toBeVisible();
-  await page.getByRole("button", { name: "Plan" }).click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
   await expect(page.getByText("Pull day").first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openSettings(page, "Profile & equipment");
   await page.getByRole("button", { name: "Edit profile, schedule and equipment" }).click();
   for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next" }).click();
   // An explicit choice is kept when editing.
@@ -51,7 +52,7 @@ test("push/pull and upper/lower can be chosen instead, and changed later", async
   await page.getByRole("group", { name: "Split" }).getByRole("button", { name: /^Upper \/ Lower/ }).click();
   for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Save changes" }).click();
-  await page.getByRole("button", { name: "Today" }).click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Upper body" })).toBeVisible();
 });
 

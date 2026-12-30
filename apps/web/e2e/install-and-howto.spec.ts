@@ -42,12 +42,12 @@ test("a backup can be restored from the welcome screen, without setting up first
   await page.getByLabel("Backup text").fill(JSON.stringify(backup));
   await page.getByRole("button", { name: "Check backup" }).click();
   await page.getByRole("button", { name: "Restore", exact: true }).click();
-  await expect(page.getByText("Week 2 · session 5")).toBeVisible();
+  await expect(page.getByText(/^Session 5\b/)).toBeVisible();
 });
 
 test("tapping an exercise shows how to do it, before and during a workout", async ({ page }) => {
   await onboard(page);
-  await page.getByRole("button", { name: "Goblet squat" }).click();
+  await page.getByRole("button", { name: "Goblet squat", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Goblet squat" });
   await expect(sheet).toContainText("Each rep");
   await expect(sheet).toContainText("Works your quadriceps and gluteus maximus");
@@ -61,7 +61,7 @@ test("tapping an exercise shows how to do it, before and during a workout", asyn
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
   await page.getByRole("button", { name: "How to" }).first().click();
   await expect(page.getByRole("dialog")).toContainText("Each rep");
 });

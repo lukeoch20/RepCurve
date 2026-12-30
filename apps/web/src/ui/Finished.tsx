@@ -9,8 +9,8 @@ import { Medal } from "./Trophies";
 import { LookUnlocked } from "./Looks";
 import type { Core, SessionRecord } from "../model/types";
 import { useStore } from "../store/useAppStore";
+import { Hero, Icon, Logo, Section } from "./common";
 import { useTip } from "./tips";
-import { PIXEL_ICONS } from "./pixelIcons";
 import { askForRating } from "../platform/native";
 import { saveToHealth } from "../platform/healthSync";
 import { IS_NATIVE } from "../platform/runtime";
@@ -60,136 +60,132 @@ export function Finished(props: { record: SessionRecord; core: Core; history: Se
     if (c.count === 3 || c.count === 10 || (c.count > 3 && c.records.length > 0)) void askForRating();
     // Once per finished session.
   }, [r.id]);
+  const stats: [string, string][] = [
+    [c.minutes > 0 ? String(c.minutes) : "<1", c.minutes === 1 ? "minute" : "minutes"],
+    ...(r.kind === "strength" ? [[String(c.sets), "sets"] as [string, string]] : r.cardio ? [[`${r.cardio.effort}/10`, "effort"] as [string, string]] : []),
+    ...(moved > 0 ? [[moved.toLocaleString(), `${units} moved`] as [string, string]] : []),
+    ...(c.calories > 0 ? [[`~${c.calories}`, "calories"] as [string, string]] : []),
+  ];
   return (
-    <main className="app stack-lg" style={{ paddingBottom: 40 }}>
+    <main className="app has-dock stack-lg">
       <Confetti />
-      <header className="celebrate-hero" aria-live="polite">
-        <span className="celebrate-badge" aria-hidden="true">
-          <svg viewBox="0 0 48 48" width="56" height="56">
-            <circle cx="24" cy="24" r="22" fill="var(--accent)" />
-            <path className="celebrate-check" d="M14 25 l7 7 l13 -15" fill="none" stroke="var(--accent-ink)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-            <path className="celebrate-check-px" d={PIXEL_ICONS["check"]} transform="translate(10 10) scale(2.33)" fill="var(--accent-ink)" shapeRendering="crispEdges" />
-          </svg>
-        </span>
-        <p className="eyebrow">{r.name} · session {r.index + 1}</p>
-        <h1 className="title">{c.headline}</h1>
-        <p className="prose">{c.message}</p>
-      </header>
+      <div className="mast"><Logo /></div>
+      <Hero heading={1} className="celebrate-hero" eyebrow={`${r.name} / session ${r.index + 1}`} title={c.headline}>
+        <p className="meta">{c.message}</p>
+      </Hero>
 
-      <section className="celebrate-stats" aria-label="This session">
-        <div className="stat"><b className="num">{c.minutes > 0 ? c.minutes : "<1"}</b><span>{c.minutes === 1 ? "minute" : "minutes"}</span></div>
-        {r.kind === "strength" ? (
-          <div className="stat"><b className="num">{c.sets}</b><span>sets</span></div>
-        ) : r.cardio ? (
-          <div className="stat"><b className="num">{r.cardio.effort}/10</b><span>effort</span></div>
-        ) : null}
-        {c.calories > 0 ? <div className="stat"><b className="num">~{c.calories}</b><span>calories</span></div> : null}
-        {moved > 0 ? <div className="stat"><b className="num">{moved.toLocaleString()}</b><span>{units} moved</span></div> : null}
+      <section className={`card celebrate-stats${stats.length > 3 ? " four" : ""}`} aria-label="This session">
+        {stats.map(([value, label]) => (
+          <div key={label} className="stat"><b className="num">{value}</b><span>{label}</span></div>
+        ))}
       </section>
+      {like && moved > 0 ? <p className="meta celebrate-like">You moved {like} today.</p> : null}
 
-      {/* The next training decision comes first; celebrations follow. */}
-      {changes.length > 0 ? (
-        <section className="card" ref={nextTip}>
-          <h2 className="h3" style={{ marginBottom: 6 }}>Next time</h2>
-          {changes.map((c) => {
-            const { arrow, cls } = marker(c.action);
-            const moved = c.nextExerciseId !== c.exerciseId;
-            return (
-              <div key={c.slot} className={`change ${cls}`}>
-                <span className="arrow" aria-hidden="true">{arrow}</span>
-                <div>
-                  <div style={{ fontWeight: 700 }}>
-                    {moved ? `${nameOf(c.exerciseId)} → ${nameOf(c.nextExerciseId)}` : nameOf(c.exerciseId)}
-                  </div>
-                  <div className="next">{nextText(c, props.units)}</div>
-                  {c.reason ? <div className="why">{c.reason}</div> : null}
-                </div>
+      {c.records.length > 0 ? (
+        <Section title={c.records.length === 1 ? "Personal record" : "Personal records"}>
+          <div className="card list lines">
+            {c.records.map((rec) => (
+              <div key={rec.exerciseId} className="line">
+                <span className="tile-icon"><Icon name="cup" /></span>
+                <span className="grow">
+                  <span className="name">{rec.name}</span>
+                  <span className="sub">
+                    {rec.loadKg !== null ? `${formatLoad(rec.loadKg, findExercise(rec.exerciseId)?.loadType ?? "dumbbell_pair", units)} × ${rec.reps}` : `${rec.reps} reps`} · your best yet
+                  </span>
+                </span>
               </div>
-            );
-          })}
-        </section>
+            ))}
+          </div>
+        </Section>
+      ) : null}
+
+      {changes.length > 0 ? (
+        <Section title="Next time" tipRef={nextTip}>
+          <div className="card list">
+            {changes.map((c) => {
+              const { arrow, cls } = marker(c.action);
+              const moved = c.nextExerciseId !== c.exerciseId;
+              return (
+                <div key={c.slot} className={`change ${cls}`}>
+                  <span className="arrow" aria-hidden="true">{arrow}</span>
+                  <div>
+                    <div style={{ fontWeight: 700 }}>
+                      {moved ? `${nameOf(c.exerciseId)} → ${nameOf(c.nextExerciseId)}` : nameOf(c.exerciseId)}
+                    </div>
+                    <div className="next">{nextText(c, props.units)}</div>
+                    {c.reason ? <div className="why-text">{c.reason}</div> : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Section>
       ) : r.kind === "strength" ? (
         <p className="meta">Nothing logged, so nothing changes for next time.</p>
       ) : (
-        <p className="prose">Cardio logged. Cardio sessions build a little each week, and the next one adjusts to how hard you said this felt.</p>
+        <div className="banner info">
+          <b>Cardio logged</b>
+          Cardio sessions build a little each week, and the next one adjusts to how hard you said this felt.
+        </div>
       )}
 
-      {like && moved > 0 ? <p className="meta celebrate-like">You moved {like} today.</p> : null}
-
       {levels.length > 0 ? (
-        <section className="card stack" style={{ gap: 8 }}>
-          <h2 className="h3">Level up!</h2>
-          {levels.map((l) => (
-            <div key={l.exerciseId} className="lift">
-              <div className="name">{l.name}</div>
-              <span className="level-chip num">Lv {l.level}</span>
-            </div>
-          ))}
-        </section>
-      ) : null}
-
-      {c.records.length > 0 ? (
-        <section className="card stack" style={{ gap: 8 }}>
-          <h2 className="h3">New personal {c.records.length === 1 ? "record" : "records"}</h2>
-          {c.records.map((rec) => (
-            <div key={rec.exerciseId} className="change up">
-              <span className="arrow" aria-hidden="true">▲</span>
-              <div>
-                <div style={{ fontWeight: 700 }}>{rec.name}</div>
-                <div className="next">
-                  {rec.loadKg !== null ? `${formatLoad(rec.loadKg, findExercise(rec.exerciseId)?.loadType ?? "dumbbell_pair", units)} × ${rec.reps}` : `${rec.reps} reps`} · your best yet
-                </div>
+        <Section title="Level up!">
+          <div className="card list">
+            {levels.map((l) => (
+              <div key={l.exerciseId} className="lift">
+                <div className="name">{l.name}</div>
+                <span className="level-chip num">Level {l.level}</span>
               </div>
-            </div>
-          ))}
-        </section>
+            ))}
+          </div>
+        </Section>
       ) : null}
 
-      <section className="card stack" style={{ gap: 12 }}>
-        <div className="spread">
-          <h2 className="h3">This week</h2>
-          {c.streakWeeks > 1 ? <span className="streak num">{c.streakWeeks}-week streak</span> : null}
+      <Section title="This week" action={c.streakWeeks > 1 ? <span className="streak num">{c.streakWeeks}-week streak</span> : undefined}>
+        <div className="card stack">
+          <div className="week-dots" role="img" aria-label={`${c.week.done} of ${c.week.planned} sessions done this week`}>
+            {Array.from({ length: Math.max(c.week.planned, c.week.done) }, (_, i) => (
+              <span key={i} className={i < c.week.done ? "on" : ""} />
+            ))}
+          </div>
+          <p className="meta small num">
+            {c.week.done >= c.week.planned ? `All ${c.week.planned} done this week.` : `${c.week.done} of ${c.week.planned} done this week.`} {c.count} {c.count === 1 ? "workout" : "workouts"} so far.
+          </p>
         </div>
-        <div className="week-dots" role="img" aria-label={`${c.week.done} of ${c.week.planned} sessions done this week`}>
-          {Array.from({ length: Math.max(c.week.planned, c.week.done) }, (_, i) => (
-            <span key={i} className={i < c.week.done ? "on" : ""} />
-          ))}
-        </div>
-        <p className="meta small num">
-          {c.week.done >= c.week.planned ? `All ${c.week.planned} done this week.` : `${c.week.done} of ${c.week.planned} done this week.`} {c.count} {c.count === 1 ? "workout" : "workouts"} so far.
-        </p>
-      </section>
+      </Section>
 
       {earned.length > 0 ? (
-        <section className="card stack new-badges" style={{ gap: 10 }}>
-          <h2 className="h3">{earned.length === 1 ? "New badge!" : `${earned.length} new badges!`}</h2>
+        <Section title={earned.length === 1 ? "New badge!" : `${earned.length} new badges!`} className="new-badges">
           <div className="trophies">
             {earned.map((b) => (
               <div key={b.id} className="trophy">
-                <Medal badge={b} size={56} />
+                <Medal badge={b} size={68} />
                 <span className="trophy-name">{b.name}</span>
                 <span className="meta small" style={{ textAlign: "center" }}>{b.how}</span>
               </div>
             ))}
           </div>
-        </section>
+        </Section>
       ) : null}
 
       <LookUnlocked record={r} history={props.history} core={props.core} />
 
-      <section className="card stack" style={{ gap: 8 }}>
-        <h2 className="h3">Why it matters</h2>
-        <ul className="howto-list">
+      <Section title="Why it matters">
+        <ul className="howto-list card list">
           {c.benefits.map((b) => (
             <li key={b}>{b}</li>
           ))}
         </ul>
-        <p className="meta small">Calories are an estimate from your body weight, time and the kind of session.</p>
-      </section>
+        {c.calories > 0 ? <p className="meta small">Calories are an estimate from your body weight, time and the kind of session.</p> : null}
+      </Section>
 
-      <button type="button" className="btn primary big" onClick={() => dispatch({ type: "dismissFinished" })}>
-        Done
-      </button>
+      <div className="dock">
+        <button type="button" className="btn primary" onClick={() => dispatch({ type: "dismissFinished" })}>
+          Back to Today
+          <Icon name="home" size={19} />
+        </button>
+      </div>
     </main>
   );
 }

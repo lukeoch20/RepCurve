@@ -3,7 +3,7 @@ import { whatRepCurveKnows } from "../model/knows";
 import { plural } from "../model/format";
 import type { Core, SessionRecord } from "../model/types";
 import { useStore } from "../store/useAppStore";
-import { Icon } from "./common";
+import { Icon, LineButton, TopBar } from "./common";
 
 /** Opens the "What RepCurve knows" screen from anywhere in the tabs. */
 const OpenKnows = createContext<() => void>(() => {});
@@ -18,14 +18,7 @@ export function KnowsLink(props: { card?: boolean }): React.ReactElement {
       <Icon name="chevronRight" size={18} />
     </button>
   );
-  if (!props.card) return button;
-  return (
-    <section className="card stack">
-      <h2 className="h3">What RepCurve has learned</h2>
-      <p className="meta small">Your working weights, what hurt, what you swapped out and how much you do each week. Fix anything that's wrong.</p>
-      {button}
-    </section>
-  );
+  return props.card ? <LineButton icon="user" name="What RepCurve knows about you" sub="Working weights, pain and swaps, to check or fix" onClick={open} /> : button;
 }
 
 export function Knows(props: { core: Core; history: SessionRecord[]; onClose: () => void }): React.ReactElement {
@@ -52,18 +45,16 @@ export function Knows(props: { core: Core; history: SessionRecord[]; onClose: ()
   return (
     <div className="stack-lg">
       <header className="stack" style={{ gap: 6 }}>
-        <button type="button" className="link-btn" onClick={props.onClose}>
-          <Icon name="chevronLeft" size={14} /> Back
-        </button>
-        <p className="eyebrow">Your profile</p>
+        <TopBar label="Profile" onBack={props.onClose} />
         <h1 className="title">What RepCurve knows</h1>
         <p className="meta">All of it comes from what you've logged, and it shapes every session. If something's wrong, fix it here.</p>
       </header>
 
       {msg ? <div className="banner good" role="status">{msg}</div> : null}
 
-      <section className="card stack" aria-labelledby="knows-level">
-        <h2 className="h3" id="knows-level">Your level</h2>
+      <section className="section" aria-labelledby="knows-level">
+        <div className="section-head"><h2 className="h2" id="knows-level">Your level</h2></div>
+        <div className="card stack">
         <p>
           Started as: <b>{k.level.started}</b>.<br />
           Weekly volume set for: <b>{k.level.volume}</b>, {k.level.target[0]}–{k.level.target[1]} hard sets per muscle.
@@ -73,10 +64,12 @@ export function Knows(props: { core: Core; history: SessionRecord[]; onClose: ()
             ? `Steps up to ${k.level.next.level} after ${plural(k.level.next.sessions, "more strength session")}.`
             : "This is the top step for where you started."}
         </p>
+        </div>
       </section>
 
-      <section className="card" aria-labelledby="knows-sets">
-        <h2 className="h3" id="knows-sets" style={{ marginBottom: 6 }}>Sets each week</h2>
+      <section className="section" aria-labelledby="knows-sets">
+        <div className="section-head"><h2 className="h2" id="knows-sets">Sets each week</h2></div>
+        <div className="card stack">
         <p className="meta small">Hard sets per muscle in a week of your plan now. A muscle that helps out counts half.</p>
         {k.weeklySets.map((m) => (
           <div key={m.muscle} className="lift">
@@ -84,10 +77,12 @@ export function Knows(props: { core: Core; history: SessionRecord[]; onClose: ()
             <span className="num">{m.sets}</span>
           </div>
         ))}
+        </div>
       </section>
 
-      <section className="card stack" aria-labelledby="knows-pain">
-        <h2 className="h3" id="knows-pain">Pain</h2>
+      <section className="section" aria-labelledby="knows-pain">
+        <div className="section-head"><h2 className="h2" id="knows-pain">Pain</h2></div>
+        <div className="card stack">
         {k.cautions.length === 0 ? <p className="meta">Nothing flagged right now.</p> : null}
         {k.cautions.map((c) => (
           <div key={c.area} className="stack" style={{ gap: 4 }}>
@@ -108,10 +103,12 @@ export function Knows(props: { core: Core; history: SessionRecord[]; onClose: ()
             </button>
           </div>
         ))}
+        </div>
       </section>
 
-      <section className="card stack" aria-labelledby="knows-swaps">
-        <h2 className="h3" id="knows-swaps">Exercises you swapped out</h2>
+      <section className="section" aria-labelledby="knows-swaps">
+        <div className="section-head"><h2 className="h2" id="knows-swaps">Exercises you swapped out</h2></div>
+        <div className="card stack">
         {k.swaps.length === 0 ? <p className="meta">Nothing to remember yet. When you swap an exercise and say why, it shows here.</p> : null}
         {k.swaps.map((s) => (
           <div key={s.exerciseId} className="stack" style={{ gap: 4 }}>
@@ -131,11 +128,13 @@ export function Knows(props: { core: Core; history: SessionRecord[]; onClose: ()
             </button>
           </div>
         ))}
+        </div>
       </section>
 
       {k.soreness.length > 0 ? (
-        <section className="card" aria-labelledby="knows-sore">
-          <h2 className="h3" id="knows-sore" style={{ marginBottom: 6 }}>Soreness</h2>
+        <section className="section" aria-labelledby="knows-sore">
+          <div className="section-head"><h2 className="h2" id="knows-sore">Soreness</h2></div>
+          <div className="card stack">
           <p className="meta small">From the "Still sore?" check-ins. Very sore means one set fewer that day, at the same weight.</p>
           {k.soreness.map((s) => (
             <div key={s.group} className="lift">
@@ -145,11 +144,13 @@ export function Knows(props: { core: Core; history: SessionRecord[]; onClose: ()
               </div>
             </div>
           ))}
-        </section>
+          </div>
+      </section>
       ) : null}
 
-      <section className="card" aria-labelledby="knows-weights">
-        <h2 className="h3" id="knows-weights" style={{ marginBottom: 6 }}>Working weights</h2>
+      <section className="section" aria-labelledby="knows-weights">
+        <div className="section-head"><h2 className="h2" id="knows-weights">Working weights</h2></div>
+        <div className="card stack">
         {k.weights.length === 0 ? <p className="meta">Finish a session and your weights show here.</p> : (
           <p className="meta small">What each exercise starts at next time. If one's way off, re-test it: next time its first set is a test set that sets it again.</p>
         )}
@@ -175,6 +176,7 @@ export function Knows(props: { core: Core; history: SessionRecord[]; onClose: ()
             ) : null}
           </div>
         ))}
+        </div>
       </section>
     </div>
   );

@@ -25,16 +25,16 @@ for (const [name, css] of [
     await page.setViewportSize({ width: 375, height: 667 });
     await onboard(page, "/", undefined, "A little");
     await page.addStyleTag({ content: css });
-    await page.getByRole("button", { name: "Start session" }).click();
-    await expect(page.locator(".editor .stepper").first()).toBeVisible();
+    await page.getByRole("button", { name: "Start workout" }).click();
+    await expect(page.locator(".stepper").first()).toBeVisible();
     expect(await overlaps(page)).toEqual([]);
 
-    await page.getByRole("button", { name: "Done · set 1" }).first().click();
-    const dock = page.locator(".dock-inner");
+    await page.getByRole("button", { name: "Log set 1" }).first().click();
+    const dock = page.locator(".timer");
     await expect(dock).toBeVisible();
     expect(await overlaps(page)).toEqual([]);
     // Each timer button keeps its label on one line, inside the button, and all three share a row.
-    const buttons = await dock.locator(".dock-actions button").evaluateAll((bs) => bs.map((b) => ({ top: Math.round(b.getBoundingClientRect().top), h: b.getBoundingClientRect().height, over: b.scrollWidth - b.clientWidth })));
+    const buttons = await dock.locator(".timer-actions button").evaluateAll((bs) => bs.map((b) => ({ top: Math.round(b.getBoundingClientRect().top), h: b.getBoundingClientRect().height, over: b.scrollWidth - b.clientWidth })));
     expect(new Set(buttons.map((b) => b.top)).size).toBe(1);
     for (const b of buttons) {
       expect(b.h).toBeLessThan(50);

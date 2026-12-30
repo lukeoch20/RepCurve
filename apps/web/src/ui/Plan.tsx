@@ -4,12 +4,12 @@ import { loadUnitsFor } from "@repcurve/shared";
 import { plural } from "../model/format";
 import { contextFor, currentProgram, weekSessions } from "../model/plan";
 import type { Core, SessionRecord } from "../model/types";
-import { Icon } from "./common";
+import { Hero, LineButton, Section, TopBar } from "./common";
 import { ExerciseLibrary } from "./ExerciseInfo";
 import { MobilitySection } from "./Mobility";
 import { PlanExplanation } from "./PlanExplanation";
 import { useTip } from "./tips";
-import { SessionRow, WeekStrip } from "./Week";
+import { SessionRow } from "./Week";
 
 const MUSCLE_NAMES: Record<string, string> = {
   quads: "Quads", glutes: "Glutes", hamstrings: "Hamstrings", chest: "Chest", shoulders: "Shoulders",
@@ -37,74 +37,83 @@ export function Plan(props: { core: Core; history: SessionRecord[] }): React.Rea
   const { week, sessions } = useMemo(() => weekSessions(core, history, Date.now()), [core, history]);
   const units = loadUnitsFor(core.profile, core.equipment);
   const adjusted = adjustmentSummary(history);
+  const [volume, setVolume] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const available = useMemo(() => new Set(contextFor(core).pool.exercises.map((e) => e.id)), [core]);
   const weekTip = useTip("plan.week");
   const [lo, hi] = program.volumeTarget;
   const max = Math.max(hi + 4, ...MUSCLES.map((m) => program.weeklyVolume[m]));
+  const over = sessions.filter((s) => s.status === "done" || s.status === "skipped").length;
+  const go = (v: boolean) => {
+    setVolume(v);
+    window.scrollTo(0, 0);
+  };
+
+  if (volume) {
+    return (
+      <div className="stack-lg">
+        <TopBar label="Plan" onBack={() => go(false)} />
+        <h1 className="title">Your training mix</h1>
+        <PlanExplanation lines={program.explanation} />
+        <Section title="Weekly hard sets">
+          <div className="card muscles">
+            {MUSCLES.filter((m) => program.weeklyVolume[m] > 0).map((m) => {
+              const v = program.weeklyVolume[m];
+              return (
+                <div className="muscle" key={m}>
+                  <span>{MUSCLE_NAMES[m]}</span>
+                  <span className="bar" role="img" aria-label={`${MUSCLE_NAMES[m]}: ${v} sets`}>
+                    <span className="band" style={{ left: `${(lo / max) * 100}%`, width: `${((hi - lo) / max) * 100}%` }} />
+                    <i style={{ width: `${(v / max) * 100}%` }} />
+                  </span>
+                  <span className="v">{Number.isInteger(v) ? v : v.toFixed(1)}</span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="meta small">The shaded band is the useful range for your level ({lo}–{hi}). Secondary muscles count as half a set.</p>
+          <p className="meta small">
+            Plan numbers come from training research: weekly hard sets drive muscle growth with diminishing returns, sets taken close to failure count most, and short sessions work when the weekly total is there.
+          </p>
+        </Section>
+      </div>
+    );
+  }
+
   return (
     <div className="stack-lg">
-      <header className="stack" style={{ gap: 6 }}>
-        <h1 className="title">Your plan</h1>
-        <p className="meta">
-          Built for your goals, equipment and schedule: {core.profile.daysPerWeek} × {core.profile.minutesPerSession} minutes a week.
-        </p>
+      <header className="stack">
+        <p className="eyebrow accent">Training plan</p>
+        <h1 className="title">Your week</h1>
       </header>
 
-      <section className="card stack" style={{ gap: 14 }}>
-        <span className="eyebrow">Week {week}</span>
-        <WeekStrip slots={sessions} />
-      </section>
+      <Hero compact art="flag" eyebrow={`Week ${week}`} title={`${over} of ${sessions.length} done`}>
+        <div className="ticks" aria-hidden="true">
+          {sessions.map((s) => <i key={s.index} className={s.status === "done" ? "on" : ""} />)}
+        </div>
+        <p className="meta">{core.profile.daysPerWeek} days × {core.profile.minutesPerSession} minutes</p>
+      </Hero>
 
-      <section className="session-list" aria-label={`Week ${week} sessions`} ref={weekTip}>
-        {sessions.map((s, i) => (
-          <SessionRow key={s.index} session={s} position={i} units={units} />
-        ))}
-      </section>
+      <Section title="Schedule">
+        <section className="card list lines" aria-label={`Week ${week} sessions`} ref={weekTip}>
+          {sessions.map((s) => (
+            <SessionRow key={s.index} session={s} units={units} />
+          ))}
+        </section>
+      </Section>
+
+      <div className="card list">
+        <LineButton icon="progress" name="Training volume" sub="Sets per muscle and how the plan works" onClick={() => go(true)} />
+        <LineButton icon="book" name="Exercise library" sub="Filter by gear or muscle" onClick={() => setLibraryOpen(true)} />
+      </div>
+
+      <div className="banner info">
+        <b>{adjusted.title}</b>
+        {adjusted.detail}
+      </div>
 
       <MobilitySection core={core} history={history} />
-
-      <section className="card tint" style={{ display: "grid", gridTemplateColumns: "36px 1fr", gap: 12, alignItems: "start" }}>
-        <span className="glyph" style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--card)" }} aria-hidden="true">
-          <Icon name="trendUp" size={18} />
-        </span>
-        <div>
-          <b style={{ color: "var(--accent)", fontWeight: 600 }}>{adjusted.title}</b>
-          <p className="meta small" style={{ marginTop: 2 }}>{adjusted.detail}</p>
-        </div>
-      </section>
-
-      <section className="card stack">
-        <h2 className="h3">Why your plan looks like this</h2>
-        <PlanExplanation lines={program.explanation} />
-      </section>
-
-      <section className="card stack">
-        <h2 className="h3">Hard sets per muscle, per week</h2>
-        <p className="meta small">The shaded band is the useful range for your level ({lo}–{hi}). Secondary muscles count as half a set.</p>
-        <div className="muscles">
-          {MUSCLES.filter((m) => program.weeklyVolume[m] > 0).map((m) => {
-            const v = program.weeklyVolume[m];
-            return (
-              <div className="muscle" key={m}>
-                <span>{MUSCLE_NAMES[m]}</span>
-                <span className="bar" role="img" aria-label={`${MUSCLE_NAMES[m]}: ${v} sets`}>
-                  <span className="band" style={{ left: `${(lo / max) * 100}%`, width: `${((hi - lo) / max) * 100}%` }} />
-                  <i style={{ width: `${(v / max) * 100}%` }} />
-                </span>
-                <span className="v">{Number.isInteger(v) ? v : v.toFixed(1)}</span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-      <button type="button" className="btn" onClick={() => setLibraryOpen(true)}>
-        Browse all exercises
-      </button>
       {libraryOpen ? <ExerciseLibrary available={available} onClose={() => setLibraryOpen(false)} /> : null}
-      <p className="meta small">
-        Plan numbers come from training research: weekly hard sets drive muscle growth with diminishing returns, sets taken close to failure count most, and short sessions work when the weekly total is there.
-      </p>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, openSettings, allSets } from "./helpers";
 
 /** As if every exercise done so far had enough good sessions, a month back, to be ready for a test set. */
 async function readyToTest(page: Page) {
@@ -37,29 +37,29 @@ async function readyToTest(page: Page) {
 async function finish(page: Page) {
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: "Back to Today" }).click();
 }
 
 test("What RepCurve knows: what hurt, what was swapped and working weights, each with a fix", async ({ page }) => {
   await onboard(page);
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
 
   // Swap the first exercise out for good, then flag the next one as hurting the knee.
   await page.getByRole("button", { name: "Swap" }).first().click();
-  const sheet = page.getByRole("dialog", { name: /^Swap / });
-  const swappedOut = (await sheet.getByRole("heading").textContent())!.replace(/^Swap /, "");
+  const sheet = page.getByRole("dialog", { name: "Swap exercise" });
+  const swappedOut = (await sheet.getByText(/^Replacing /).textContent())!.replace(/^Replacing /, "");
   await sheet.getByRole("group", { name: "Why swap" }).getByRole("button", { name: "Don't like it" }).click();
-  await sheet.locator(".choice button").first().click();
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  await sheet.locator(".swap-list .line").first().click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
   await page.getByRole("button", { name: "It hurt" }).first().click();
   await page.getByRole("group", { name: "Where it hurt" }).getByRole("button", { name: "Knee" }).click();
-  await page.getByRole("button", { name: "Carry on" }).click();
+  await page.getByRole("button", { name: "Continue without this exercise" }).click();
   // The rest go fine.
-  while (await page.getByRole("button", { name: "Done · set 1" }).count()) await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  while (await page.getByRole("button", { name: /^Log set \d+$/ }).count()) await page.getByRole("button", { name: /^Log set \d+$/ }).click();
   await finish(page);
 
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("button", { name: "What RepCurve knows about you" }).click();
+  await openSettings(page, "Profile & equipment");
+  await page.getByRole("button", { name: /^What RepCurve knows about you/ }).click();
   await expect(page.getByRole("heading", { name: "What RepCurve knows" })).toBeVisible();
   await expect(page.getByText(/Started as: Beginner/)).toBeVisible();
   await expect(page.getByRole("region", { name: "Sets each week" })).toContainText("Quads");
@@ -82,7 +82,8 @@ test("What RepCurve knows: what hurt, what was swapped and working weights, each
   const weights = page.getByRole("region", { name: "Working weights" });
   await expect(weights.getByRole("button", { name: /^Re-test / })).toHaveCount(0);
   await readyToTest(page);
-  await page.getByRole("button", { name: "What RepCurve knows about you" }).click();
+  await openSettings(page, "Profile & equipment");
+  await page.getByRole("button", { name: /^What RepCurve knows about you/ }).click();
   const retest = weights.getByRole("button", { name: /^Re-test / }).first();
   const name = (await retest.getAttribute("aria-label"))!.replace(/^Re-test /, "");
   await retest.click();
@@ -92,18 +93,19 @@ test("What RepCurve knows: what hurt, what was swapped and working weights, each
 
   // The corrections are saved: they're still there after a reload.
   await page.reload();
-  await page.getByRole("button", { name: "What RepCurve knows about you" }).click();
+  await openSettings(page, "Profile & equipment");
+  await page.getByRole("button", { name: /^What RepCurve knows about you/ }).click();
   await expect(page.getByRole("region", { name: "Pain" })).toContainText("Nothing flagged right now.");
   await expect(page.getByRole("region", { name: "Working weights" })).toContainText("Re-testing on your next full session");
 
   // Back, and in from Progress too.
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByRole("heading", { name: "Make it yours" })).toBeVisible();
-  await page.getByRole("button", { name: "Progress" }).click();
-  await page.getByRole("button", { name: "What RepCurve knows about you" }).click();
+  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
+  await page.getByRole("button", { name: /^What RepCurve knows about you/ }).click();
   await expect(page.getByRole("heading", { name: "What RepCurve knows" })).toBeVisible();
-  await page.getByRole("button", { name: "Today" }).click();
-  await expect(page.getByRole("button", { name: "Start session" })).toBeVisible();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Start workout" })).toBeVisible();
 });
 
 test("Still sore: asked before a session that works the same muscles, and very sore means a set fewer", async ({ page }) => {
@@ -112,10 +114,10 @@ test("Still sore: asked before a session that works the same muscles, and very s
   await onboard(page, "/", "Push / Pull", "A little");
   // No session yet: nothing to ask.
   await expect(page.getByRole("heading", { name: /Still sore/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
   // Push day: a set of push-ups and a set of goblet squats (quads and glutes).
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
   await finish(page);
 
   // Pull day's deadlift works the glutes again. Nothing is asked straight after the session...
@@ -123,8 +125,8 @@ test("Still sore: asked before a session that works the same muscles, and very s
   await expect(page.getByRole("heading", { name: /Still sore/ })).toHaveCount(0);
   // ...but the next morning it is.
   await page.clock.fastForward("24:00:00");
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("button", { name: "Today" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
   const check = page.getByRole("region", { name: "Still sore from yesterday's session?" });
   await expect(check).toContainText("Today works your glutes again.");
   const lineup = page.locator(".lineup");
@@ -144,17 +146,19 @@ test("Still sore: asked before a session that works the same muscles, and very s
   await expect(curl).toContainText(curlSets);
 
   // The answer is kept (asked once), and the session starts with it.
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("button", { name: "Today" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(page.getByRole("region", { name: /Still sore/ }).getByRole("button", { name: "Very" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await allSets(page);
   await expect(page.locator("article.block", { hasText: "Romanian deadlift" }).locator(".block-target").first()).toContainText("2 sets");
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  await page.getByRole("button", { name: "Back to current set" }).last().click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
   await finish(page);
 
   // The profile learned it.
-  await page.getByRole("button", { name: "Progress" }).click();
-  await page.getByRole("button", { name: "What RepCurve knows about you" }).click();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
+  await page.getByRole("button", { name: /^What RepCurve knows about you/ }).click();
   await expect(page.getByRole("region", { name: "Soreness" })).toContainText("Glutes");
   await expect(page.getByRole("region", { name: "Soreness" })).toContainText("Last time: very sore");
 });

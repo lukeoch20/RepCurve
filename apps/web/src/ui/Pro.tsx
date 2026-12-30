@@ -4,7 +4,7 @@
  * while SUBSCRIPTION_ENABLED is false (the free launch) it doesn't show in the app either.
  */
 import React, { useEffect, useState } from "react";
-import { CurveMark, Sheet } from "./common";
+import { Buddy, Sheet } from "./common";
 import { BackupButton } from "./Backup";
 import { storeKit, type StoreProduct, type StoreStatus } from "../platform/native";
 import { IS_NATIVE } from "../platform/runtime";
@@ -133,7 +133,7 @@ export function Paywall(props: { onClose: () => void; reason?: "start" | "settin
   return (
     <Sheet title="RepCurve Pro" onClose={props.onClose}>
       <div className="stack" style={{ alignItems: "flex-start" }}>
-        <CurveMark size={40} />
+        <Buddy size={72} />
         <h2 className="h2">{props.reason === "start" ? "Your plan is ready" : "Train with RepCurve Pro"}</h2>
         <ul className="howto-list">
           <li>A plan built around your body, goal, time and equipment, that adjusts every session.</li>
@@ -172,8 +172,7 @@ export function ProSettings(): React.ReactElement | null {
     if (!r.shown) setMsg("Open Settings → your name → Subscriptions to manage RepCurve Pro.");
   };
   return (
-    <section className="card stack jump-target" id="set-pro">
-      <h2 className="h3">Subscription</h2>
+    <section className="card stack" id="set-pro">
       <p className="prose">{statusWords(status, Date.now())}</p>
       {status?.active ? (
         <button type="button" className="btn" onClick={() => void manage()}>Manage subscription</button>

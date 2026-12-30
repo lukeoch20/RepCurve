@@ -13,13 +13,13 @@ import { ReminderPrompt } from "./Reminders";
 import { canSuggestInstall, isIOS } from "../platform/install";
 import { unlockAudio } from "../platform/device";
 import { useStore } from "../store/useAppStore";
-import { Icon, Seg, Stepper } from "./common";
+import { Art, ChipGrid, Hero, Icon, Logo, Section, Seg, Sheet } from "./common";
 import { placesOf } from "../model/equipment";
-import { CardioLineup, Lineup } from "./Lineup";
+import { CardioLineup, EffortRuler, Lineup } from "./Lineup";
 import { useTip } from "./tips";
 import { ChallengeCard } from "./Trophies";
 import { badges, monthChallenge, RETURN_GAP_DAYS } from "../model/gamify";
-import { SessionGlyph, WeekStrip } from "./Week";
+import { WeekStrip } from "./Week";
 import { asksAway, asksHealth, healthPending, holdReason } from "../model/health";
 import { AwayQuestion, HealthQuestions, OnHold } from "./HealthGate";
 import { SoreCheckCard } from "./SoreCheck";
@@ -31,6 +31,7 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
   const { core, history } = props;
   const { dispatch, storage } = useStore();
   const [minutes, setMinutes] = useState<number | null>(null);
+  const [timeOpen, setTimeOpen] = useState(false);
   const [skipAsk, setSkipAsk] = useState(false);
   // Set when Regenerate found nothing else that fits, so the button can say so instead of doing nothing.
   const [noOther, setNoOther] = useState(false);
@@ -42,12 +43,6 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
   const usual = core.profile.minutesPerSession;
   const choices = useMemo(() => timeChoices(core, history, hour * 3_600_000), [core, history, hour]);
   const chosen = minutes ?? usual;
-  let at = 0;
-  choices.forEach((m, i) => {
-    if (m <= chosen) at = i;
-  });
-  const less = choices[at - 1];
-  const more = choices[at + 1];
   const setTime = (m: number) => setMinutes(m === usual ? null : m);
   const welcomeTip = useTip("today.welcome");
   const weekTip = useTip("today.week");
@@ -80,20 +75,47 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
 
   return (
     <div className="stack-lg">
-      <header className="page-head" ref={welcomeTip}>
-        <div className="stack" style={{ gap: 6 }}>
-          <p className="eyebrow">
-            Week {week} · session {core.nextIndex + 1}
-          </p>
-          <h1 className="title" ref={splitTip}>{plan.name}</h1>
-          <p className="meta num">
-            {plan.kind === "strength"
-              ? `about ${Math.round(plan.estimatedMinutes)} min · ${plural(exerciseCount(plan), "exercise")}${plan.finisher ? " incl. core finisher" : ""}`
-              : `${plan.cardio?.totalMinutes ?? plan.budgetMinutes} min · ${cardioLabel(plan.cardio).toLowerCase()}`}
-          </p>
-        </div>
-        <SessionGlyph plan={plan} />
-      </header>
+      <div className="mast" ref={welcomeTip}>
+        <Logo />
+        <span className="link"><Icon name="plan" size={19} /> Week {week}</span>
+      </div>
+
+      <Hero
+        heading={1}
+        eyebrow={`Session ${core.nextIndex + 1}${core.locations ? ` · ${core.locations.at === "gym" ? "Gym" : "Home"}` : ""}`}
+        title={<span ref={splitTip}>{plan.name}</span>}
+        {...(plan.kind === "cardio" ? { art: "shoe" as const } : {})}
+        below={
+          gate ? null : (
+            <div className="hero-actions">
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => {
+                  unlockAudio();
+                  // App Store app: ask once for notifications, so a rest can call you back to a locked phone.
+                  if (IS_NATIVE) void notificationsAllowed(true);
+                  dispatch({ type: "start", now: Date.now(), minutes });
+                }}
+              >
+                Start workout
+                <Icon name="play" size={19} />
+              </button>
+              <button type="button" className="btn adjust" ref={timeTip} aria-label={`Today's time: ${chosen} min`} onClick={() => setTimeOpen(true)}>
+                <Icon name="clock" size={19} />
+                {chosen} min
+              </button>
+            </div>
+          )
+        }
+      >
+        <p className="meta num">
+          {plan.kind === "strength"
+            ? `about ${Math.round(plan.estimatedMinutes)} min · ${plural(exerciseCount(plan), "exercise")}`
+            : `${plan.cardio?.totalMinutes ?? plan.budgetMinutes} min · ${cardioLabel(plan.cardio).toLowerCase()}`}
+        </p>
+      </Hero>
+      {timeOpen ? <TimeSheet core={core} history={history} now={hour * 3_600_000} choices={choices} chosen={chosen} usual={usual} onPick={setTime} onClose={() => setTimeOpen(false)} /> : null}
 
       {placesOf(core).length === 2 && core.locations ? (
         <div className="field">
@@ -155,13 +177,20 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
 
       {!gate && plan.kind === "strength" ? <SoreCheckCard core={core} history={history} plan={plan} now={now} /> : null}
 
-      <section className="card stack" style={{ gap: 14 }}>
-        <div className="spread">
-          <span className="eyebrow accent">Today</span>
-          {plan.kind === "strength" ? (
+      {plan.kind === "cardio" && plan.cardio ? (
+        <section className="card stack" aria-label="Effort">
+          <span className="eyebrow">Effort by interval</span>
+          <EffortRuler segments={plan.cardio.segments} />
+        </section>
+      ) : null}
+
+      <Section
+        title={plan.kind === "strength" ? "The lineup" : `${plan.cardio?.totalMinutes ?? plan.budgetMinutes}-minute plan`}
+        action={
+          plan.kind === "strength" ? (
             <button
               type="button"
-              className="btn small"
+              className="link"
               onClick={() => {
                 const now = Date.now();
                 if (regenerateToday(core, history, now, minutes)) {
@@ -170,11 +199,12 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
                 } else setNoOther(true);
               }}
             >
-              <Icon name="refresh" size={16} />
+              <Icon name="refresh" size={18} />
               Regenerate
             </button>
-          ) : null}
-        </div>
+          ) : undefined
+        }
+      >
         {noOther ? <p className="meta small" role="status">Nothing else fits your equipment for today's session, so it stays as it is.</p> : null}
         {plan.kind === "strength" && isRegenerated(core) ? (
           <p className="meta small" role="status">
@@ -182,60 +212,25 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
             <button type="button" className="link-btn" onClick={() => { setNoOther(false); dispatch({ type: "originalToday" }); }}>Back to the original</button>
           </p>
         ) : null}
-        {plan.kind === "strength" ? <Lineup plan={plan} units={loadUnitsFor(core.profile, core.equipment)} tips /> : <CardioLineup plan={plan} />}
-      </section>
-
-      {gate ? null : (
-        <div className="stack">
-          <button
-            type="button"
-            className="btn primary big"
-            onClick={() => {
-              unlockAudio();
-              // App Store app: ask once for notifications, so a rest can call you back to a locked phone.
-              if (IS_NATIVE) void notificationsAllowed(true);
-              dispatch({ type: "start", now: Date.now(), minutes });
-            }}
-          >
-            Start session
-            <Icon name="arrowRight" size={20} />
-          </button>
-          <div className="time-adjust" ref={timeTip}>
-            <div className="stack" style={{ gap: 2 }}>
-              <span className="label">Adjust time</span>
-              {minutes !== null ? (
-                <button type="button" className="link-btn" onClick={() => setMinutes(null)}>Back to usual ({usual} min)</button>
-              ) : (
-                <span className="meta small">Your usual length</span>
-              )}
-            </div>
-            <Stepper
-              label="Time"
-              value={String(chosen)}
-              unit="min"
-              onDec={() => less !== undefined && setTime(less)}
-              onInc={() => more !== undefined && setTime(more)}
-              decDisabled={less === undefined}
-              incDisabled={more === undefined}
-            />
-          </div>
-          {more === undefined && chosen < 60 ? <p className="meta small" style={{ textAlign: "center" }}>That's everything today's session can add.</p> : null}
-          {skipAsk ? (
-            <div className="banner adjust">
-              <b>Skip this session?</b>
-              It's marked as skipped and the next one comes up. Your weights don't change.
-              <div className="row" style={{ marginTop: 10 }}>
-                <button type="button" className="btn" onClick={() => setSkipAsk(false)}>Keep it</button>
-                <button type="button" className="btn danger" onClick={() => { setSkipAsk(false); dispatch({ type: "skip", now: Date.now() }); }}>Skip it</button>
-              </div>
-            </div>
-          ) : (
-            <button type="button" className="btn ghost" style={{ alignSelf: "center" }} onClick={() => setSkipAsk(true)}>
-              Skip this one
-            </button>
-          )}
+        <div className="card list">
+          {plan.kind === "strength" ? <Lineup plan={plan} units={loadUnitsFor(core.profile, core.equipment)} tips /> : <CardioLineup plan={plan} />}
         </div>
-      )}
+        {gate ? null : skipAsk ? (
+          <div className="banner adjust">
+            <b>Skip this session?</b>
+            It's marked as skipped and the next one comes up. Your weights don't change.
+            <div className="row" style={{ marginTop: 10 }}>
+              <button type="button" className="btn" onClick={() => setSkipAsk(false)}>Keep it</button>
+              <button type="button" className="btn danger" onClick={() => { setSkipAsk(false); dispatch({ type: "skip", now: Date.now() }); }}>Skip it</button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="link" style={{ alignSelf: "center" }} onClick={() => setSkipAsk(true)}>
+            <Icon name="next" size={18} />
+            Skip this one
+          </button>
+        )}
+      </Section>
 
       {remindInstall ? (
         <div className="banner adjust">
@@ -264,14 +259,12 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
         <div className="banner info"><b>Benchmark session</b>One or more exercises start with a test set: as many good reps as you can, stopping with about two left. It sets your working weight for next time.</div>
       ) : null}
 
-      <section className="card stack" style={{ gap: 14 }} ref={weekTip}>
-        <div className="spread">
-          <span className="eyebrow">This week</span>
-          {streak > 1 ? <span className="meta small num">{streak}-week streak</span> : null}
+      <Section title="This week" tipRef={weekTip} action={streak > 1 ? <span className="streak num">{streak}-week streak</span> : undefined}>
+        <div className="card stack" style={{ gap: 14 }}>
+          <WeekStrip slots={slots} />
+          {history.some((r) => !r.skipped) ? <ChallengeCard challenge={monthChallenge(history, core, now)} compact /> : null}
         </div>
-        <WeekStrip slots={slots} />
-        {history.some((r) => !r.skipped) ? <ChallengeCard challenge={monthChallenge(history, core, now)} compact /> : null}
-      </section>
+      </Section>
 
       {history.some((r) => !r.skipped) ? <ReminderPrompt core={core} /> : null}
       {gate ? null : <MobilityToday
@@ -283,7 +276,7 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
       />}
 
       {last ? (
-        <section className="card flat">
+        <section className="card">
           <p className="eyebrow">Last time · {dayLabel(last.finishedAt, now)}</p>
           <p className="h3" style={{ marginTop: 6 }}>{last.name}</p>
           <p className="meta num">
@@ -292,5 +285,37 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
         </section>
       ) : null}
     </div>
+  );
+}
+
+/** Today's length only: the lengths that change the session, with what each one gives. */
+function TimeSheet(props: { core: Core; history: SessionRecord[]; now: number; choices: number[]; chosen: number; usual: number; onPick: (m: number) => void; onClose: () => void }): React.ReactElement {
+  const { core, history, now, choices, usual } = props;
+  // The usual length can sit between two that change anything: it plays as the one below it.
+  const options = choices.includes(props.chosen) ? choices : [...choices, props.chosen].sort((a, b) => a - b);
+  const [pick, setPick] = useState(props.chosen);
+  const plan = useMemo(() => todayPlan(core, history, now, pick === usual ? null : pick), [core, history, now, pick, usual]);
+  return (
+    <Sheet title="Today's time" onClose={props.onClose}>
+      <div className="tip-row">
+        <Art name="stopwatch" />
+        <div className="stack" style={{ gap: 4 }}>
+          <h3 className="h3">Today only</h3>
+          <p className="meta">Pick the minutes you have. Your usual {usual} minutes stay as they are.</p>
+        </div>
+      </div>
+      <ChipGrid label="Time" cols={5} value={pick} options={options.map((m) => ({ value: m, label: String(m) }))} onChange={setPick} />
+      <div className="banner info" role="status">
+        <b>{pick === usual ? "Your usual length" : pick < usual ? "A shorter session" : "A longer session"}</b>
+        {plan.kind === "strength" ? `About ${Math.round(plan.estimatedMinutes)} minutes for ${plural(exerciseCount(plan), "exercise")}.` : `${plan.cardio?.totalMinutes ?? plan.budgetMinutes} minutes of ${cardioLabel(plan.cardio).toLowerCase()}.`}
+        {pick === options[options.length - 1] && pick < 60 ? " That's everything today's session can add." : ""}
+      </div>
+      <div className="dock">
+        <button type="button" className="btn primary" onClick={() => { props.onPick(pick); props.onClose(); }}>
+          Update workout
+          <Icon name="check" size={19} />
+        </button>
+      </div>
+    </Sheet>
   );
 }
