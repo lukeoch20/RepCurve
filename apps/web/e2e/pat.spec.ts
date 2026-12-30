@@ -66,7 +66,7 @@ test("the pat on the back can be turned off in Settings, for this device", async
   await onboard(page);
   await patsOn(page);
   await openSettings(page, "Workout preferences");
-  const toggle = page.getByRole("switch", { name: /Pat on the back after each exercise/ });
+  const toggle = page.getByRole("switch", { name: /Workout cheers/ });
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
   await page.getByRole("button", { name: "Today", exact: true }).click();
@@ -76,24 +76,6 @@ test("the pat on the back can be turned off in Settings, for this device", async
   for (let i = 0; i < 4; i++) await logSet(page);
   await expect(page.getByText(/^\d+ of \d+ sets$/)).not.toHaveText(before!);
   await expect(pat(page)).toHaveCount(0);
-});
-
-test("a tip waits until the pat on the back has closed", async ({ page }) => {
-  await onboard(page);
-  await patsOn(page);
-  await page.getByRole("button", { name: "Start workout" }).click();
-  // Tips on, those for the workout screen itself already seen: the one about switching is due as the first exercise is done.
-  await page.evaluate(() => localStorage.setItem("repcurve.tips", JSON.stringify({ off: false, seen: ["run.warmup", "run.set", "run.done"] })));
-  await page.reload();
-  await logSet(page);
-  const cheer = page.locator(".pat");
-  await expect(cheer).toBeVisible();
-  // Tips look for a place every 0.4 s.
-  await page.waitForTimeout(1_200);
-  await expect(cheer).toBeVisible();
-  await expect(page.locator(".tip-layer")).toHaveCount(0);
-  await cheer.getByRole("button", { name: "Keep going" }).click();
-  await expect(page.locator(".tip-layer")).toContainText("Switch to the other exercise");
 });
 
 test("about one set in four gets something extra between sets", async ({ page }) => {

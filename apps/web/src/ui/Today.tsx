@@ -5,7 +5,7 @@ import { mobilityMinutes } from "@repcurve/engine";
 import { loadUnitsFor } from "@repcurve/shared";
 import { ACTIVITY_NAME, cardioLabel, dayLabel, easeBackText, plural } from "../model/format";
 import { blockStatus, routinePlan, trainedFamilies } from "../model/mobility";
-import { contextFor, exerciseCount, isRegenerated, regenerateToday, timeChoices, todayPlan, weekSlots, weekStreak } from "../model/plan";
+import { exerciseCount, isRegenerated, regenerateToday, timeChoices, todayPlan, weekSlots, weekStreak } from "../model/plan";
 import type { Core, SessionRecord } from "../model/types";
 import { backupDue } from "../platform/backupReminder";
 import { BackupButton } from "./Backup";
@@ -15,8 +15,8 @@ import { unlockAudio } from "../platform/device";
 import { useStore } from "../store/useAppStore";
 import { Art, ChipGrid, Hero, Icon, Logo, Section, Seg, Sheet } from "./common";
 import { placesOf } from "../model/equipment";
-import { CardioLineup, EffortRuler, Lineup } from "./Lineup";
-import { useTip } from "./tips";
+import { CardioLineup, DoseGuide, EffortRuler, Lineup } from "./Lineup";
+import { Hint, useHint } from "./hints";
 import { ChallengeCard } from "./Trophies";
 import { badges, monthChallenge, RETURN_GAP_DAYS } from "../model/gamify";
 import { WeekStrip } from "./Week";
@@ -44,10 +44,7 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
   const choices = useMemo(() => timeChoices(core, history, hour * 3_600_000), [core, history, hour]);
   const chosen = minutes ?? usual;
   const setTime = (m: number) => setMinutes(m === usual ? null : m);
-  const welcomeTip = useTip("today.welcome");
-  const weekTip = useTip("today.week");
-  const splitTip = useTip("today.split", plan.kind === "strength" && contextFor(core).split !== "full_body");
-  const timeTip = useTip("today.time");
+  const howtoHint = useHint("today.howto");
   // Safari can clear a website's data after a week without a visit; a Home Screen app keeps it.
   const remindInstall = storage === "device" && isIOS() && canSuggestInstall() && history.some((r) => !r.skipped);
   const remindBackup = backupDue(storage, history.filter((r) => !r.skipped).map((r) => r.finishedAt), now);
@@ -75,7 +72,7 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
 
   return (
     <div className="stack-lg">
-      <div className="mast" ref={welcomeTip}>
+      <div className="mast">
         <Logo />
         <span className="link"><Icon name="plan" size={19} /> Week {week}</span>
       </div>
@@ -83,7 +80,7 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
       <Hero
         heading={1}
         eyebrow={`Session ${core.nextIndex + 1}${core.locations ? ` · ${core.locations.at === "gym" ? "Gym" : "Home"}` : ""}`}
-        title={<span ref={splitTip}>{plan.name}</span>}
+        title={plan.name}
         {...(plan.kind === "cardio" ? { art: "shoe" as const } : {})}
         below={
           gate ? null : (
@@ -101,7 +98,7 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
                 Start workout
                 <Icon name="play" size={19} />
               </button>
-              <button type="button" className="btn adjust" ref={timeTip} aria-label={`Today's time: ${chosen} min`} onClick={() => setTimeOpen(true)}>
+              <button type="button" className="btn adjust" aria-label={`Today's time: ${chosen} min`} onClick={() => setTimeOpen(true)}>
                 <Icon name="clock" size={19} />
                 {chosen} min
               </button>
@@ -212,9 +209,11 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
             <button type="button" className="link-btn" onClick={() => { setNoOther(false); dispatch({ type: "originalToday" }); }}>Back to the original</button>
           </p>
         ) : null}
+        {howtoHint.open && !gate && plan.kind === "strength" ? <Hint id="today.howto" /> : null}
         <div className="card list">
-          {plan.kind === "strength" ? <Lineup plan={plan} units={loadUnitsFor(core.profile, core.equipment)} tips /> : <CardioLineup plan={plan} />}
+          {plan.kind === "strength" ? <Lineup plan={plan} units={loadUnitsFor(core.profile, core.equipment)} onGuide={howtoHint.done} /> : <CardioLineup plan={plan} />}
         </div>
+        {plan.kind === "strength" ? <DoseGuide plan={plan} /> : null}
         {gate ? null : skipAsk ? (
           <div className="banner adjust">
             <b>Skip this session?</b>
@@ -259,7 +258,7 @@ export function Today(props: { core: Core; history: SessionRecord[] }): React.Re
         <div className="banner info"><b>Benchmark session</b>One or more exercises start with a test set: as many good reps as you can, stopping with about two left. It sets your working weight for next time.</div>
       ) : null}
 
-      <Section title="This week" tipRef={weekTip} action={streak > 1 ? <span className="streak num">{streak}-week streak</span> : undefined}>
+      <Section title="This week" action={streak > 1 ? <span className="streak num">{streak}-week streak</span> : undefined}>
         <div className="card stack" style={{ gap: 14 }}>
           <WeekStrip slots={slots} />
           {history.some((r) => !r.skipped) ? <ChallengeCard challenge={monthChallenge(history, core, now)} compact /> : null}
@@ -299,10 +298,7 @@ function TimeSheet(props: { core: Core; history: SessionRecord[]; now: number; c
     <Sheet title="Today's time" onClose={props.onClose}>
       <div className="tip-row">
         <Art name="stopwatch" />
-        <div className="stack" style={{ gap: 4 }}>
-          <h3 className="h3">Today only</h3>
-          <p className="meta">Pick the minutes you have. Your usual {usual} minutes stay as they are.</p>
-        </div>
+        <p className="meta">This applies to today's workout only. Your usual length is {usual} minutes.</p>
       </div>
       <ChipGrid label="Time" cols={5} value={pick} options={options.map((m) => ({ value: m, label: String(m) }))} onChange={setPick} />
       <div className="banner info" role="status">

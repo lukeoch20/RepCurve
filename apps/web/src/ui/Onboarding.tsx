@@ -211,6 +211,7 @@ function SplitPicker(props: { draft: Draft; onPick: (split: Split) => void }): R
   return (
     <div className="field">
       <span className="label">How your lifting days are split</span>
+      <span className="meta small">Your split determines which muscles you train each day.</span>
       <div className="banner info stack" style={{ gap: 4 }}>
         <div className="spread">
           <b style={{ margin: 0 }}>{d.split === null || d.split === rec.split ? "Recommended" : "Your choice"}: {SPLIT_LABEL[shown]}</b>
@@ -503,7 +504,7 @@ export function Onboarding(props: {
           </div>
           <div className="banner info">
             <b className="banner-title"><Icon name="heart" /> You're in control</b>
-            Tap It hurt on any set to stop that exercise for the day. It comes back lighter, after a check-in.
+            Tap It hurt on any set to stop that exercise for the day. We'll check how it feels before you try it again.
           </div>
           <p className="meta">RepCurve isn't medical advice. If something hurts sharply or keeps hurting, stop and get it looked at.</p>
           <SafetyLink />

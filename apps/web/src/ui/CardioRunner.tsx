@@ -6,9 +6,8 @@ import type { ActiveSession, Core } from "../model/types";
 import { beep, keepAwake, unlockAudio } from "../platform/device";
 import { haptic } from "../platform/haptics";
 import { useNow, useStore } from "../store/useAppStore";
-import { Icon, Section, Sheet, Toggle } from "./common";
+import { Fold, Icon, Section, Sheet, Toggle } from "./common";
 import { PoseBadge } from "./StartPose";
-import { useTip } from "./tips";
 
 const INTENT: Record<string, string> = { warmup: "Warm-up", easy: "Easy", steady: "Steady", hard: "Hard", cooldown: "Cool-down" };
 
@@ -44,7 +43,6 @@ export function CardioRunner(props: { core: Core; active: ActiveSession }): Reac
   }, [c.segmentIndex, c.finished, core.settings.sound]);
 
   const seg = plan.segments[c.segmentIndex]!;
-  const effortTip = useTip("cardio.effort");
   const remaining = cardioRemainingMs(active, now);
 
   const ending = discardOpen ? (
@@ -96,11 +94,18 @@ export function CardioRunner(props: { core: Core; active: ActiveSession }): Reac
         </div>
       </header>
 
-      <section className="timer big" aria-label="Segment timer" ref={effortTip}>
+      <section className="timer big" aria-label="Segment timer">
         <div className="t" role="timer">{c.finished ? "Done" : clock(remaining)}</div>
         <p className="eyebrow">{running ? "Remaining" : c.finished ? "Finished" : c.started ? "Paused" : "Ready"}</p>
       </section>
       <p className="meta">{seg.note ?? effortWords(seg.effort)}</p>
+      {c.finished ? null : (
+        <Fold title="Effort guide">
+          <p style={{ margin: 0 }}><b>1–3 Easy.</b> You can chat comfortably.</p>
+          <p style={{ margin: 0 }}><b>4–6 Steady.</b> You can speak in short sentences.</p>
+          <p style={{ margin: 0 }}><b>7–10 Hard.</b> You can say a few words at a time.</p>
+        </Fold>
+      )}
 
       {c.started && !c.finished ? (
         <div className="grid-2">

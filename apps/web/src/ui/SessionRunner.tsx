@@ -25,7 +25,7 @@ import {
   type SetRef,
 } from "../model/session";
 import { REST_CHOICES, type ActiveSession, type Core } from "../model/types";
-import { insteadText, whyThisLoad } from "../model/why";
+import { insteadText, lighterAfterPain, whyThisLoad } from "../model/why";
 import { beep, keepAwake, unlockAudio } from "../platform/device";
 import { haptic } from "../platform/haptics";
 import { patsOn } from "../platform/pats";
@@ -34,7 +34,7 @@ import { ChipGrid, Hero, Icon, Section, Seg, Sheet, Toggle, TopBar } from "./com
 import { ExerciseInfo, TIER_LABEL } from "./ExerciseInfo";
 import { PoseBadge } from "./StartPose";
 import { PatOnTheBack } from "./PatOnTheBack";
-import { useTip } from "./tips";
+import { Hint, useHint } from "./hints";
 
 interface SetValues {
   loadKg: number | null;
@@ -54,6 +54,8 @@ interface Shared {
   onPain: (slot: string, setIndex: number) => void;
   /** A new set was logged without pain: ask what it had left. */
   onLogged: (slot: string, setIndex: number) => void;
+  /** The first set's hint is still to show. */
+  hint: boolean;
 }
 
 export function SessionRunner(props: { core: Core; active: ActiveSession }): React.ReactElement {
@@ -78,8 +80,12 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
   const [leftOpenAnswered, setLeftOpenAnswered] = useState(false);
   const leftOpen = !leftOpenAnswered && looksLeftOpen(active, now);
   const paused = active.pausedAt !== null;
-  // Tutorial tips arrive a few at a time: the basics before the first set, the rest as the session goes on.
-  const headTip = useTip("run.head", active.sets.length >= 5);
+  // Kept here so looking at All sets and back is the same visit. Logging the first set ends it for good.
+  const setHint = useHint("run.set");
+  const anyLogged = active.sets.length > 0;
+  useEffect(() => {
+    if (anyLogged) setHint.done();
+  }, [anyLogged, setHint.done]);
 
   useEffect(() => {
     if (!core.settings.keepAwake) return;
@@ -136,6 +142,7 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
     onChecked: (slot) => setChecked((c) => new Set(c).add(slot)),
     onPain: (slot, setIndex) => setPain({ slot, setIndex }),
     onLogged: (slot, setIndex) => setAsking({ slot, setIndex }),
+    hint: setHint.open && !anyLogged && !active.timer,
   };
   const planned = up ? prescriptionsOf(active.plan).find((p) => p.slot === up.slot) : undefined;
   const timer = active.timer ? <TimerCard core={core} active={active} now={now} /> : null;
@@ -208,7 +215,7 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
           </>
         ) : (
           <>
-            <div className="runner-head" ref={headTip}>
+            <div className="runner-head">
               <div className="runner-row">
                 <div className="row">
                   <button
@@ -310,8 +317,8 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
           {active.sets.length > 0 ? (
             <>
               <p className="prose meta">
-                Your {active.sets.length} logged sets count, and next time's weights update from them.
-                {up ? " Sets you haven't logged are counted as skipped." : ""}
+                {plural(active.sets.length, "set")} logged. Tap 'Finish and save' to keep {active.sets.length === 1 ? "it" : "them"}.
+                {up ? " Remaining sets will count as skipped." : ""}
               </p>
               <button
                 type="button"
@@ -382,7 +389,6 @@ function Warmup(props: { active: ActiveSession }): React.ReactElement | null {
   const { data, dispatch } = useStore();
   const items = props.active.plan.warmup;
   const [open, setOpen] = useState(props.active.sets.length === 0);
-  const tip = useTip("run.warmup", props.active.sets.length === 0);
   if (items.length === 0) return null;
   const doneCount = items.filter((w) => props.active.warmupDone.includes(w.name)).length;
   // A light tap for each step, and a stronger double one for the last. Unticking is silent.
@@ -391,7 +397,7 @@ function Warmup(props: { active: ActiveSession }): React.ReactElement | null {
     dispatch({ type: "warmup", name });
   };
   return (
-    <section className="block" ref={tip}>
+    <section className="block">
       <button type="button" className="line" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="tile-icon"><Icon name="run" /></span>
         <span className="grow">
@@ -423,20 +429,25 @@ function Warmup(props: { active: ActiveSession }): React.ReactElement | null {
   );
 }
 
+/** An exercise that hurt lately, still to be asked about before its first set today. */
+const needsCheck = ({ active, p, checked }: Pick<Shared, "active" | "checked"> & { p: Prescription }): boolean =>
+  p.painCheck === true && !checked.has(p.slot) && setsForSlot(active, p.slot).length === 0 && !active.skippedSlots.includes(p.slot);
+
 /** What to know before an exercise's next set: pain last time, a test set, and advice from the last one. */
 function Notices(props: Shared & { p: Prescription; group: number; onGentler: () => void }): React.ReactElement {
   const { active, p } = props;
-  const { dispatch } = useStore();
+  const { dispatch, data } = useStore();
   const fresh = setsForSlot(active, p.slot).length === 0 && !active.skippedSlots.includes(p.slot);
   const advice = active.advice[p.slot];
   return (
     <>
-      {p.painCheck && fresh && !props.checked.has(p.slot) ? (
+      {needsCheck(props) ? (
         <div className="banner adjust" role="status">
           <b>{p.caution ? `Your ${areaName(p.caution)} hurt recently` : "Last time this hurt"}</b>
           {p.caution
             ? `This one works your ${areaName(p.caution)} too. How does it feel today? Go ahead only if it's fine at rest and moving it gently without weight doesn't hurt. It's held steady until your ${areaName(p.caution)} has had a couple of pain-free sessions.`
-            : "How does it feel today? Go ahead only if it's fine at rest and moving it gently without weight doesn't hurt. It's kept a step lighter either way."}
+            : "How does it feel today? Go ahead only if it's fine at rest and moving it gently without weight doesn't hurt."}
+          {!p.caution && lighterAfterPain(p, data.history) ? " The weight is lighter today." : ""}
           <div className="row-wrap" style={{ marginTop: 10 }}>
             <button type="button" className="btn small" onClick={() => props.onChecked(p.slot)}>Feels fine</button>
             <button type="button" className="btn small" onClick={props.onGentler}>Something gentler</button>
@@ -558,7 +569,6 @@ function CurrentSet(props: Shared & { up: SetRef; p: Prescription; drafts: Map<s
   const { dispatch } = useStore();
   const [infoOpen, setInfoOpen] = useState(false);
   const [swap, setSwap] = useState<"swap" | "gentler" | null>(null);
-  const menuTip = useTip("run.menu", active.sets.length >= 4);
   const logged = setsForSlot(active, p.slot).length;
   const items = sessionItems(active);
   const tag = items.find((x) => x.p.slot === p.slot)?.tag ?? up.label;
@@ -573,6 +583,7 @@ function CurrentSet(props: Shared & { up: SetRef; p: Prescription; drafts: Map<s
         // An answer about the last set can change this one's weight and reps.
         key={`${key} ${JSON.stringify(active.nextSet[p.slot] ?? null)}`}
         docked
+        hint={props.hint && !needsCheck(props)}
         core={core}
         active={active}
         p={p}
@@ -600,7 +611,7 @@ function CurrentSet(props: Shared & { up: SetRef; p: Prescription; drafts: Map<s
               <h1 className="title">{p.name}</h1>
               <PoseBadge id={p.exerciseId} />
             </div>
-            <div className="now-links" ref={menuTip}>
+            <div className="now-links">
               <button type="button" className="link" aria-haspopup="dialog" onClick={() => setInfoOpen(true)}>
                 <Icon name="book" size={19} />
                 How to
@@ -752,6 +763,7 @@ function ExerciseBlock(props: Shared & { p: Prescription; tag: string; group: nu
                 p={p}
                 setIndex={setIndex}
                 existing={!!done}
+                hint={props.hint && !needsCheck(props)}
                 onSave={(values) => {
                   if (values.painFlag && !done?.painFlag) props.onPain(p.slot, setIndex);
                   if (done) dispatch({ type: "edit", slot: p.slot, setIndex, values });
@@ -829,6 +841,7 @@ function SetEditor(props: {
   p: Prescription;
   setIndex: number;
   existing: boolean;
+  hint: boolean;
   docked?: boolean;
   draft?: SetValues | undefined;
   onDraft?: (v: SetValues) => void;
@@ -881,10 +894,6 @@ function SetEditor(props: {
   };
 
   const effortHint = feel === null ? reserveQuestion(p) : RESERVE_OPTIONS.find((o) => o.rir === Math.min(rir, 3))!.hint;
-  const fresh = !props.existing;
-  const setTip = useTip("run.set", fresh);
-  const doneTip = useTip("run.done", fresh);
-  const hurtTip = useTip("run.hurt", fresh && active.sets.length >= 3);
 
   const big = props.docked ? " big" : "";
   const repsName = isTime ? "Seconds" : p.unilateral ? "Reps per side" : "Reps";
@@ -892,7 +901,7 @@ function SetEditor(props: {
   const values = { loadKg, reps, rir, feel };
   const actions = (
     <>
-      <button ref={doneTip} type="button" className="btn primary" onClick={() => props.onSave(props.existing ? { ...values, painFlag: pain } : values)}>
+      <button type="button" className="btn primary" onClick={() => props.onSave(props.existing ? { ...values, painFlag: pain } : values)}>
         <Icon name="check" size={20} />
         {props.existing ? "Save changes" : `Log set ${setIndex + 1}`}
       </button>
@@ -901,7 +910,7 @@ function SetEditor(props: {
           Delete
         </button>
       ) : (
-        <button ref={hurtTip} type="button" className="btn danger" onClick={() => { if (core.settings.haptics) haptic("warning"); props.onSave({ ...values, painFlag: true }); }} title="Log the set and flag pain">
+        <button type="button" className="btn danger" onClick={() => { if (core.settings.haptics) haptic("warning"); props.onSave({ ...values, painFlag: true }); }} title="Log the set and flag pain">
           <Icon name="alert" size={20} />
           It hurt
         </button>
@@ -912,7 +921,8 @@ function SetEditor(props: {
     <>
       {/* The exercise's own header can be scrolled out of view: say what this set is. */}
       {props.docked ? null : <p className="editor-now">{p.name} · set {setIndex + 1}</p>}
-      <div className="editor-steppers" ref={setTip}>
+      {props.hint && !props.existing ? <Hint id="run.set" /> : null}
+      <div className="editor-steppers">
         {p.loadKg !== null && loadKg !== null ? (
           <div className="field">
             <span className="label">Weight{p.loadType === "dumbbell_pair" ? " of each" : p.loadType === "barbell" ? " with the bar" : ""}</span>
@@ -943,6 +953,7 @@ function SetEditor(props: {
       {p.loadType === "barbell" && loadKg !== null ? (
         <p className="plates" aria-live="polite" style={{ margin: 0 }}>{plateText(platesFor(loadKg, exercise.barKg, units), units)}</p>
       ) : null}
+      {props.existing ? null : <p className="meta small">Stop if you feel sharp pain or joint pain. Tap 'It hurt' to end this exercise for today.</p>}
       {props.existing ? (
         <div className="effort stack" style={{ gap: 6 }}>
           <span className="h3">{isTime ? "Seconds in reserve" : "Reps in reserve"}</span>
@@ -961,7 +972,7 @@ function SetEditor(props: {
         </div>
       ) : null}
       {props.existing ? (
-        <Toggle id={`pain-${p.slot}-${setIndex}`} label="It hurt" hint="Flags pain: this exercise stops for today and comes back lighter, after a check-in." checked={pain} onChange={setPain} />
+        <Toggle id={`pain-${p.slot}-${setIndex}`} label="It hurt" hint="Stops this exercise for today. We'll check how it feels next time." checked={pain} onChange={setPain} />
       ) : null}
     </>
   );
@@ -986,7 +997,7 @@ function SetEditor(props: {
   );
 }
 
-const reserveQuestion = (p: Prescription): string => (p.loadType === "time" ? "How much longer could you have held it well?" : "How many more good reps could you have done?");
+const reserveQuestion = (p: Prescription): string => (p.loadType === "time" ? "How many more seconds could you have held that position with good form?" : "How many more reps could you have done with good form?");
 
 /**
  * Asked right after a set is logged: how many good reps were left. One tap answers it. The set is saved
@@ -1003,7 +1014,7 @@ function ReserveSheet(props: { core: Core; active: ActiveSession; slot: string; 
   return (
     <Sheet title={title} onClose={props.onClose}>
       <div>
-        <p className="eyebrow accent">{p.name} · set {setIndex + 1} logged</p>
+        <p className="eyebrow accent">{p.name} — set {setIndex + 1} logged</p>
         <p style={{ margin: "6px 0 0" }}>{reserveQuestion(p)}</p>
       </div>
       <ChipGrid<string>
@@ -1018,16 +1029,19 @@ function ReserveSheet(props: { core: Core; active: ActiveSession; slot: string; 
           props.onClose();
         }}
       />
-      <p className="meta small">{reserveLabel(1, p.loadType)} or {reserveLabel(2, p.loadType)} is on target. Pick 0 if your form slipped too. Not sure? Close this and nothing changes.</p>
+      <div className="meta small">
+        <p style={{ margin: 0 }}>{p.loadType === "time" ? "Aim for 5 to 10 seconds left." : "Aim for 1 or 2 reps left."} Choose 0 if your form slipped.</p>
+        <p style={{ margin: "4px 0 0" }}>Close to skip this question.</p>
+      </div>
     </Sheet>
   );
 }
 
 const SWAP_REASONS: { value: SwapReason; label: string; hint: string }[] = [
-  { value: "busy", label: "It's taken", hint: "Different equipment first. For today only." },
+  { value: "busy", label: "It's taken", hint: "Different equipment first." },
   { value: "hard", label: "Too hard", hint: "Easier and more stable options first." },
   { value: "balance", label: "Couldn't balance", hint: "Two-sided options first." },
-  { value: "dislike", label: "Don't like it", hint: "Same job, other ways. Used from now on." },
+  { value: "dislike", label: "Don't like it", hint: "Same job, other ways." },
 ];
 
 const PAIN_AREAS = ["Knee", "Hip", "Lower back", "Shoulder", "Elbow", "Wrist", "Neck", "Somewhere else"];
@@ -1049,7 +1063,7 @@ function PainSheet(props: { active: ActiveSession; slot: string; setIndex: numbe
         <Icon name="stop" size={18} />
         End workout
       </button>
-      <p className="meta">That's it for this exercise today. Next time it comes back a step lighter, and you'll be asked how it feels before you start.</p>
+      <p className="meta">That's it for this exercise today. We'll check how it feels before you try it again.</p>
       <div className="field">
         <span className="label">Where did it hurt?</span>
         <div className="row-wrap" role="group" aria-label="Where it hurt">
@@ -1116,10 +1130,11 @@ function SwapSheet(props: { core: Core; active: ActiveSession; p: Prescription; 
         <span className="grow">
           <b>Always use this instead</b>
           <span className="meta small" style={{ display: "block" }}>
-            {sticks ? `You've swapped ${props.p.name} for this reason before, so this one sticks. Untick to keep it for today only.` : "Otherwise the swap is for today only."}
+            {permanent ? "Also applies to future workouts." : "This workout only."}
+            {sticks ? " You've chosen this reason before, so we turned this on." : ""}
           </span>
         </span>
-        <input id="perm" type="checkbox" role="switch" className="switch" checked={permanent} onChange={(e) => setPermanent(e.target.checked)} />
+        <input id="perm" type="checkbox" role="switch" className="switch" checked={permanent} onChange={(e) => { setPermanent(e.target.checked); setSticks(false); }} />
       </label>
       </div>
       <Section title="Choose a replacement">
@@ -1180,8 +1195,6 @@ function TimerCard(props: { core: Core; active: ActiveSession; now: number }): R
   const alerted = useRef<number | null>(null);
   // The beep can't be heard by everyone: screen readers announce the end of a rest too.
   const [announce, setAnnounce] = useState("");
-  const switchTip = useTip("run.switch", t.kind === "transition");
-  const restTip = useTip("run.rest", t.kind !== "transition");
 
   useEffect(() => {
     if (over && alerted.current !== t.endsAt) {
@@ -1195,7 +1208,7 @@ function TimerCard(props: { core: Core; active: ActiveSession; now: number }): R
   return (
     <>
       <div className="sr-only" role="alert" aria-atomic="true">{announce}</div>
-      <div className={`timer${over ? " up" : ""}`} role="timer" aria-live="off" ref={t.kind === "transition" ? switchTip : restTip}>
+      <div className={`timer${over ? " up" : ""}`} role="timer" aria-live="off">
         <div className="timer-top">
           <div style={{ minWidth: 0 }}>
             <p className="eyebrow">{over ? (t.kind === "transition" ? "Switch now" : "Rest over") : t.kind === "transition" ? "Switch exercises" : "Rest between rounds"}</p>
@@ -1214,11 +1227,7 @@ function TimerCard(props: { core: Core; active: ActiveSession; now: number }): R
       </div>
       {chooser ? (
         <Sheet title={t.kind === "transition" ? "Switch time" : "Rest length"} onClose={() => setChooser(false)}>
-          <p className="meta">
-            {t.kind === "transition"
-              ? "Seconds between the two exercises of a pair. Saved for next time too."
-              : "Seconds after each round. Saved for next time, and future sessions are planned around it."}
-          </p>
+          <p className="meta">This becomes your default and updates the current timer. For a one-time change, use −15 s or +15 s.</p>
           <div className="grid-4">
             {(t.kind === "transition" ? [10, 15, 20, 30, 45] : REST_CHOICES).map((s) => (
               <button

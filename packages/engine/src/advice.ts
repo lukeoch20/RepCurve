@@ -32,7 +32,7 @@ export function adviseNextSet(p: Prescription, done: SetLog[], ctx: EngineContex
       loadKg: p.loadKg,
       targetReps: p.targetReps,
       tone: "stop",
-      message: "Stop this one for today. Next time it's a step lighter, and you'll be asked how it feels first. Sharp or lingering pain is worth getting checked.",
+      message: "Stop this one for today. We'll check how it feels before you try it again. Sharp or lingering pain is worth getting checked.",
     };
   }
 

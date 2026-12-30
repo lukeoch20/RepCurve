@@ -18,6 +18,14 @@ export function lastChangeFor(exerciseId: string, history: SessionRecord[]): { r
   return null;
 }
 
+/** Whether today's weight really is under the one that hurt: at the lightest weight owned, it isn't. */
+export function lighterAfterPain(p: Prescription, history: SessionRecord[]): boolean {
+  const last = lastChangeFor(p.exerciseId, history);
+  if (last?.change.action !== "pain" || p.loadKg === null) return false;
+  const hurt = last.record.sets.filter((s) => s.exerciseId === p.exerciseId && s.painFlag && s.loadKg !== null).map((s) => s.loadKg!);
+  return hurt.length > 0 && p.loadKg < Math.min(...hurt) - 1e-6;
+}
+
 /** "Last time: 12, 12, 12 reps at 20 lb." The planned sets, as progression judged them. */
 function lastTime(record: SessionRecord, change: ExerciseChange, loadType: LoadType, units: Units): string | null {
   const sets = record.sets.filter((s) => s.exerciseId === change.exerciseId && !s.extra).sort((a, b) => a.setIndex - b.setIndex);

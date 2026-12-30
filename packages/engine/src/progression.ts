@@ -352,7 +352,9 @@ export function progressExercise(saved: ExerciseProgress, logs: SetLog[], ctx: E
 
   // No word on how it felt: nothing moves, and nothing already earned is lost.
   if (feels.includes(null)) {
-    return same(streaks, "hold", "Same again next time. Say how many reps you had left and RepCurve can tell when to move you up.");
+    return same(streaks, "hold", e.loadType === "time"
+      ? "Same target next time. Tell us how many seconds you had left after each hold."
+      : "Same again next time. Say how many reps you had left and RepCurve can tell when to move you up.");
   }
   if (progress.returning) {
     return same({}, "hold", "Good to have you back. The weight holds while you do a few sessions with fewer sets.");

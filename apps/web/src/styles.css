@@ -612,17 +612,11 @@ li:last-child > .library-row { border-bottom: 0; }
 /* RepCurve Test: always visible, so it's never mistaken for the real app */
 .test-strip { display: flex; align-items: center; justify-content: center; gap: 8px; padding: calc(6px + env(safe-area-inset-top, 0px)) 16px 6px; background: var(--ink); color: var(--bg); font-size: 0.78rem; font-weight: 700; text-align: center; }
 
-/* tutorial tips */
-.tip-layer { position: fixed; inset: 0; z-index: 70; }
-.tip-catch { position: absolute; inset: 0; }
-.tip-spot { position: fixed; border-radius: var(--radius); box-shadow: 0 0 0 200vmax #071420a0; outline: 2.5px solid var(--gold); outline-offset: 2px; pointer-events: none; transition: top 0.18s ease, left 0.18s ease, width 0.18s ease, height 0.18s ease; }
-.tip-card { position: fixed; left: 16px; right: 16px; max-width: 30rem; margin: 0 auto; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 12px 40px #07142060; }
-.tip-card .prose { margin: 0; }
+/* one-time hints, in the page beside what they explain */
+.hint { margin: 0; padding: 9px 12px; border-left: 3px solid var(--gold); border-radius: var(--radius-sm); background: var(--select); font-size: 0.93rem; font-weight: 700; line-height: 1.4; }
+
+/* a picture beside a few words */
 .tip-row { display: flex; align-items: center; gap: 14px; }
-.tip-row .buddy { width: 84px; flex: none; }
-.tip-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
-.tip-actions .btn.primary { flex: 1; max-width: 16rem; }
-@media (prefers-reduced-motion: reduce) { .tip-spot { transition: none; } }
 
 /* session celebration */
 .celebrate-hero .burst { animation: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
