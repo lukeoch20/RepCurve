@@ -11,7 +11,13 @@ signing in with the same email after a reinstall or on a new phone brings everyt
 - **The phone comes first.** Every change is saved on the phone as before, then copied to the account a few
   seconds later. If the database is asleep or unreachable, nothing in the app waits for it; the copy is
   retried each minute while the app is open, when it's opened again and when the connection returns.
-- **Signing in** is by a code sent to the email. There is no password to forget or leak.
+- **Signing in** is with Apple, Google or a code sent to the email. There is no password to forget or leak.
+  Apple and Google are in the iPhone app only. On the web they'd need a second setup, and Apple's a secret renewed
+  every six months, so the web app shows just the email.
+- **One account for one email.** Supabase puts a new sign-in with the same confirmed email in the same account. Apple's Hide My
+  Email gives a different address, so that's a separate account; the opening page asks people to use the same button as last time,
+  and "Pick a username", which only someone new sees, offers the way back.
+- **Agreeing to the storage** happens on "Pick a username". Nothing is copied up before that.
 - **Two copies that differ.** If one side holds every workout the other has, the fuller one is used. If each
   has workouts the other lacks, the person chooses, and nothing changes until they do.
 - **If the database loses its data,** each phone that is still signed in fills it again. The free plan has
@@ -46,6 +52,37 @@ joins it to the app) and `apps/web/src/ui/Account.tsx`.
 A free project pauses after about a week with nobody using it and has to be woken from its dashboard. Until
 then sign-in fails with a "can't reach the account server" message and phones keep saving locally.
 
+## Setting up Apple and Google
+
+The app gets a signed token from Apple or Google (`RepCurveSignInPlugin.swift`) and Supabase checks it. Nothing here is secret except
+the Apple key. Do Apple's step 1 **before** building the app: a build that uses Sign in with Apple can't be signed without it.
+
+**Apple** (developer.apple.com/account → Certificates, Identifiers & Profiles)
+
+1. Identifiers → `com.repcurve.app` → tick **Sign In with Apple** → Save → Confirm.
+2. Keys → + → name it `RepCurve sign-in` → tick **Sign In with Apple** → Configure → primary App ID `com.repcurve.app` → Save →
+   Continue → Register → Download. Apple gives the .p8 file once. Note the Key ID.
+3. Supabase → Authentication → Sign In / Providers → Apple: turn on, Client IDs `com.repcurve.app`, leave the secret empty, Save.
+4. Supabase → Edge Functions → deploy a new function through the editor, named `unlink-apple`, with all of
+   `supabase/functions/unlink-apple/index.ts`. Turn its JWT verification off: the function checks the sign-in itself.
+5. Supabase → Edge Functions → Secrets: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, and `APPLE_KEY` (all the text in the .p8 file).
+
+Steps 2, 4 and 5 are for deleting an account: Apple asks apps to end their access to the person's Apple Account then. If
+that part fails, the account is still deleted and the app says how to finish it in iPhone Settings.
+
+**Google** (console.cloud.google.com, any Google account, free)
+
+1. Make a project named `RepCurve`, then open Google Auth Platform → Get started: app name `RepCurve`, your support email, audience
+   **External**, your contact email.
+2. Audience → **Publish app**. While it's in testing, only people on a list can sign in. The app asks only for the email.
+3. Clients → Create client → type **iOS**, bundle ID `com.repcurve.app` → Create. Copy the client ID, which ends in
+   `.apps.googleusercontent.com`. It's public.
+4. Supabase → Authentication → Sign In / Providers → Google: turn on, paste it under Client IDs, leave "Skip nonce checks" **off**, Save.
+   If it insists on a client secret, type `unused`: this sign-in never uses one.
+5. Put the client ID in `cloudConfig.ts` as `google`.
+
+`curl <project URL>/auth/v1/settings -H "apikey: <publishable key>"` shows whether `apple` and `google` are on.
+
 ## The account screen
 
 `ACCOUNT_REQUIRED` in `cloudConfig.ts`: with true nobody uses the app without an account; with false, sign-up still
@@ -61,7 +98,7 @@ Store Connect. The app signs that one email in with it, and the review notes say
 
 ## Switching it on in the real app
 
-1. Fill in `CLOUD.main` in `cloudConfig.ts`.
+1. Fill in `CLOUD.main` in `cloudConfig.ts`, with `apple` and `google` as in `test`.
 2. The privacy policy, support page, privacy manifest, `privacy-answers.md` and `review-notes.md` already describe accounts. They
    go live with the same merge to `main`; publish the App Privacy answers in App Store Connect with the build that has accounts.
 3. If `ACCOUNT_REQUIRED` is false, say in the review notes that "Not now" skips the account, and set "Sign-in required" to match.

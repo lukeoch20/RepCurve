@@ -250,6 +250,11 @@ interface RepCurveHealthPlugin {
   latestBodyWeight(): Promise<{ kg: number | null }>;
 }
 
+interface RepCurveSignInPlugin {
+  apple(): Promise<{ token: string; nonce: string; code?: string }>;
+  google(o: { clientId: string }): Promise<{ token: string; nonce: string }>;
+}
+
 interface RestActivityPlugin {
   isAvailable(): Promise<{ available: boolean }>;
   /** Starts or updates the Lock Screen and Dynamic Island countdown. */
@@ -282,6 +287,9 @@ export function notThenable<T extends object>(plugin: T): T {
 export async function health(): Promise<RepCurveHealthPlugin | null> {
   return local<RepCurveHealthPlugin>("RepCurveHealth");
 }
+
+/** Apple's and Google's sign-in. Its calls reject when the person cancels (platform/providerSignIn.ts). */
+export const signInPlugin = (): Promise<RepCurveSignInPlugin | null> => local<RepCurveSignInPlugin>("RepCurveSignIn");
 
 /** The Lock Screen / Dynamic Island countdown, when the widget extension is installed. */
 export async function restActivity(alert: (TimerAlert & { startedAt: number; kind: string }) | null): Promise<void> {
