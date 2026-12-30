@@ -31,7 +31,7 @@ Almost every exact number is a J: a product default, not a published figure. A t
 | 30 | The cut is applied once | Then progress runs from what's lifted | J | `state.ts` |
 | 31 | First-timers' sets | 1 the first time, up to 2 the second | I | `firstTimeSetCap` |
 | 32 | Rep ranges | Each exercise's own | I | `loads.ts` |
-| 33 | Feedback after a set | Easy, Right, Too hard, Form broke, It hurt | I | `SessionRunner.tsx` |
+| 33 | Feedback after a set | Reps in reserve (0, 1, 2, 3+), It hurt | I | `SessionRunner.tsx` |
 | 34 | Down | One step or an easier version, next set | J | `advice.ts` |
 | 35 | Up within a session | Once per exercise, 25% at most, first session from an estimate only, if a set is left | J | `advice.ts` |
 | 36 | Every other step up | Next session | J | `progression.ts` |
@@ -63,16 +63,16 @@ Checked top to bottom.
 | What happened | Sessions in a row | What changes |
 |---|---|---|
 | Pain | 1 | Stop, and the pain steps start |
-| Form broke, Too hard, or under the rep range | 1 | One step down on the next set |
-| Top of the range, Easy | 1 (2 if the step is over 25%) | One step up |
-| Top of the range, Right | 2 (3 if the step is over 25%) | One step up |
-| In range, Easy or Right | 1 | Same weight, one more rep |
+| 0 in reserve, or under the rep range | 1 | One step down on the next set |
+| Top of the range, 3+ in reserve | 1 (2 if the step is over 25%) | One step up |
+| Top of the range, 1 or 2 in reserve | 2 (3 if the step is over 25%) | One step up |
+| In range, 1 or more in reserve | 1 | Same weight, one more rep |
 | No feedback on a set | – | Nothing changes |
 
 - Every planned set has to be at the same weight and reach the top. The hardest feedback counts.
-- Easy counts towards a Right streak; Right ends an Easy streak. A bad session or a new weight ends both.
+- 3+ counts towards a 1-or-2 streak; 1 or 2 ends a 3+ streak. A bad session or a new weight ends both.
 - A new weight starts at the bottom of the rep range. If it doesn't work out, the old one comes back.
-- A **good session** is every planned set in range, Easy or Right, with no pain or lost form. One per exercise per day counts.
+- A **good session** is every planned set in range, at least 1 in reserve, with no pain. One per exercise per day counts.
 - Moving to a harder version of a bodyweight exercise follows the same 25% rule, by the share of body weight lifted.
 
 ### Reps before a step over 25%
@@ -92,7 +92,10 @@ Then the usual 2 easy or 3 right sessions, and the new weight starts at the bott
 - Standard advice is to add 2 to 10% at a time (ACSM 2009), which home dumbbells can't do. The size of these steps is why the extra care is here.
 - A jump between dumbbells sounds bigger than it is, because the arms are part of the load. For a 185 lb person each arm is about 9 lb, so pressing 15 lb instead of 10 is roughly 25 to 30% more, not 50%. An estimate from body-segment tables, not a measurement.
 - The exact numbers are J.
-- With "Count reps left" on (Settings), reps left stand in for the feedback.
+- Luke swapped Easy, Right, Too hard and Form broke for reps in reserve on 2026-12-29. 3+ counts as Easy did, 1 and 2 as Right, 0 as Too hard. Sets logged in the old words keep their meaning.
+- Lost form is logged as 0, since the question is about good reps. So 0 also holds off benchmark sets until the next good session, as Form broke did.
+- 3+ is counted as exactly 3 in strength estimates, the cautious reading. It used to take 4 or more to count as Easy.
+- Holds ask for seconds in reserve: 0, 5, 10 or 15+, matching the 5 seconds a hold grows by.
 
 ## Health questions and medical breaks
 
@@ -122,7 +125,7 @@ Settings → "How the plan is working" counts, from the person's own log: sessio
 
 - "Never" is a first-time lifter. "A little" and "lapsed" are novices, "regular" is intermediate. Nothing in setup leads to advanced starting weights.
 - The recent weight is one from the last four weeks, so it's taken as current.
-- No feedback is picked in advance, because a pre-picked "Right" would count as an answer nobody gave.
+- No feedback is picked in advance, because a pre-picked answer would count as one nobody gave.
 - A first-time lifter's first session is short: about 7 minutes of a 20-minute plan, since it's one set of each exercise.
 - An interval session counts when at least 80% was done, at or under the stage's top effort, with nothing feeling wrong.
 - "Sturdy chair, step or couch" was already separate from a workout bench in Settings.

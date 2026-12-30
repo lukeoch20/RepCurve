@@ -130,7 +130,8 @@ function validReminders(r: unknown): r is Reminders {
 
 function migrateSettings(s: unknown): Settings {
   // Fields from a newer version are kept; the ones this version knows are checked.
-  const { cardioActivity, reminders, ...o } = isObj(s) ? s : ({} as Obj);
+  // `repsLeft` chose between two ways of logging effort; there is one now.
+  const { cardioActivity, reminders, repsLeft: _, ...o } = isObj(s) ? s : ({} as Obj);
   return {
     ...o,
     restSec: isNum(o["restSec"]) && o["restSec"] > 0 ? clamp(Math.round(o["restSec"]), 10, 600) : DEFAULT_SETTINGS.restSec,
@@ -138,7 +139,6 @@ function migrateSettings(s: unknown): Settings {
     sound: typeof o["sound"] === "boolean" ? o["sound"] : DEFAULT_SETTINGS.sound,
     keepAwake: typeof o["keepAwake"] === "boolean" ? o["keepAwake"] : DEFAULT_SETTINGS.keepAwake,
     haptics: typeof o["haptics"] === "boolean" ? o["haptics"] : DEFAULT_SETTINGS.haptics,
-    ...("repsLeft" in o ? { repsLeft: o["repsLeft"] === true } : {}),
     ...(typeof cardioActivity === "string" && ACTIVITIES.includes(cardioActivity as CardioActivity) ? { cardioActivity: cardioActivity as CardioActivity } : {}),
     ...(validReminders(reminders) ? { reminders } : {}),
   };

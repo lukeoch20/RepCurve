@@ -241,7 +241,10 @@ export interface Exercise {
 
 export type Rir = 0 | 1 | 2 | 3 | 4;
 
-/** How a set felt, in the words the app asks with. Pain is `painFlag`. */
+/**
+ * What a set's reps in reserve count as: 3 or more is easy, 1 or 2 right, 0 hard. "form" (form broke) is
+ * only on sets logged while the app asked in those words. Pain is `painFlag`.
+ */
 export type Feel = "easy" | "right" | "hard" | "form";
 
 export interface SetLog {
@@ -253,7 +256,7 @@ export interface SetLog {
   loadKg: number | null;
   reps: number;
   rir: Rir;
-  /** How it felt, or null when it was logged without saying. Missing (older sets, or reps left counted instead): read from `rir`. */
+  /** How it felt, or null when it was logged without saying. Missing (older sets): read from `rir`. */
   feel?: Feel | null;
   /** Epoch ms when the set was logged. */
   at?: number;

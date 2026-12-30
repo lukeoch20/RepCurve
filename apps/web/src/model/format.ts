@@ -23,36 +23,28 @@ export function cardioLabel(c: CardioPlan | null | undefined): string {
   return ACTIVITY_NAME[activity];
 }
 
-export const EFFORT_OPTIONS: { rir: Rir; label: string; hint: string }[] = [
-  { rir: 4, label: "Easy", hint: "4 or more reps left" },
-  { rir: 3, label: "3 left", hint: "Could do 3 more" },
-  { rir: 2, label: "2 left", hint: "Could do 2 more" },
-  { rir: 1, label: "1 left", hint: "Maybe 1 more" },
-  { rir: 0, label: "Max", hint: "Nothing left" },
+/**
+ * Reps in reserve: how many more good reps were left after a set. 3 or more counts as easy, 1 or 2 is on
+ * target, 0 is too much; a set that ended because the form slipped had none left.
+ */
+export const RESERVE_OPTIONS: { rir: 0 | 1 | 2 | 3; feel: Feel; label: string; hint: string }[] = [
+  { rir: 0, feel: "hard", label: "0", hint: "Nothing left, or your form slipped. The next set drops a step" },
+  { rir: 1, feel: "right", label: "1", hint: "Hard but clean: right on target" },
+  { rir: 2, feel: "right", label: "2", hint: "Hard but clean: right on target" },
+  { rir: 3, feel: "easy", label: "3+", hint: "Easy. Do it at the top of the range and you move up sooner" },
 ];
 
-/** How a set felt, for people who don't count reps left. */
-export const FEEL_OPTIONS: { feel: Feel; label: string; hint: string }[] = [
-  { feel: "easy", label: "Easy", hint: "You had 4 or more good reps left" },
-  { feel: "right", label: "Right", hint: "Hard but clean, with 1 to 3 good reps left" },
-  { feel: "hard", label: "Too hard", hint: "You couldn't have done another" },
-  { feel: "form", label: "Form broke", hint: "The last reps got sloppy. The next set drops a step" },
-];
-
-/** Reps left that stand for each answer, for strength estimates. */
-export const FEEL_RIR: Record<Feel, Rir> = { easy: 4, right: 2, hard: 0, form: 0 };
-
-const FEEL_SHORT: Record<Feel, string> = { easy: "Easy", right: "Right", hard: "Hard", form: "Form" };
-
-/** How a logged set felt, short enough for a table cell; in reps left for someone who logs those. */
-export function setFeelLabel(s: Pick<SetLog, "feel" | "rir">, repsLeft: boolean): string {
-  if (s.feel === null) return "–";
-  if (s.feel === "form") return FEEL_SHORT.form;
-  return repsLeft || s.feel === undefined ? effortLabel(s.rir) : FEEL_SHORT[s.feel];
+/** What an answer reads as. A hold has seconds in reserve, 5 for each rep, as holds grow by 5 seconds. */
+export function reserveLabel(rir: Rir, loadType: LoadType): string {
+  const n = Math.min(rir, 3);
+  return `${loadType === "time" ? n * 5 : n}${n === 3 ? "+" : ""}`;
 }
 
-export function effortLabel(rir: Rir): string {
-  return EFFORT_OPTIONS.find((o) => o.rir === rir)?.label ?? `${rir} left`;
+/** What a logged set had left, short enough for a table cell; "Form" for one logged when the app still asked about that. */
+export function setReserveLabel(s: Pick<SetLog, "feel" | "rir">, loadType: LoadType): string {
+  if (s.feel === null) return "–";
+  if (s.feel === "form") return "Form";
+  return `${reserveLabel(s.rir, loadType)} left`;
 }
 
 export function clock(ms: number): string {
