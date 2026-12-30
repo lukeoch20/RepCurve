@@ -164,7 +164,7 @@ export function Settings(props: { core: Core; page: SettingsPage | null; onPage:
             <section className="card list" aria-label="During a workout">
           <Toggle id="sound" label="Beep when rest is over" {...(IS_NATIVE ? { hint: "With your phone locked, a notification sounds instead" } : {})} checked={s.sound} onChange={(sound) => dispatch({ type: "settings", settings: { sound } })} />
           <Toggle id="awake" label="Keep the screen on during workouts" {...(IS_NATIVE ? {} : { hint: "Where your phone allows it" })} checked={s.keepAwake} onChange={(keepAwake) => dispatch({ type: "settings", settings: { keepAwake } })} />
-          <Toggle id="haptics" label={IS_NATIVE ? "Haptics" : "Vibrate when you finish a set"} hint={IS_NATIVE ? "A tap for each set, a tick on each notch, a buzz when rest is over" : "On iPhone, a light tap (iOS 18 or newer)"} checked={s.haptics} onChange={(haptics) => dispatch({ type: "settings", settings: { haptics } })} />
+          <Toggle id="haptics" label={IS_NATIVE ? "Haptics" : "Vibrate when you finish a set or warm-up step"} hint={IS_NATIVE ? "A tap for each set and warm-up step, a tick on each notch, a buzz when rest is over" : "On iPhone, a light tap (iOS 18 or newer)"} checked={s.haptics} onChange={(haptics) => dispatch({ type: "settings", settings: { haptics } })} />
           <PatsToggle />
             </section>
             <TipsSettings />

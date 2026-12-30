@@ -416,6 +416,17 @@ textarea.input { padding: 10px 12px; min-height: 120px; font: 400 16px ui-monosp
 .set.done .tick { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .set.pain .tick { background: var(--stop); border-color: var(--stop); color: var(--bg); font-weight: 700; font-size: 0.85rem; }
 .set.current .tick { border: 2px solid var(--accent); }
+/* Warm-up steps: the circle fills from its middle, the check draws itself, and the name dims.
+   Transitions, not animations, so a step already done just shows as done; unticking is instant. */
+.set.warm .tick { position: relative; }
+.set.warm .tick::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; background: var(--ink); transform: scale(0); }
+.set.warm .tick svg { position: relative; }
+.set.warm .tick path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.set.warm.done .tick { background: transparent; }
+.set.warm.done .tick::before { transform: none; transition: transform 200ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+.set.warm.done .tick path { stroke-dashoffset: 0; transition: stroke-dashoffset 260ms ease-out 120ms; }
+.set.warm.done b { color: var(--muted); transition: color 300ms ease-out 120ms; }
+@media (prefers-reduced-motion: reduce) { .set.warm.done .tick::before, .set.warm.done .tick path, .set.warm.done b { transition: none; } }
 .set-skipped .set-row .cell { font-style: italic; }
 .set-skipped .tick { border-style: dashed; color: var(--muted); }
 

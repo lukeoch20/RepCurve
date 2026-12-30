@@ -369,12 +369,17 @@ function LeftOpenSheet(props: { core: Core; active: ActiveSession; now: number; 
 }
 
 function Warmup(props: { active: ActiveSession }): React.ReactElement | null {
-  const { dispatch } = useStore();
+  const { data, dispatch } = useStore();
   const items = props.active.plan.warmup;
   const [open, setOpen] = useState(props.active.sets.length === 0);
   const tip = useTip("run.warmup", props.active.sets.length === 0);
   if (items.length === 0) return null;
   const doneCount = items.filter((w) => props.active.warmupDone.includes(w.name)).length;
+  // A light tap for each step, and a stronger double one for the last. Unticking is silent.
+  const toggle = (name: string, on: boolean) => {
+    if (!on && data.core?.settings.haptics) haptic(doneCount + 1 === items.length ? "checkAll" : "check");
+    dispatch({ type: "warmup", name });
+  };
   return (
     <section className="block" ref={tip}>
       <button type="button" className="line" onClick={() => setOpen(!open)} aria-expanded={open}>
@@ -391,13 +396,14 @@ function Warmup(props: { active: ActiveSession }): React.ReactElement | null {
         ? items.map((w) => {
             const on = props.active.warmupDone.includes(w.name);
             return (
-              <div key={w.name} className={`set${on ? " done" : ""}`}>
-                <button type="button" className="set-row wide" onClick={() => dispatch({ type: "warmup", name: w.name })} aria-pressed={on}>
+              <div key={w.name} className={`set warm${on ? " done" : ""}`}>
+                <button type="button" className="set-row wide" onClick={() => toggle(w.name, on)} aria-pressed={on}>
                   <span className="grow">
                     <b>{w.name}</b>
                     <span className="meta small" style={{ display: "block" }}>{w.prescription}</span>
                   </span>
-                  <span className="tick" aria-hidden="true">{on ? <Icon name="check" size={16} strokeWidth={2.6} /> : null}</span>
+                  {/* Always there, so the check can draw itself in when it's tapped (styles.css). */}
+                  <span className="tick" aria-hidden="true"><Icon name="check" size={16} strokeWidth={2.6} drawn /></span>
                 </button>
               </div>
             );
