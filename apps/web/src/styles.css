@@ -295,6 +295,8 @@ b, strong, label { font-weight: 700; }
 .input::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
 .input.code { min-height: 66px; text-align: center; font: 700 1.86rem "Barlow Condensed", sans-serif; letter-spacing: 0.24em; }
 select.input { appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+/* iOS lays its own time and date boxes out as content-box, whatever box-sizing says, so padding pushes them past the screen edge. Dropping the native appearance stops that; tapping still opens the iPhone's picker. */
+input.input:is([type="time"], [type="date"], [type="datetime-local"], [type="month"], [type="week"]) { -webkit-appearance: none; appearance: none; }
 textarea.input { padding: 10px 12px; min-height: 120px; font: 400 16px ui-monospace, "SF Mono", Menlo, monospace; }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .toggle:last-child { border-bottom: 0; }
