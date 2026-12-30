@@ -8,8 +8,8 @@ import { useFocusTrap } from "./focusTrap";
 export const PAT_MS = 6000;
 
 /**
- * A pat on the back when an exercise is done: a cheer, something fun and a number to be proud
- * of. Tap anywhere, Escape or "Keep going" to close; it also steps aside on its own after a few
+ * A pat on the back when an exercise is done: a cheer, something fun and, on some, an extra
+ * line (model/afterSet.ts). Tap anywhere, Escape or "Keep going" to close; it also steps aside on its own after a few
  * seconds, so the rest of the workout isn't held up. After the last exercise it waits, with a
  * way to finish.
  */

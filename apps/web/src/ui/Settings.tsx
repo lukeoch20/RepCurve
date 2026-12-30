@@ -499,7 +499,7 @@ function PatsToggle(): React.ReactElement {
     <Toggle
       id="pats"
       label="Pat on the back after each exercise"
-      hint="A quick cheer and a fun fact when you finish an exercise's sets"
+      hint="A quick cheer when you finish an exercise, and something fun to know now and then between sets"
       checked={on}
       onChange={(v) => {
         setPatsOn(v);

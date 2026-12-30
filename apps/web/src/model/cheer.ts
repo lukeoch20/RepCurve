@@ -1,7 +1,8 @@
 import { prescriptionsOf, type Prescription } from "@repcurve/engine";
 import { findExercise } from "@repcurve/exercises";
-import { displayLoad, e1RM } from "@repcurve/shared";
+import { e1RM } from "@repcurve/shared";
 import type { Units } from "@repcurve/shared";
+import { extraFor, hash, latestSet, pick } from "./afterSet";
 import { loadText } from "./format";
 import { prescriptionAt, setsForSlot, skippedPlannedSets } from "./session";
 import type { ActiveSession, LoggedSet, SessionRecord } from "./types";
@@ -12,28 +13,11 @@ export interface Cheer {
   kind: "best" | "first" | "last" | "half" | "done";
   headline: string;
   line: string;
-  /** A number to be proud of, e.g. weight moved and what it compares to. */
+  /** Something extra about the set that finished it (see afterSet.ts), on about one in four; null for a plain one. */
   stat: string | null;
   /** Every exercise in the session is done, so the next step is finishing. */
   lastOne: boolean;
 }
-
-/** Things that weigh about this much, kg, lightest first: what an exercise's total compares to. */
-const HEAVY_THINGS: [number, string][] = [
-  [4.5, "a house cat"],
-  [7, "a bowling ball"],
-  [30, "a golden retriever"],
-  [70, "a washing machine"],
-  [100, "a newborn elephant"],
-  [270, "a grizzly bear"],
-  [360, "a grand piano"],
-  [500, "a horse"],
-  [700, "a dairy cow"],
-  [1400, "a small car"],
-  [2300, "a rhino"],
-  [6000, "an elephant"],
-  [11000, "a school bus"],
-];
 
 const HEADLINES = ["Nice work!", "Boom!", "Crushed it!", "Pat on the back!", "Well done!", "Strong!", "That's how it's done!", "Look at you go!"];
 
@@ -80,14 +64,6 @@ const LINES: Record<string, string[]> = {
   ],
 };
 
-/** A small, stable number for a piece of text, so the same exercise in the same session gets the same words. */
-function hash(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
-const pick = <T>(xs: T[], seed: number): T => xs[seed % xs.length]!;
-
 /** Best effort in some sets: estimated max for loaded sets, else most reps. */
 function bestOf(sets: LoggedSet[]): { score: number; loadKg: number | null; reps: number } | null {
   let best: { score: number; loadKg: number | null; reps: number } | null = null;
@@ -105,31 +81,6 @@ export function exerciseDone(active: ActiveSession, p: Prescription): boolean {
   // A set skipped ("not feeling it") counts as dealt with, as long as at least one was done.
   const logged = setsForSlot(active, p.slot).filter((s) => s.setIndex < p.sets).length;
   return logged > 0 && logged + skippedPlannedSets(active, p) >= p.sets;
-}
-
-/** Weight moved in an exercise's sets: each dumbbell of a pair and each side of a one-sided move counts. */
-function movedKg(p: Prescription, sets: LoggedSet[]): number {
-  const hands = p.loadType === "dumbbell_pair" ? 2 : 1;
-  const sides = p.unilateral ? 2 : 1;
-  return sets.reduce((kg, s) => kg + (s.loadKg ?? 0) * s.reps * hands * sides, 0);
-}
-
-/** "That's 1,080 lb lifted: about the weight of a horse." or "36 reps in the bank." */
-function statFor(p: Prescription, sets: LoggedSet[], units: Units): string | null {
-  const done = sets.filter((s) => !s.painFlag);
-  if (done.length === 0) return null;
-  if (p.loadType === "time") {
-    const secs = done.reduce((t, s) => t + s.reps, 0);
-    return secs >= 60 ? `${Math.floor(secs / 60)} min ${secs % 60 ? `${secs % 60} s ` : ""}of holding strong.` : `${secs} seconds of holding strong.`;
-  }
-  const kg = movedKg(p, done);
-  if (kg > 0) {
-    const amount = `${Math.round(displayLoad(kg, units)).toLocaleString("en-US")} ${units}`;
-    const thing = [...HEAVY_THINGS].reverse().find(([w]) => kg >= w * 0.9);
-    return thing ? `That's ${amount} lifted: about the weight of ${thing[1]}.` : `That's ${amount} lifted.`;
-  }
-  const reps = done.reduce((t, s) => t + s.reps, 0);
-  return `${reps} reps in the bank.`;
 }
 
 /**
@@ -157,7 +108,8 @@ export function cheerFor(active: ActiveSession, slot: string, history: SessionRe
   const family = findExercise(p.exerciseId)?.family ?? "";
   const lines = LINES[family] ?? LINES["general"]!;
   const fun = pick([...lines, ...LINES["general"]!.slice(0, 2)], seed >>> 3);
-  const stat = statFor(p, sets, units);
+  // Only about the set just logged, so asking again later about another exercise adds nothing.
+  const stat = latestSet(active)?.slot === slot ? (extraFor(active, history, units)?.text ?? null) : null;
   const finishNote = lastOne ? " That's every exercise. Finish when you're ready." : "";
 
   if (best && now) {

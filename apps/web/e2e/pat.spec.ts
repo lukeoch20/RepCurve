@@ -29,7 +29,7 @@ async function logUntilPat(page: Page) {
   }
 }
 
-test("finishing an exercise gets a pat on the back: a cheer, something fun and a number to be proud of", async ({ page }) => {
+test("finishing an exercise gets a pat on the back: a cheer and something fun", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-10-05T07:00:00") });
   await onboard(page);
   await patsOn(page);
@@ -39,7 +39,6 @@ test("finishing an exercise gets a pat on the back: a cheer, something fun and a
   await logUntilPat(page);
   await expect(pat(page)).toBeVisible();
   await expect(pat(page)).toContainText(/ done\./);
-  await expect(pat(page)).toContainText(/lifted|reps in the bank|holding strong/i);
   const keepGoing = pat(page).getByRole("button", { name: "Keep going" });
   await expect(keepGoing).toBeFocused();
   await keepGoing.click();
@@ -95,4 +94,25 @@ test("a tip waits until the pat on the back has closed", async ({ page }) => {
   await expect(page.locator(".tip-layer")).toHaveCount(0);
   await cheer.getByRole("button", { name: "Keep going" }).click();
   await expect(page.locator(".tip-layer")).toContainText("Switch to the other exercise");
+});
+
+test("about one set in four gets something extra between sets", async ({ page }) => {
+  await onboard(page, "/", undefined, "A little");
+  await patsOn(page);
+  await page.getByRole("button", { name: "Start workout" }).click();
+  const extra = page.locator(".after-set, .pat-stat");
+  let seen = 0;
+  let sets = 0;
+  for (; sets < 8 && (await nextDone(page).count()) > 0; sets++) {
+    const before = await progress(page).textContent();
+    await logSet(page);
+    await expect(progress(page)).not.toHaveText(before!);
+    await page.locator(".pat").waitFor({ state: "visible", timeout: 300 }).catch(() => undefined);
+    if ((await extra.count()) > 0) seen++;
+    if (await pat(page).isVisible()) await pat(page).getByRole("button", { name: /Keep going|Not yet/ }).click();
+  }
+  // Exactly one in each four, wherever it falls, and maybe one in the few left over.
+  expect(sets).toBeGreaterThanOrEqual(4);
+  expect(seen).toBeGreaterThanOrEqual(Math.floor(sets / 4));
+  expect(seen).toBeLessThanOrEqual(Math.ceil(sets / 4));
 });

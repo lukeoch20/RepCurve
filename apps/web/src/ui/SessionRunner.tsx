@@ -3,6 +3,7 @@ import { alternativesFor, areaName, cautionAreasFor, needsRampSet, prescriptions
 import { getExercise } from "@repcurve/exercises";
 import { loadUnitsFor, platesFor, plateText } from "@repcurve/shared";
 import type { Feel, Rir } from "@repcurve/shared";
+import { extraFor, hash, latestSet, varyOpener } from "../model/afterSet";
 import { cheerFor, exerciseDone, type Cheer } from "../model/cheer";
 import { RESERVE_OPTIONS, clock, easeBackText, loadNumber, plural, reserveLabel, setReserveLabel } from "../model/format";
 import { contextFor } from "../model/plan";
@@ -244,7 +245,7 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
               </div>
             ) : null}
             {timer}
-            <LastAdvice active={active} up={up} />
+            <AfterSet core={core} active={active} up={up} waiting={asking !== null} />
             {notes}
             {active.sets.length === 0 ? <Warmup active={active} /> : null}
             {up && planned ? (
@@ -454,7 +455,7 @@ function Notices(props: Shared & { p: Prescription; group: number; onGentler: ()
           <span className="icon"><Icon name={advice.tone === "good" ? "trendUp" : "alert"} size={20} /></span>
           <span>
             <b>{advice.tone === "good" ? "Suggestion" : advice.tone === "stop" ? "Stop here" : "Adjust"}</b>
-            <span style={{ display: "block" }}>{advice.message}</span>
+            <span style={{ display: "block" }}>{adviceText(active, p.slot, advice.message)}</span>
           </span>
         </div>
       ) : null}
@@ -462,19 +463,60 @@ function Notices(props: Shared & { p: Prescription; group: number; onGentler: ()
   );
 }
 
+/** The coach's note, with its "Good set." or "Logged." put a different way from set to set. */
+const adviceText = (active: ActiveSession, slot: string, message: string): string =>
+  varyOpener(message, hash(`${active.id}|${slot}|${setsForSlot(active, slot).length}`));
+
+/**
+ * Something extra about the set just logged, on about one set in four. An exercise's last set says
+ * it in the pat on the back instead, and turning pats off turns this off too. The coach's note about
+ * the set shares its card, so the next set isn't pushed further down the screen. It waits while reps in reserve are being asked for: the
+ * answer can change the coaching.
+ */
+function AfterSet(props: { core: Core; active: ActiveSession; up: SetRef | null; waiting: boolean }): React.ReactElement | null {
+  const { core, active, up, waiting } = props;
+  const { data } = useStore();
+  const units = loadUnitsFor(core.profile, core.equipment);
+  const extra = useMemo(() => {
+    const last = latestSet(active);
+    const p = prescriptionsOf(active.plan).find((x) => x.slot === last?.slot);
+    // Coaching to ease off or stop has the floor to itself.
+    if (waiting || !last || !p || !patsOn() || active.advice[p.slot]?.tone !== "good") return null;
+    // The pat on the back has this one. A set added after that doesn't get a pat, so it's said here.
+    if (exerciseDone(active, p) && !last.extra) return null;
+    return extraFor(active, data.history, units);
+  }, [active, data.history, units, waiting]);
+  const note = lastAdvice(active, up);
+  if (!extra) return <LastAdvice active={active} up={up} />;
+  return (
+    <div className="suggestion after-set" role="status">
+      <span className="icon"><Icon name="cup" size={20} /></span>
+      <span>
+        <b>{extra.title}</b>
+        <span style={{ display: "block" }}>{extra.text}</span>
+        {note ? <span className="meta small" style={{ display: "block", marginTop: 4 }}>{note.name}: {note.message}</span> : null}
+      </span>
+    </div>
+  );
+}
+
+/** The coach's note on the set just logged, when the screen has already moved on to another exercise. */
+function lastAdvice(active: ActiveSession, up: SetRef | null): { name: string; message: string; tone: string } | null {
+  const last = latestSet(active);
+  const advice = last?.slot && last.slot !== up?.slot ? active.advice[last.slot] : undefined;
+  const p = prescriptionsOf(active.plan).find((x) => x.slot === last?.slot);
+  return advice?.message && p ? { name: p.name, message: adviceText(active, p.slot, advice.message), tone: advice.tone } : null;
+}
+
 /** What the set just logged means, when the screen has already moved on to another exercise. */
 function LastAdvice(props: { active: ActiveSession; up: SetRef | null }): React.ReactElement | null {
-  const { active, up } = props;
-  if (active.sets.length === 0) return null;
-  const last = active.sets.reduce((a, b) => (b.at > a.at ? b : a));
-  const advice = last.slot && last.slot !== up?.slot ? active.advice[last.slot] : undefined;
-  const p = prescriptionsOf(active.plan).find((x) => x.slot === last.slot);
-  if (!advice?.message || !p) return null;
+  const advice = lastAdvice(props.active, props.up);
+  if (!advice) return null;
   return (
     <div className={`suggestion${advice.tone === "good" ? "" : advice.tone === "stop" ? " stop" : " adjust"}`} role="status">
       <span className="icon"><Icon name={advice.tone === "good" ? "trendUp" : "alert"} size={20} /></span>
       <span>
-        <b>{p.name}</b>
+        <b>{advice.name}</b>
         <span style={{ display: "block" }}>{advice.message}</span>
       </span>
     </div>

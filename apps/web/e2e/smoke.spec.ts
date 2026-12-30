@@ -10,7 +10,7 @@ test("a new user sets up, logs sets with the rest timer, finishes, and keeps pro
 
   // Log the first set, say what it had left, and get coaching plus a switch timer.
   await logSet(page, "2");
-  await expect(page.getByRole("status").filter({ hasText: "Good set" }).first()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /Same (weight|again) next round/ }).first()).toBeVisible();
   const dock = page.getByRole("timer");
   await expect(dock).toContainText("Switch");
   await dock.getByRole("button", { name: "+15 s" }).click();
