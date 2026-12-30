@@ -11,7 +11,6 @@ import { ProjectionCard } from "./ProjectionCard";
 import { daysPerWeekAt, scheduleOf } from "../model/schedule";
 import { ActivityCard } from "./ActivityCard";
 import { ShareBars, TrendChart } from "./charts";
-import { useTip } from "./tips";
 import { CalendarCard, ChallengeCard, LifetimeCard, RecordsWall, TrophyShelf } from "./Trophies";
 import { monthChallenge } from "../model/gamify";
 import { NextLook } from "./Looks";
@@ -33,7 +32,6 @@ export function Progress(props: { core: Core; history: SessionRecord[]; onToday:
   const units = loadUnitsFor(core.profile, core.equipment);
   const lifts = useMemo(() => liftSeries(history), [history]);
   const [range, setRange] = useState<Range>("12w");
-  const statsTip = useTip("progress.charts");
   const [liftId, setLiftId] = useState<string | null>(null);
   const [page, setPage] = useState<Page | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -130,7 +128,7 @@ export function Progress(props: { core: Core; history: SessionRecord[]; onToday:
         ]}
       />
 
-      <div className="stats" ref={statsTip}>
+      <div className="stats">
         <div className="stat"><b className="num">{done.length}</b><span>Sessions</span></div>
         <div className="stat"><b className="num">{minutes}</b><span>Minutes</span></div>
         <div className="stat"><b className="num">{streak}</b><span>Week streak</span></div>
@@ -201,6 +199,7 @@ function StrengthTrend(props: { lifts: LiftSeries[]; lift: LiftSeries; onLift: (
       </div>
       <p className="meta small">{share === null ? "One session so far" : `Since ${shortDate(first)}`}</p>
       <TrendChart title={`${lift.name}: ${lift.metric === "e1rm" ? "estimated one-rep max" : "best set"} by session`} points={points} xTicks={xTicks} unit={unit} />
+      {points.length > 1 ? <p className="meta small">Tap or drag across the chart to see a session's result.</p> : null}
     </section>
   );
 }

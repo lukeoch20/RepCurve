@@ -156,11 +156,11 @@ export function ExerciseInfo(props: { exerciseId: string; onClose: () => void })
 }
 
 /** An exercise name that opens its how-to guide. */
-export function ExerciseName(props: { id: string; name: string; className?: string }): React.ReactElement {
+export function ExerciseName(props: { id: string; name: string; className?: string; onOpen?: (() => void) | undefined }): React.ReactElement {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={`exercise-link${props.className ? ` ${props.className}` : ""}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button type="button" className={`exercise-link${props.className ? ` ${props.className}` : ""}`} aria-haspopup="dialog" onClick={() => { setOpen(true); props.onOpen?.(); }}>
         {props.name}
       </button>
       {open ? <ExerciseInfo exerciseId={props.id} onClose={() => setOpen(false)} /> : null}

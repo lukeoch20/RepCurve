@@ -177,6 +177,13 @@ describe("progression: loaded exercises", () => {
 });
 
 describe("progression: bodyweight and holds", () => {
+  it("asks for seconds left, not reps, when a hold got no answer", () => {
+    const p = progress("hollow_hold", { targetReps: 30 });
+    const r = progressExercise(p, sets("hollow_hold", null, [30, 30], 2).map((s) => ({ ...s, feel: null })), ctx);
+    expect(r.next.targetReps).toBe(30);
+    expect(r.reason).toBe("Same target next time. Tell us how many seconds you had left after each hold.");
+  });
+
   it("moves up the push-up ladder when the range is owned three times (push-ups are over 25% harder)", () => {
     const p = progress("incline_push_up", { repRange: [8, 25], targetReps: 25, rightStreak: 2 });
     const r = progressExercise(p, sets("incline_push_up", null, [25, 25, 25], 2), ctx);

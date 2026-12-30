@@ -10,7 +10,6 @@ import { LookUnlocked } from "./Looks";
 import type { Core, SessionRecord } from "../model/types";
 import { useStore } from "../store/useAppStore";
 import { Hero, Icon, Logo, Section } from "./common";
-import { useTip } from "./tips";
 import { askForRating } from "../platform/native";
 import { saveToHealth } from "../platform/healthSync";
 import { IS_NATIVE } from "../platform/runtime";
@@ -40,7 +39,6 @@ export function Finished(props: { record: SessionRecord; core: Core; history: Se
   const r = props.record;
   const { units } = props;
   const changes = r.changes.filter((c) => c.action !== "skipped");
-  const nextTip = useTip("finished.next", changes.length > 0);
   const c = React.useMemo(() => celebrate(r, props.history, props.core), [r, props.history, props.core]);
   const moved = Math.round(displayLoad(c.movedKg, units));
   const like = equivalent(c.movedKg);
@@ -100,7 +98,7 @@ export function Finished(props: { record: SessionRecord; core: Core; history: Se
       ) : null}
 
       {changes.length > 0 ? (
-        <Section title="Next time" tipRef={nextTip}>
+        <Section title="Next time">
           <div className="card list">
             {changes.map((c) => {
               const { arrow, cls } = marker(c.action);

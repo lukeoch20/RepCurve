@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { newCore } from "./plan";
 import { startSession } from "./session";
 import type { ActiveSession, LoggedSet, SessionRecord } from "./types";
-import { lastChangeFor, whyThisLoad } from "./why";
+import { lastChangeFor, lighterAfterPain, whyThisLoad } from "./why";
 
 const profile: Profile = {
   sex: "male", age: 33, heightCm: 178, bodyweightKg: 84, trainingHistory: "never", goal: "both",
@@ -62,6 +62,16 @@ describe("why this weight", () => {
     const notDone = record(p, { action: "skipped", reason: "Not logged this time." }, [], 2);
     expect(lastChangeFor(p.exerciseId, [older, newer, notDone])?.change.reason).toBe("new");
     expect(lastChangeFor("nope", [older])).toBeNull();
+  });
+
+  it("says it's lighter after pain only when today's weight really is", () => {
+    const { p } = setup();
+    const hurt = record(p, { action: "pain" }, [10, 6]);
+    hurt.sets[1]!.painFlag = true;
+    expect(lighterAfterPain({ ...p, loadKg: lbToKg(15) }, [hurt])).toBe(true);
+    expect(lighterAfterPain({ ...p, loadKg: lbToKg(20) }, [hurt])).toBe(false);
+    expect(lighterAfterPain({ ...p, loadKg: null }, [hurt])).toBe(false);
+    expect(lighterAfterPain({ ...p, loadKg: lbToKg(15) }, [record(p, {}, [12])])).toBe(false);
   });
 
   it("covers a benchmark, a first time, a swap, a deload, a nearer weight and a recent pain", () => {

@@ -1,9 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Tutorial tips and the pat on the back after each exercise are off in tests unless a test turns
-// them on (e2e/tutorial.spec.ts, e2e/pat.spec.ts), so neither sits over what a test taps. Both
+// The one-time hints and the pat on the back after each exercise are off in tests unless a test turns
+// them on (e2e/hints.spec.ts, e2e/pat.spec.ts), so neither sits over what a test taps. Both
 // apps' keys: RepCurve and RepCurve Test.
-const TIPS_OFF = JSON.stringify({ off: true, seen: [] });
+const HINTS_OFF = JSON.stringify({ off: true, seen: [] });
 
 export default defineConfig({
   testDir: "e2e",
@@ -21,8 +21,8 @@ export default defineConfig({
         {
           origin: "http://127.0.0.1:4173",
           localStorage: [
-            { name: "repcurve.tips", value: TIPS_OFF },
-            { name: "repcurve-test.tips", value: TIPS_OFF },
+            { name: "repcurve.tips", value: HINTS_OFF },
+            { name: "repcurve-test.tips", value: HINTS_OFF },
             { name: "repcurve.pats", value: "off" },
             { name: "repcurve-test.pats", value: "off" },
             // Accounts are off except in e2e/account.spec.ts, which uses a pretend server.

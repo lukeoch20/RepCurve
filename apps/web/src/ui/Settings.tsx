@@ -20,7 +20,7 @@ import { placesOf } from "../model/equipment";
 import { WEEKDAY_SHORT } from "../model/calendar";
 import { APP_NAME } from "../platform/channel";
 import { ChipGrid, Icon, LineButton, Logo, Section, Seg, Toggle, TopBar, type IconName } from "./common";
-import { useTips } from "./tips";
+import { loadHints, replayHints, setHintsOff } from "../platform/hints";
 import { InstallCard } from "./Install";
 import { backUp } from "./Backup";
 import { ReminderSettings } from "./Reminders";
@@ -167,7 +167,7 @@ export function Settings(props: { core: Core; page: SettingsPage | null; onPage:
           <Toggle id="haptics" label={IS_NATIVE ? "Haptics" : "Vibrate when you finish a set or warm-up step"} hint={IS_NATIVE ? "A tap for each set and warm-up step, a tick on each notch, a buzz when rest is over" : "On iPhone, a light tap (iOS 18 or newer)"} checked={s.haptics} onChange={(haptics) => dispatch({ type: "settings", settings: { haptics } })} />
           <PatsToggle />
             </section>
-            <TipsSettings />
+            <HintsSettings />
           </>
         ) : page === "profile" ? (
           <>
@@ -326,7 +326,7 @@ export function Settings(props: { core: Core; page: SettingsPage | null; onPage:
 
       <Section title="Training">
         <div className="card list">
-          <LineButton icon="timer" name="Workout preferences" sub="Rest, feedback and tips" onClick={() => open("workout")} />
+          <LineButton icon="timer" name="Workout preferences" sub="Rest, feedback and hints" onClick={() => open("workout")} />
           <LineButton icon="dumbbell" name="Profile & equipment" sub="Schedule, weights and units" onClick={() => open("profile")} />
           <LineButton icon="bell" name="Reminders" sub={dayNames} onClick={() => open("reminders")} />
           <LineButton icon="style" name="Appearance" sub={`${familyOf(style).name} · ${style === "classic" ? "Match phone" : LOOKS[style].theme === "dark" ? "Dark" : "Light"}`} onClick={() => open("look")} />
@@ -492,14 +492,14 @@ function HealthSettings(props: { core: Core }): React.ReactElement | null {
   );
 }
 
-/** The pat on the back after each exercise: on or off, for this device. */
+/** The pat on the back after each exercise and the extras between sets: on or off, for this device. */
 function PatsToggle(): React.ReactElement {
   const [on, setOn] = useState(patsOn);
   return (
     <Toggle
       id="pats"
-      label="Pat on the back after each exercise"
-      hint="A quick cheer when you finish an exercise, and something fun to know now and then between sets"
+      label="Workout cheers"
+      hint="Celebrate each exercise and see occasional facts between sets."
       checked={on}
       onChange={(v) => {
         setPatsOn(v);
@@ -509,20 +509,20 @@ function PatsToggle(): React.ReactElement {
   );
 }
 
-/** Tutorial tips: on or off, and a way to see them all again. */
-function TipsSettings(): React.ReactElement | null {
-  const tips = useTips();
-  const [replayed, setReplayed] = React.useState(false);
-  if (!tips) return null;
+/** The two one-time hints: on or off, and a way to see them again. */
+function HintsSettings(): React.ReactElement {
+  const [on, setOn] = useState(() => !loadHints().off);
+  const [replayed, setReplayed] = useState(false);
   return (
-    <section className="card stack" aria-label="Tips">
+    <section className="card stack" aria-label="Hints">
       <Toggle
-        id="tips"
-        label="Show tips"
-        hint="Short notes on lifting basics and the app, the first time you meet each thing"
-        checked={!tips.state.off}
-        onChange={(on) => {
-          tips.setOff(!on);
+        id="hints"
+        label="Show workout hints"
+        hint="Get a hint the first time you see the exercise list or log a set."
+        checked={on}
+        onChange={(v) => {
+          setHintsOff(!v);
+          setOn(v);
           setReplayed(false);
         }}
       />
@@ -530,13 +530,14 @@ function TipsSettings(): React.ReactElement | null {
         type="button"
         className="btn"
         onClick={() => {
-          tips.replay();
+          replayHints();
+          setOn(true);
           setReplayed(true);
         }}
       >
-        Show all tips again
+        Show hints again
       </button>
-      {replayed ? <p className="meta small" role="status">Tips start again from the beginning, on each screen as you visit it.</p> : null}
+      {replayed ? <p className="meta small" role="status">You'll see both hints again as you work out.</p> : null}
     </section>
   );
 }

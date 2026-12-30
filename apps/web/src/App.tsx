@@ -11,7 +11,6 @@ import { Progress } from "./ui/Progress";
 import { SessionRunner } from "./ui/SessionRunner";
 import { Settings, type SettingsPage } from "./ui/Settings";
 import { Today } from "./ui/Today";
-import { TipsProvider } from "./ui/tips";
 import { Buddy, Icon, Logo } from "./ui/common";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { EMPTY_DATA, type AppData } from "./model/types";
@@ -207,7 +206,6 @@ export function App(): React.ReactElement {
           <button type="button" className="btn" onClick={() => applyUpdate(store.data.active !== null || store.mobility !== null)}>Update now</button>
         </div>
       ) : null}
-      <TipsProvider>
         <ErrorBoundary
           data={store.data}
           onReset={async () => {
@@ -220,7 +218,6 @@ export function App(): React.ReactElement {
           {body}
         </ErrorBoundary>
         {paywall && access !== "open" ? <Paywall reason="start" onClose={() => setPaywall(false)} /> : null}
-      </TipsProvider>
     </AccountContext.Provider>
     </StoreContext.Provider>
   );

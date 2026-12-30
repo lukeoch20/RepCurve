@@ -10,7 +10,6 @@ import { useNow, useStore } from "../store/useAppStore";
 import { Hero, Icon, Logo, Section, Sheet, Toggle } from "./common";
 import { BlockReview, DrillInfo } from "./Mobility";
 import { PoseBadge } from "./StartPose";
-import { useTip } from "./tips";
 
 const PHASE: Record<MobilityStep["kind"], string> = { ready: "Get ready", work: "Hold", switch: "Switch sides", rest: "Rest" };
 
@@ -76,7 +75,6 @@ export function MobilityRunner(props: { core: Core; session: ActiveMobility }): 
   const [hurtOpen, setHurtOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [announce, setAnnounce] = useState("");
-  const timerTip = useTip("mobility.timer");
   const routine = findRoutine(a.plan.routine);
   const block = a.block ? blockStatus(core, now) : null;
 
@@ -223,7 +221,7 @@ export function MobilityRunner(props: { core: Core; session: ActiveMobility }): 
           </div>
         </header>
 
-        <section className="timer big" aria-label="Now" ref={timerTip}>
+        <section className="timer big" aria-label="Now">
           <p className="eyebrow">{phase(step)}</p>
           <div className="t" role="timer" aria-label={!timed ? `${item.amount} ${unit(item)}` : waiting ? (holdNext ? `${holdNext} hold ready: tap start` : "Ready: tap start") : `${phase(step)}: ${clock(remaining)} left${paused ? ", paused" : ""}`}>
             {face.t}
@@ -285,7 +283,7 @@ export function MobilityRunner(props: { core: Core; session: ActiveMobility }): 
           <Toggle
             id="hands-free"
             label="Hands-free"
-            hint="Holds start by themselves after a short countdown. Off: each one waits for you to tap Start."
+            hint="When on, holds start after a countdown. When off, tap Start for each hold."
             checked={a.handsFree}
             onChange={(on) => dispatch({ type: "mobilityHandsFree", on, now: at() })}
           />

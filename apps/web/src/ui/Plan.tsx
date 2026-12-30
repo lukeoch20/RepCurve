@@ -8,7 +8,6 @@ import { Hero, LineButton, Section, TopBar } from "./common";
 import { ExerciseLibrary } from "./ExerciseInfo";
 import { MobilitySection } from "./Mobility";
 import { PlanExplanation } from "./PlanExplanation";
-import { useTip } from "./tips";
 import { SessionRow } from "./Week";
 
 const MUSCLE_NAMES: Record<string, string> = {
@@ -40,10 +39,10 @@ export function Plan(props: { core: Core; history: SessionRecord[] }): React.Rea
   const [volume, setVolume] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const available = useMemo(() => new Set(contextFor(core).pool.exercises.map((e) => e.id)), [core]);
-  const weekTip = useTip("plan.week");
   const [lo, hi] = program.volumeTarget;
   const max = Math.max(hi + 4, ...MUSCLES.map((m) => program.weeklyVolume[m]));
-  const over = sessions.filter((s) => s.status === "done" || s.status === "skipped").length;
+  const done = sessions.filter((s) => s.status === "done").length;
+  const skipped = sessions.filter((s) => s.status === "skipped").length;
   const go = (v: boolean) => {
     setVolume(v);
     window.scrollTo(0, 0);
@@ -87,7 +86,7 @@ export function Plan(props: { core: Core; history: SessionRecord[] }): React.Rea
         <h1 className="title">Your week</h1>
       </header>
 
-      <Hero compact art="flag" eyebrow={`Week ${week}`} title={`${over} of ${sessions.length} done`}>
+      <Hero compact art="flag" eyebrow={`Week ${week}`} title={`${done} of ${sessions.length} done${skipped > 0 ? ` · ${skipped} skipped` : ""}`}>
         <div className="ticks" aria-hidden="true">
           {sessions.map((s) => <i key={s.index} className={s.status === "done" ? "on" : ""} />)}
         </div>
@@ -95,11 +94,12 @@ export function Plan(props: { core: Core; history: SessionRecord[] }): React.Rea
       </Hero>
 
       <Section title="Schedule">
-        <section className="card list lines" aria-label={`Week ${week} sessions`} ref={weekTip}>
+        <section className="card list lines" aria-label={`Week ${week} sessions`}>
           {sessions.map((s) => (
             <SessionRow key={s.index} session={s} units={units} />
           ))}
         </section>
+        <p className="meta small">If you miss a day, pick up where you left off.</p>
       </Section>
 
       <div className="card list">

@@ -10,7 +10,6 @@ import { useStore } from "../store/useAppStore";
 import { Icon, LineButton, Section, Seg, Sheet, Toggle } from "./common";
 import { ExerciseInfo } from "./ExerciseInfo";
 import { PosePanel } from "./StartPose";
-import { useTip } from "./tips";
 
 const SOURCE = new Map(MOBILITY_SOURCES.map((s) => [s.id, s]));
 const AREA_NAME: Record<string, string> = { knee: "knees", low_back: "lower back", shoulder: "shoulders", wrist: "wrists" };
@@ -154,16 +153,16 @@ export function MobilitySection(props: { core: Core; history: SessionRecord[]; b
   const totals = mobilityTotals(core, now);
   const [open, setOpen] = useState<string | null>(null);
   const [facts, setFacts] = useState(false);
-  const tip = useTip("plan.mobility", !props.bare);
   const routine = open ? findRoutine(open) : undefined;
+  const stage = (s: BlockStatus) => (s.reviewDue ? `All ${s.total} sessions done` : s.paused ? "Paused" : `Session ${s.done + 1} of ${s.total}`);
   const body = (
     <>
-      <p className="meta small">Stretching and slow, controlled drills, apart from your workouts. A few minutes on the floor, no equipment.</p>
+      <p className="meta small">{status ? `${status.routine.name}: ${stage(status).toLowerCase()}.` : "Choose a quick session or start a longer program."}</p>
       <div className="card list">
         {ROUTINES.map((r) => {
           const mine = status !== null && status.routine.id === r.id;
           const plan = routinePlan(core, r, mine ? status.level : 0, trained);
-          const when = mine ? (status.reviewDue ? `All ${status.total} sessions done` : status.paused ? "Paused" : `Session ${status.done + 1} of ${status.total}`) : r.kind === "block" ? `${r.weeks}-week block` : "Quick session";
+          const when = mine ? stage(status) : r.kind === "block" ? `${r.weeks}-week block` : "Quick session";
           return <LineButton key={r.id} icon="mobility" name={r.name} sub={<>{when} · about {mobilityMinutes(plan)} min · {plural(plan.items.length, "drill")}</>} onClick={() => setOpen(r.id)} />;
         })}
       </div>
@@ -181,7 +180,7 @@ export function MobilitySection(props: { core: Core; history: SessionRecord[]; b
   );
   if (props.bare) return body;
   return (
-    <Section title="Mobility" label="Mobility" tipRef={tip}>
+    <Section title="Mobility" label="Mobility">
       {body}
     </Section>
   );
@@ -325,7 +324,7 @@ function RoutineSheet(props: { core: Core; trained: string[]; routine: Routine; 
         <Toggle
           id="routine-hands-free"
           label="Hands-free"
-          hint="Holds start by themselves after a short countdown. Off: each one waits for you to tap Start."
+          hint="When on, holds start after a countdown. When off, tap Start for each hold."
           checked={handsFreeOn(core)}
           onChange={(on) => dispatch({ type: "mobilityHandsFree", on, now: Date.now() })}
         />

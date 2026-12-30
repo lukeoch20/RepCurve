@@ -205,9 +205,9 @@ export function Hero(props: {
 }
 
 /** A titled part of a screen: the heading with its rule and any action at the end, then the content. */
-export function Section(props: { title: string; action?: React.ReactNode; id?: string; className?: string; label?: string; children: React.ReactNode; tipRef?: React.Ref<HTMLElement> }): React.ReactElement {
+export function Section(props: { title: string; action?: React.ReactNode; id?: string; className?: string; label?: string; children: React.ReactNode }): React.ReactElement {
   return (
-    <section className={`section${props.className ? ` ${props.className}` : ""}`} id={props.id} aria-label={props.label} ref={props.tipRef}>
+    <section className={`section${props.className ? ` ${props.className}` : ""}`} id={props.id} aria-label={props.label}>
       <div className="section-head">
         <h2 className="h2">{props.title}</h2>
         {props.action}
