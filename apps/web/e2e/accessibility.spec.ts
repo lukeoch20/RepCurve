@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, openSettings, allSets } from "./helpers";
+import { onboard, openSettings, allSets, logSet } from "./helpers";
 
 /**
  * Automated stand-ins for checking the app with VoiceOver, large text and the smallest phone
@@ -44,8 +44,8 @@ async function throughAWorkout(page: Page, check: (where: string) => Promise<voi
   await allSets(page);
   await check("All sets");
   await page.getByRole("button", { name: "Back to current set" }).last().click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
+  await logSet(page);
   await expect(page.getByRole("timer")).toBeVisible();
   await check("Rest timer");
   await page.getByRole("button", { name: "End" }).click();

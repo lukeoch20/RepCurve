@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, logSet } from "./helpers";
 
 test("Progress makes a picture of your curve to share or save", async ({ page }) => {
   await onboard(page);
@@ -9,7 +9,7 @@ test("Progress makes a picture of your curve to share or save", async ({ page })
 
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
   await page.getByRole("button", { name: "Back to Today" }).click();

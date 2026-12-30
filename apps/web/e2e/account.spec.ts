@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { onboard, setUpAt70, openSettings } from "./helpers";
+import { onboard, setUpAt70, openSettings, logSet } from "./helpers";
 
 /** A pretend account server, kept outside the browser so it outlives a "deleted" app. */
 const URL_ = "https://accounts.example.test";
@@ -78,8 +78,8 @@ async function signIn(page: Page) {
 }
 async function workout(page: Page) {
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
+  await logSet(page);
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
   await page.getByRole("button", { name: "Back to Today" }).click();

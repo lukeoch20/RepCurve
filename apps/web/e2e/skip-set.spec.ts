@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, allSets } from "./helpers";
+import { onboard, allSets, logSet } from "./helpers";
 
 const setsDone = (page: Page) => page.getByText(/^\d+ of \d+ sets$/);
 
@@ -36,6 +36,6 @@ test("a set you're not feeling can be skipped, and taken back", async ({ page })
   await block.getByRole("button", { name: /^Set 1: / }).click();
   await block.getByRole("button", { name: "Skip this set (set 1)" }).click();
   await page.getByRole("button", { name: "Back to current set" }).last().click();
-  await page.getByRole("button", { name: /^Log set \d+$/ }).click();
+  await logSet(page);
   await expect(setsDone(page)).toHaveText(`1 of ${total - 1} sets`);
 });

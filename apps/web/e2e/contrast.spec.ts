@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, logSet } from "./helpers";
 
 /** WCAG contrast ratio between two computed rgb()/rgba() colours (alpha ignored; fields here are opaque). */
 function ratio(a: string, b: string): number {
@@ -20,8 +20,8 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 test("the selected lift on Progress is readable in every look, light and dark", async ({ page }) => {
   await onboard(page, "/test/");
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
+  await logSet(page);
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
   await page.getByRole("button", { name: "Back to Today" }).click();
@@ -106,7 +106,7 @@ test("everything on setup, a workout and the tabs can be read in every look", as
     await readableInEveryLook(page, "setup review");
   });
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   await readableInEveryLook(page, "workout");
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();

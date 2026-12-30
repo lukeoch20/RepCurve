@@ -71,16 +71,10 @@ export const TIPS = [
     body: "This is your set. Use − and + to record the weight and the reps you really did, even if they differ from the plan. Next time is planned from what you log.",
   },
   {
-    id: "run.effort",
-    kind: "lifting",
-    title: "Say what you had left",
-    body: "Reps in reserve are the good reps you could still have done. 1 or 2 is the sweet spot. 3+ at the top of the range moves you up sooner. 0, or losing your form, brings the next set down a step. If you don't say, nothing changes.",
-  },
-  {
     id: "run.done",
-    kind: "app",
-    title: "Done moves you along",
-    body: "Tap Done when the set is finished. In a pair, a short switch timer starts and you head to the other exercise. Its first set opens on its own.",
+    kind: "lifting",
+    title: "Log it, then say what you had left",
+    body: "After Log set, you're asked how many good reps you had left: your reps in reserve. 1 or 2 is the sweet spot. 3+ can move you up sooner. 0, or losing your form, drops the next set a step. Leave it blank and nothing changes.",
   },
   {
     id: "run.switch",
