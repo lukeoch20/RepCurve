@@ -23,3 +23,20 @@ test("reminders: pick training days and add them to the calendar as one repeatin
   expect(ics).toMatch(/DTSTART:\d{8}T183000/);
   await expect(page.getByText("Added for Mon, Wed, Sat at 18:30.")).toBeVisible();
 });
+
+test("reminders: the time box fits the screen", async ({ page }) => {
+  await onboard(page);
+  await openSettings(page, "Reminders");
+  const time = page.getByLabel("Reminder time");
+  // Only iOS widens a time box, and only while it keeps its native appearance, which no test browser
+  // reproduces. So check the appearance is off as well as the layout.
+  await expect(time).toHaveCSS("appearance", "none");
+  for (const width of [320, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    const box = (await time.boundingBox())!;
+    const button = (await page.getByRole("button", { name: "Add to my calendar" }).boundingBox())!;
+    expect(box.x, `left edge at ${width}`).toBeCloseTo(button.x, 0);
+    expect(box.width, `width at ${width}`).toBeCloseTo(button.width, 0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `no sideways scroll at ${width}`).toBeLessThanOrEqual(width);
+  }
+});
