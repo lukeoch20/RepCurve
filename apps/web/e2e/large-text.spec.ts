@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, logSet } from "./helpers";
 
 /** Numbers and units that run under a stepper's − or + button. */
 const overlaps = (page: Page) =>
@@ -29,7 +29,7 @@ for (const [name, css] of [
     await expect(page.locator(".stepper").first()).toBeVisible();
     expect(await overlaps(page)).toEqual([]);
 
-    await page.getByRole("button", { name: "Log set 1" }).first().click();
+    await logSet(page);
     const dock = page.locator(".timer");
     await expect(dock).toBeVisible();
     expect(await overlaps(page)).toEqual([]);
