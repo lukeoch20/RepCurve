@@ -2,7 +2,8 @@ import React, { useMemo, useState } from "react";
 import { EXERCISES, GROUPS, SOURCES, findExercise, getHowTo, ladderExercises } from "@repcurve/exercises";
 import type { Exercise, Tier } from "@repcurve/shared";
 import { itemLabel } from "../model/equipment";
-import { Art, Icon, Section, Seg, Sheet, type ArtName } from "./common";
+import { Icon, Section, Seg, Sheet } from "./common";
+import { PosePanel } from "./StartPose";
 
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
@@ -26,11 +27,6 @@ function needsText(e: Exercise): string | null {
   return sets.join(", or ");
 }
 
-/** The design has a drawing for the push-up so far; the rest go without. */
-export function artFor(id: string): ArtName | null {
-  return id === "push_up" ? "push" : null;
-}
-
 function TierTag(props: { tier: Tier }): React.ReactElement | null {
   const label = TIER_LABEL[props.tier];
   return label ? <span className="example-tag">{label}</span> : null;
@@ -50,7 +46,6 @@ export function ExerciseInfo(props: { exerciseId: string; onClose: () => void })
     );
   }
   const needs = needsText(e);
-  const art = artFor(e.id);
   // Rungs either side on its progression track; exercises at the same rung are listed as the same job.
   const ladder = ladderExercises(e.ladder).filter((x) => x.tier !== "retired");
   const easier = [...ladder].reverse().find((x) => x.ladderLevel < e.ladderLevel);
@@ -64,7 +59,7 @@ export function ExerciseInfo(props: { exerciseId: string; onClose: () => void })
         <p className="eyebrow accent">{e.group}{e.loadType === "bodyweight" ? " · Bodyweight" : ""}</p>
         <TierTag tier={e.tier} />
       </div>
-      {art ? <div className="illustration"><Art name={art} /></div> : null}
+      <PosePanel id={e.id} />
       {e.tier === "retired" ? <p className="banner adjust">No longer planned or offered: the evidence review found safer, better options for the same job.</p> : null}
       <p className="meta">
         Works your {list(e.targets.prime.map(anatomy))}

@@ -9,6 +9,7 @@ import { haptic } from "../platform/haptics";
 import { useNow, useStore } from "../store/useAppStore";
 import { Hero, Icon, Logo, Section, Sheet, Toggle } from "./common";
 import { BlockReview, DrillInfo } from "./Mobility";
+import { PoseBadge } from "./StartPose";
 import { useTip } from "./tips";
 
 const PHASE: Record<MobilityStep["kind"], string> = { ready: "Get ready", work: "Hold", switch: "Switch sides", rest: "Rest" };
@@ -216,7 +217,10 @@ export function MobilityRunner(props: { core: Core; session: ActiveMobility }): 
             {routine && routine.levels.length > 1 ? `Level ${a.plan.level + 1}` : "Mobility"}
             {block ? ` / session ${block.done + 1} of ${block.total}` : ""}
           </p>
-          <h1 className="title">{item.name}</h1>
+          <div className="spread">
+            <h1 className="title">{item.name}</h1>
+            <PoseBadge id={item.id} />
+          </div>
         </header>
 
         <section className="timer big" aria-label="Now" ref={timerTip}>

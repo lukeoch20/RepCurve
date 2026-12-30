@@ -9,6 +9,7 @@ import { unlockAudio } from "../platform/device";
 import { useStore } from "../store/useAppStore";
 import { Icon, LineButton, Section, Seg, Sheet, Toggle } from "./common";
 import { ExerciseInfo } from "./ExerciseInfo";
+import { PosePanel } from "./StartPose";
 import { useTip } from "./tips";
 
 const SOURCE = new Map(MOBILITY_SOURCES.map((s) => [s.id, s]));
@@ -25,6 +26,7 @@ export function DrillInfo(props: { id: string; ease?: string[]; onClose: () => v
         <span className="example-tag">{d.area}</span>
         <span className="example-tag">{d.kind === "hold" ? "Hold" : "Slow reps"}</span>
       </div>
+      <PosePanel id={d.id} />
       <p className="meta">
         {d.kind === "hold" ? "A stretch you hold still while the timer runs." : "A slow, controlled movement at your own pace: no timer."}
         {d.sided ? " One side, then the other." : ""} No equipment needed.
