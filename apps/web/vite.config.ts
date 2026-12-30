@@ -28,13 +28,16 @@ export default defineConfig(({ mode }) => {
   const artifact = mode === "artifact";
   const ios = mode === "ios";
   const test = mode === "staging";
+  // REPCURVE_CHANNEL=test makes an iPhone build of RepCurve Test (its accounts project, its own saved
+  // data), for TestFlight only: the iOS workflow gives it version 0.x so it can't be sent for review.
+  const channel = test || process.env.REPCURVE_CHANNEL === "test" ? "test" : "main";
   const icon = (name: string) => (test ? `test-${name}` : name);
   return {
     base: "./",
     esbuild: { jsx: "transform", jsxFactory: "React.createElement", jsxFragment: "React.Fragment" },
     define: {
       __RUNTIME__: JSON.stringify(artifact ? "artifact" : ios ? "ios" : "pwa"),
-      __CHANNEL__: JSON.stringify(test ? "test" : "main"),
+      __CHANNEL__: JSON.stringify(channel),
     },
     build: artifact
       ? {

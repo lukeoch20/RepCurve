@@ -26,6 +26,16 @@ on:
       - "pnpm-lock.yaml"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
+    inputs:
+      channel:
+        description: "main: the real app. test: RepCurve Test (accounts on), TestFlight only, version 0.9 so it can never be submitted."
+        type: choice
+        options: [main, test]
+        default: main
+      retire_only:
+        description: "Build nothing: keep only this build number in TestFlight and expire every older one (permanent)."
+        required: false
+        default: ""
 
 # Actions are pinned to a commit, as in ci.yml: this workflow holds the App Store key.
 permissions:
@@ -77,12 +87,12 @@ jobs:
           retention-days: 7
 
   tests:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !inputs.retire_only
     uses: ./.github/workflows/ci.yml
 
   testflight:
     needs: tests
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !inputs.retire_only
     runs-on: xcode-27
     timeout-minutes: 60
     concurrency:
@@ -99,7 +109,22 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Build the ios web assets and sync the Xcode project
-        run: pnpm build:ios
+        env:
+          REPCURVE_CHANNEL: ${{ inputs.channel || 'main' }}
+        run: |
+          pnpm build:ios
+          if [ "$REPCURVE_CHANNEL" = "test" ]; then
+            # Version 0.9 keeps a RepCurve Test build out of version 1.0: App Store Connect only
+            # attaches builds whose version matches, so it can be tested but never submitted.
+            echo "MARKETING_VERSION_ARG=MARKETING_VERSION=0.9" >> "$GITHUB_ENV"
+            # Only a RepCurve Test bundle has its storage prefix in it (the channel is fixed at build time).
+            grep -q '"repcurve-test"' -r apps/web/dist-ios/assets \
+              && echo "RepCurve Test build confirmed (accounts on)." \
+              || { echo "::error::The web assets were not built as RepCurve Test."; exit 1; }
+          else
+            echo "MARKETING_VERSION_ARG=" >> "$GITHUB_ENV"
+          fi
+          echo "Channel: $REPCURVE_CHANNEL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check the signing secrets and install the API key
         env:
@@ -161,6 +186,7 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM_ID_CLEAN" \
             CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            $MARKETING_VERSION_ARG \
             | tee "$RUNNER_TEMP/archive.log" | xcbeautify --renderer github-actions
           app="$RUNNER_TEMP/RepCurve.xcarchive/Products/Applications/App.app"
           find "$app" -depth \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' \) -print0 \
@@ -237,3 +263,26 @@ jobs:
       - name: Remove the API key
         if: always()
         run: rm -rf "$HOME/.appstoreconnect"
+
+  retire-old-builds:
+    # Once the new build is processed, it's the only one testers can install: every older build is
+    # expired (permanent), except one an App Store version in review or live depends on.
+    needs: testflight
+    if: always() && github.event_name != 'pull_request' && (needs.testflight.result == 'success' || inputs.retire_only != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: ios-testflight-retire
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Keep only the newest build in TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          KEEP: ${{ inputs.retire_only || github.run_number }}
+        run: node docs/app-store/testflight-builds.mjs
