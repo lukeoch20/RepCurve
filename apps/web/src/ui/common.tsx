@@ -145,7 +145,6 @@ const ART = {
   house: <><path d="M28 36v31h65V35L61 11Z" /><path d="M71 28V13h12v23" fill="#132938" /><path d="m15 38 45-32 47 32-7 7-40-28-39 28Z" fill="#df3722" /><path d="M51 68V44h17v24M35 43h10v11H35zM75 43h10v11H75Z" fill="#ffbe22" /><path d="M13 68h94" /></>,
   shoe: <><path d="M4 24h32M12 35h14M14 45h12" /><path d="M22 52 41 14q15 18 27 8c-1 14 4 23 26 27 11 1 16 5 14 16H24z" /><path d="M22 53q23 6 37 6h49v9H22z" fill="#e74b33" /><path d="m43 35 9 10 22-9-21 18Z" fill="#132938" /><path d="m62 32 10-4m-7 11 10-5m-3 10 8-5" /></>,
   flag: <><path d="M26 75V9" /><path d="m30 8 81 20-81 25Z" fill="#dd4026" /><path d="M33 10v41M39 11v38" stroke="#fff1cf" /><path d="m59 19 3 7 8 1-6 5 2 7-7-4-6 4 2-7-6-5 8-1Z" stroke="none" /></>,
-  push: <><path d="M6 67h109" strokeWidth="1.7" /><path d="M13 65 12 56l38-19 6 10-38 14 1 4Z" fill="#192c39" /><path d="M44 41q23-13 37-15l7 11-38 13Z" fill="#e3462d" /><path d="m78 32 6 30 7 2v2H79L70 36q1-8 8-4Z" /><path d="M89 23q-1-10 13-8c6 2 4 14 0 20l-5 1-10-6z" /><path fill="#132938" d="M88 28q-3-18 11-15l7 1q3 9-11 8l-1 7z" /></>,
 } as const;
 export type ArtName = keyof typeof ART;
 

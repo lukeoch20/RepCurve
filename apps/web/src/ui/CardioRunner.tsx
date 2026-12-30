@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { gentleCardio, type CardioSegment } from "@repcurve/engine";
-import { cardioLabel, clock } from "../model/format";
+import { cardioActivity, cardioLabel, clock } from "../model/format";
 import { cardioMinutesDone, cardioRemainingMs, elapsedMs } from "../model/session";
 import type { ActiveSession, Core } from "../model/types";
 import { beep, keepAwake, unlockAudio } from "../platform/device";
 import { haptic } from "../platform/haptics";
 import { useNow, useStore } from "../store/useAppStore";
 import { Icon, Section, Sheet, Toggle } from "./common";
+import { PoseBadge } from "./StartPose";
 import { useTip } from "./tips";
 
 const INTENT: Record<string, string> = { warmup: "Warm-up", easy: "Easy", steady: "Steady", hard: "Hard", cooldown: "Cool-down" };
@@ -89,7 +90,10 @@ export function CardioRunner(props: { core: Core; active: ActiveSession }): Reac
 
       <header className="stack">
         <p className="eyebrow accent">{cardioLabel(plan)} / effort {effortText(seg)}</p>
-        <h1 className="title">{c.finished ? "All done" : INTENT[seg.intent]}</h1>
+        <div className="spread">
+          <h1 className="title">{c.finished ? "All done" : INTENT[seg.intent]}</h1>
+          <PoseBadge id={cardioActivity(plan)} />
+        </div>
       </header>
 
       <section className="timer big" aria-label="Segment timer" ref={effortTip}>
