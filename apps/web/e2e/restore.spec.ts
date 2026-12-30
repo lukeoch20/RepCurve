@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, openSettings } from "./helpers";
+import { onboard, openSettings, logSet } from "./helpers";
 
 /**
  * Restoring a backup, the cases that matter when moving to a new phone (RC-06): the same
@@ -7,8 +7,8 @@ import { onboard, openSettings } from "./helpers";
  */
 async function finishOneWorkout(page: Page) {
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
+  await logSet(page);
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
   await page.getByRole("button", { name: "Back to Today" }).click();

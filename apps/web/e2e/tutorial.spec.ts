@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, openSettings } from "./helpers";
+import { onboard, openSettings, logSet } from "./helpers";
 
 // A brand-new user: tips on (the other specs turn them off). The pat on the back after each
 // exercise stays off here, so only tips appear as dialogs (e2e/pat.spec.ts covers it).
@@ -43,13 +43,12 @@ test("the first workout walks a newcomer through lifting basics and the app, one
   await gotIt(page, "Warm up first");
   await gotIt(page, "Log what you actually did");
   await page.locator(".runner-head").click({ position: { x: 5, y: 5 } });
-  await gotIt(page, "Say what you had left");
-  await gotIt(page, "Done moves you along");
+  await gotIt(page, "Log it, then say what you had left");
   await page.waitForTimeout(900);
   await expect(tip(page)).toHaveCount(0);
 
   // The superset switch is explained the moment it happens.
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   await gotIt(page, "Switch to the other exercise");
   await expect(tip(page)).toHaveCount(0);
 

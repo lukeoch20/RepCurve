@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, logSet } from "./helpers";
 
 test("a first workout earns a badge, starts the monthly challenge, and fills Progress", async ({ page }) => {
   await onboard(page);
@@ -7,7 +7,7 @@ test("a first workout earns a badge, starts the monthly challenge, and fills Pro
   await expect(page.getByRole("region", { name: /challenge$/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
   await expect(page.getByRole("heading", { name: "New badge!" })).toBeVisible();
@@ -36,7 +36,7 @@ test("a first workout earns a badge, starts the monthly challenge, and fills Pro
 test("no screen is wider than the phone (nothing scrolls sideways)", async ({ page }) => {
   await onboard(page);
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
   const width = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

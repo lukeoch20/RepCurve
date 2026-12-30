@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, allSets } from "./helpers";
+import { onboard, allSets, logSet } from "./helpers";
 
 const setsDone = (page: Page) => page.getByText(/^\d+ of \d+ sets$/);
 const total = async (page: Page) => Number((await setsDone(page).textContent())!.match(/of (\d+)/)![1]);
@@ -33,7 +33,7 @@ test("a set can be added to an exercise, logged like the others, and taken back 
   // Added and logged: it counts and stays.
   await block.getByRole("button", { name: `Add a set of ${name}` }).click();
   await block.getByRole("button", { name: new RegExp(`^Set ${planned + 1}: .*, to do$`) }).click();
-  await block.getByRole("button", { name: `Log set ${planned + 1}` }).click();
+  await logSet(page, undefined, block.getByRole("button", { name: `Log set ${planned + 1}` }));
   await expectCount(page, `1 of ${before + 1} sets`);
   await expect(block.getByRole("button", { name: `Remove set ${planned + 1}` })).toHaveCount(0);
 });
@@ -54,7 +54,7 @@ test("each exercise says why it has this weight", async ({ page }) => {
 test("the end of a switch is announced, not just beeped", async ({ page }) => {
   await onboard(page);
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   const dock = page.getByRole("timer");
   await expect(dock).toContainText("Switch");
   // Shorten the 20-second switch so it runs out.

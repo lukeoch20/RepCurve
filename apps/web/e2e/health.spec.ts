@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { onboard, setUpAt70, openSettings } from "./helpers";
+import { onboard, setUpAt70, openSettings, logSet } from "./helpers";
 
 test("health questions at 70: a yes puts training on hold until a doctor has cleared them", async ({ page }) => {
   await setUpAt70(page);
@@ -37,7 +37,7 @@ test("back after a month: illness or injury waits for a go-ahead, then starts ge
   await page.clock.install({ time: new Date("2026-10-05T07:00:00") });
   await onboard(page);
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
   await page.getByRole("button", { name: "Back to Today" }).click();

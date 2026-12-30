@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, logSet } from "./helpers";
 
 /**
  * The phone lifecycle, simulated (RC-07): stands in for locking the phone mid-rest, taking a
@@ -40,8 +40,8 @@ test.beforeEach(async ({ page }) => {
 test("rest keeps time through a locked phone, a call and a force-quit, without losing or doubling sets", async ({ page, context }) => {
   await onboard(page);
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
+  await logSet(page);
   await expect(page.getByRole("timer")).toContainText("Rest");
   await expect(progress(page)).toHaveText(/^2 of/);
   const start = await restLeft(page);
@@ -71,7 +71,7 @@ test("rest keeps time through a locked phone, a call and a force-quit, without l
   // Back after the rest ended while away: it says so, once.
   await suspend(reopened, 120_000);
   await expect(reopened.getByRole("timer")).toContainText("Rest over");
-  await reopened.getByRole("button", { name: /^Log set \d+$/ }).first().click();
+  await logSet(reopened);
   await expect(progress(reopened)).toHaveText(/^3 of/);
 });
 
@@ -83,7 +83,7 @@ test("a set logged offline is kept through a reload and after reconnecting", asy
   });
   await page.getByRole("button", { name: "Start workout" }).click();
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await logSet(page);
   await expect(progress(page)).toHaveText(/^1 of/);
   // Reloading with no network runs from the service worker's cache. Playwright's WebKit can't
   // reload while offline (an internal error), so there the set is checked after reconnecting.
