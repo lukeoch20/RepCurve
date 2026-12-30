@@ -1,16 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, allSets } from "./helpers";
 
 test("reps in reserve decide the next set: nothing is picked for you, and 0 drops a step", async ({ page }) => {
   await onboard(page);
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await allSets(page);
   const block = page.locator("article.block").first();
   await block.getByRole("button", { name: /^Add a set of/ }).click();
+  await block.getByRole("button", { name: /^Set 1: / }).click();
   const reserve = block.getByRole("group", { name: "Reps in reserve" });
   await expect(reserve.getByRole("button")).toHaveText(["0", "1", "2", "3+"]);
   for (const b of await reserve.getByRole("button").all()) await expect(b).toHaveAttribute("aria-pressed", "false");
   await reserve.getByRole("button", { name: "0" }).click();
-  await block.getByRole("button", { name: "Done · set 1" }).click();
+  await block.getByRole("button", { name: "Log set 1" }).click();
   await expect(block.getByRole("status").filter({ hasText: "Nothing left in reserve" })).toContainText("Drop to");
   await expect(block.getByRole("button", { name: /^Set 1: .* 0 left, done$/ })).toBeVisible();
 });

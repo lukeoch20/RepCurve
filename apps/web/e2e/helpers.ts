@@ -55,3 +55,18 @@ export async function setUpAt70(page: Page, path = "/"): Promise<void> {
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Start training" }).click();
 }
+
+/** Settings, opened at its list or at one of its pages. */
+export async function openSettings(page: Page, row?: string): Promise<void> {
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Settings", exact: true }).click();
+  if (row) await page.locator("button.line", { hasText: row }).first().click();
+}
+
+/** The Collection list on the Appearance page, from anywhere with the tab bar. */
+export const openLooks = (page: Page): Promise<void> => openSettings(page, "Appearance");
+
+/** During a workout: every exercise with its sets, instead of the one set up next. */
+export async function allSets(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "All sets" }).click();
+  await page.getByRole("heading", { name: "All sets" }).waitFor();
+}

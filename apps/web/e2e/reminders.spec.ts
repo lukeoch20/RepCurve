@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, openSettings } from "./helpers";
 
 test("reminders: pick training days and add them to the calendar as one repeating event", async ({ page }) => {
   await onboard(page);
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openSettings(page, "Reminders");
   const days = page.getByRole("group", { name: "Training days" });
   await expect(days).toBeVisible();
   // Start from Monday, Wednesday and Saturday.

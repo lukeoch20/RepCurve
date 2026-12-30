@@ -3,107 +3,83 @@ import { displayLoad, type Units } from "@repcurve/shared";
 import { badges, equivalent, lifetimeMovedKg, liftLevel, monthCalendar, type Badge, type Challenge } from "../model/gamify";
 import type { LiftSeries } from "../model/progress";
 import type { Core, SessionRecord } from "../model/types";
-import { Icon, Sheet } from "./common";
+import { Hero, Icon, Section, Sheet } from "./common";
 
 const TIER_LABEL = { bronze: "Bronze", silver: "Silver", gold: "Gold", platinum: "Platinum" } as const;
 
-/** Pixel Press medal sprite on a 12 × 12 grid of 4-unit pixels: ribbon tabs, a stepped edge and the disc. */
-const sprite = (rows: string[], on: string) =>
-  rows
-    .map((row, y) => [...row.matchAll(new RegExp(`${on}+`, "g"))].map((m) => `M${m.index! * 4} ${y * 4}h${m[0].length * 4}v4h-${m[0].length * 4}z`).join(""))
-    .join("");
-const MEDAL_SPRITE = [
-  "...rr..rr...",
-  "...rr..rr...",
-  "...eeeeee...",
-  "..effffffe..",
-  ".effffffffe.",
-  ".effffffffe.",
-  ".effffffffe.",
-  ".effffffffe.",
-  ".effffffffe.",
-  "..effffffe..",
-  "...eeeeee...",
-  "............",
-];
-const PX_RIBBON = sprite(MEDAL_SPRITE, "r");
-const PX_EDGE = sprite(MEDAL_SPRITE, "e");
-const PX_FILL = sprite(MEDAL_SPRITE, "f");
+/** A badge's scalloped edge: sixteen points round a circle. */
+const EDGE = "M40.0 2.0L46.4 7.6L54.5 4.9L58.3 12.6L66.9 13.1L67.4 21.7L75.1 25.5L72.4 33.6L78.0 40.0L72.4 46.4L75.1 54.5L67.4 58.3L66.9 66.9L58.3 67.4L54.5 75.1L46.4 72.4L40.0 78.0L33.6 72.4L25.5 75.1L21.7 67.4L13.1 66.9L12.6 58.3L4.9 54.5L7.6 46.4L2.0 40.0L7.6 33.6L4.9 25.5L12.6 21.7L13.1 13.1L21.7 12.6L25.5 4.9L33.6 7.6Z";
 
-/** A medal: tier colour and a short mark when earned, an outline while locked. */
+/** A badge: its tier's colour and a short mark, or greyed while it's still to earn. */
 export function Medal(props: { badge: Pick<Badge, "mark" | "tier" | "earned">; size?: number }): React.ReactElement {
-  const s = props.size ?? 48;
-  const on = !!props.badge.earned;
+  const s = props.size ?? 68;
+  const { mark, tier, earned } = props.badge;
   return (
-    <svg width={s} height={s} viewBox="0 0 48 48" aria-hidden="true" className={`medal ${on ? props.badge.tier : "locked"}`}>
-      <path className="ribbon" d="M15 2h7l4 14h-7zM33 2h-7l-4 14h7z" />
-      <circle className="disc" cx="24" cy="29" r="16" />
-      <circle className="rim" cx="24" cy="29" r="12.5" fill="none" />
-      <text className="mark" x="24" y="33.5" textAnchor="middle" fontSize={props.badge.mark.length > 2 ? 9 : 12} fontWeight="700">
-        {props.badge.mark}
-      </text>
-      {/* Cut Like a Diamond: the mark on a plate in the tier's metal, over a cut diamond (drawn by the
-          style) when earned, or over this outline while locked. */}
-      <g className="dm">
-        <path className="dm-outline" d="M13 9h22l10 12-21 24L3 21z M3 21h42 M13 9l5 12 6 24 6-24 5-12 M18 21l6-12 6 12" />
-        <rect className="dm-plate" x={props.badge.mark.length > 2 ? 10 : 13} y="24" width={props.badge.mark.length > 2 ? 28 : 22} height="13" rx="3" />
-        <text className="dm-mark" x="24" y="34" textAnchor="middle" fontSize={props.badge.mark.length > 2 ? 9 : 11} fontWeight="700">
-          {props.badge.mark}
-        </text>
-      </g>
-      {/* The Pixel Press sprite: shown instead of the round medal in that style. */}
-      <g className="px" shapeRendering="crispEdges">
-        <path className="px-ribbon" d={PX_RIBBON} />
-        <path className="px-edge" d={PX_EDGE} />
-        <path className="px-fill" d={PX_FILL} />
-        <text className="px-mark" x="24" y="31" textAnchor="middle" fontSize={props.badge.mark.length > 2 ? 9 : 11}>
-          {props.badge.mark}
-        </text>
-      </g>
+    <svg width={s} height={s} viewBox="0 0 80 80" aria-hidden="true" className={`medal ${earned ? tier : "locked"}`} fill="var(--tier)" stroke="var(--edge)" strokeWidth="1.8" strokeLinejoin="round">
+      <path d={EDGE} />
+      <circle cx="40" cy="40" r="29" />
+      <circle cx="40" cy="40" r="25" strokeWidth="1.1" strokeDasharray="2 2" />
+      <path d="M40 13l2 5 5 .4-4 3 1 5-4-3-4 3 1-5-4-3 5-.4z" fill="var(--edge)" stroke="none" />
+      <text className={mark.length > 3 ? "long" : undefined} x="40" y="51" textAnchor="middle" stroke="none">{mark}</text>
+      <path d="M28 56h24l-3 3H31z" fill="var(--edge)" stroke="none" />
     </svg>
   );
 }
 
 const shortDate = (t: number) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
-/** Every badge: earned ones first (newest first), then the ones closest to being earned. */
-export function TrophyShelf(props: { core: Core; history: SessionRecord[] }): React.ReactElement {
+/** The badges: earned ones first (newest first), then the ones closest to being earned. The first six, or `all` of them. */
+export function TrophyShelf(props: { core: Core; history: SessionRecord[]; all?: boolean; onOpen?: () => void }): React.ReactElement {
   const all = useMemo(() => badges(props.history, props.core), [props.history, props.core]);
   const [open, setOpen] = useState<Badge | null>(null);
-  const [showAll, setShowAll] = useState(false);
   const earned = all.filter((b) => b.earned).sort((a, b) => b.earned!.at - a.earned!.at);
   const locked = all.filter((b) => !b.earned).sort((a, b) => b.progress!.have / b.progress!.need - a.progress!.have / a.progress!.need);
-  const shown = showAll ? [...earned, ...locked] : [...earned, ...locked].slice(0, 9);
-  return (
-    <section className="card stack" style={{ gap: 12 }}>
-      <div className="card-head">
-        <h2 className="h3">Trophies</h2>
-        <span className="meta small num">{earned.length} of {all.length} earned</span>
-      </div>
-      <div className="trophies">
-        {shown.map((b) => (
-          <button key={b.id} type="button" className={`trophy${b.earned ? "" : " locked"}`} onClick={() => setOpen(b)} aria-label={`${b.name}: ${b.earned ? `earned ${shortDate(b.earned.at)}` : `locked, ${b.progress!.have} of ${b.progress!.need}`}`}>
-            <Medal badge={b} />
-            <span className="trophy-name">{b.name}</span>
-            {b.earned ? null : <span className="trophy-bar" aria-hidden="true"><i style={{ width: `${(b.progress!.have / b.progress!.need) * 100}%` }} /></span>}
-          </button>
-        ))}
-      </div>
-      {all.length > 9 ? (
-        <button type="button" className="btn ghost" style={{ alignSelf: "flex-start" }} onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>
-          {showAll ? "Show fewer" : `Show all ${all.length}`}
+  const shown = props.all ? [...earned, ...locked] : [...earned, ...locked].slice(0, 6);
+  const grid = (
+    <div className="trophies">
+      {shown.map((b) => (
+        <button key={b.id} type="button" className={`trophy${b.earned ? "" : " locked"}`} onClick={() => setOpen(b)} aria-label={`${b.name}: ${b.earned ? `earned ${shortDate(b.earned.at)}` : `locked, ${b.progress!.have} of ${b.progress!.need}`}`}>
+          <Medal badge={b} />
+          <span className="trophy-name">{b.name}</span>
+          {b.earned ? null : <span className="trophy-bar" aria-hidden="true"><i style={{ width: `${(b.progress!.have / b.progress!.need) * 100}%` }} /></span>}
         </button>
-      ) : null}
-      {open ? (
-        <Sheet title={open.name} onClose={() => setOpen(null)}>
-          <div style={{ display: "flex", justifyContent: "center" }}><Medal badge={open} size={96} /></div>
-          <p className="prose" style={{ textAlign: "center" }}>{open.how}.</p>
-          <p className="meta" style={{ textAlign: "center" }}>
-            {open.earned ? `${TIER_LABEL[open.tier]} · earned ${shortDate(open.earned.at)}` : `${TIER_LABEL[open.tier]} · ${open.progress!.have.toLocaleString()} of ${open.progress!.need.toLocaleString()} so far`}
-          </p>
-        </Sheet>
-      ) : null}
-    </section>
+      ))}
+    </div>
+  );
+  const sheet = open ? (
+    <Sheet title={open.earned ? "Badge earned" : "Still to earn"} onClose={() => setOpen(null)}>
+      <div className="stack" style={{ alignItems: "center", textAlign: "center" }}>
+        <Medal badge={open} size={150} />
+        <h3 className="title">{open.name}</h3>
+        <p className="prose">{open.how}.</p>
+        <p className="meta small">
+          {open.earned ? `${TIER_LABEL[open.tier]} · earned ${shortDate(open.earned.at)}` : `${TIER_LABEL[open.tier]} · ${open.progress!.have.toLocaleString()} of ${open.progress!.need.toLocaleString()} so far`}
+        </p>
+      </div>
+    </Sheet>
+  ) : null;
+  if (props.all) {
+    return (
+      <>
+        <Hero eyebrow="Collection" title={`${earned.length} of ${all.length}`} art="flag"><p className="meta">Newest first, then the closest to earn.</p></Hero>
+        {grid}
+        {sheet}
+      </>
+    );
+  }
+  return (
+    <Section
+      title="Trophies"
+      action={
+        <button type="button" className="link" onClick={props.onOpen} aria-label={`${earned.length} of ${all.length} earned. Open the trophy case`}>
+          <Icon name="cup" size={19} />
+          {earned.length} of {all.length}
+        </button>
+      }
+    >
+      {grid}
+      {sheet}
+    </Section>
   );
 }
 
@@ -119,7 +95,7 @@ export function ChallengeCard(props: { challenge: Challenge; compact?: boolean }
     <section className={props.compact ? "challenge compact" : "card stack challenge"} style={props.compact ? undefined : { gap: 10 }} aria-label={`${c.month} challenge`}>
       <div className="spread">
         <span className={props.compact ? "eyebrow" : "h3"}>{c.month} challenge</span>
-        <span className="num" style={{ fontWeight: 600 }}>{c.done}/{c.target}</span>
+        <span className="num" style={{ fontWeight: 700 }}>{c.done} / {c.target}</span>
       </div>
       <div className="challenge-bar" role="progressbar" aria-valuemin={0} aria-valuemax={c.target} aria-valuenow={Math.min(c.done, c.target)} aria-label={`${c.done} of ${c.target} workouts`}>
         <i style={{ width: `${pct * 100}%` }} />
@@ -146,11 +122,10 @@ export function CalendarCard(props: { history: SessionRecord[]; now: number }): 
   return (
     <section className="card stack" style={{ gap: 10 }}>
       <div className="card-head">
-        <h2 className="h3">Calendar</h2>
-        <div className="row" style={{ gap: 4, alignItems: "center" }}>
-          <button type="button" className="btn small ghost" aria-label="Previous month" disabled={atStart} onClick={() => step(-1)}><Icon name="chevronLeft" size={16} /></button>
-          <span className="meta small" style={{ minWidth: "7.5rem", textAlign: "center" }}>{label}</span>
-          <button type="button" className="btn small ghost" aria-label="Next month" disabled={atEnd} onClick={() => step(1)}><Icon name="chevronRight" size={16} /></button>
+        <h2 className="h3">{label}</h2>
+        <div className="row" style={{ gap: 4 }}>
+          <button type="button" className="icon-btn" aria-label="Previous month" disabled={atStart} onClick={() => step(-1)}><Icon name="chevronLeft" size={16} /></button>
+          <button type="button" className="icon-btn" aria-label="Next month" disabled={atEnd} onClick={() => step(1)}><Icon name="chevronRight" size={16} /></button>
         </div>
       </div>
       <div className="calendar" role="img" aria-label={`${label}: ${count} days with a workout`}>
@@ -180,27 +155,25 @@ export function RecordsWall(props: { lifts: LiftSeries[]; units: Units }): React
   });
   const shown = showAll ? rows : rows.slice(0, 5);
   return (
-    <section className="card stack" style={{ gap: 4 }}>
-      <div className="card-head">
-        <h2 className="h3">Personal records</h2>
-        <span className="meta small">best so far · level</span>
-      </div>
-      {shown.map(({ l, value, level, unit }) => (
-        <div key={l.id} className="lift">
-          <div>
-            <div className="name">{l.name}</div>
-            <div className="now num">{Math.round(value * 10) / 10} {unit}</div>
+    <Section title="Personal records">
+      <div className="card list">
+        {shown.map(({ l, value, level, unit }) => (
+          <div key={l.id} className="lift">
+            <div>
+              <div className="name">{l.name}</div>
+              <div className="now num">{Math.round(value * 10) / 10} {unit}</div>
+            </div>
+            <span className="level-chip num">Level {level}</span>
           </div>
-          <span className="level-chip num" aria-label={`Level ${level}`}>Lv {level}</span>
-        </div>
-      ))}
+        ))}
+      </div>
       {rows.length > 5 ? (
-        <button type="button" className="btn ghost" style={{ alignSelf: "flex-start" }} onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>
+        <button type="button" className="link" style={{ alignSelf: "flex-start" }} onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>
           {showAll ? "Show fewer" : `Show all ${rows.length}`}
         </button>
       ) : null}
       <p className="meta small">Each lift levels up with every 5% on its estimated max, or 2 more reps on bodyweight moves.</p>
-    </section>
+    </Section>
   );
 }
 
@@ -210,10 +183,8 @@ export function LifetimeCard(props: { history: SessionRecord[]; units: Units }):
   if (kg <= 0) return null;
   const like = equivalent(kg);
   return (
-    <section className="card stack" style={{ gap: 4 }}>
-      <span className="eyebrow">Lifted in total</span>
-      <span className="hero-num num">{Math.round(displayLoad(kg, props.units)).toLocaleString()} {props.units}</span>
-      {like ? <span className="meta">That's {like}.</span> : null}
-    </section>
+    <Hero compact eyebrow="Lifted in total" title={<span className="num">{Math.round(displayLoad(kg, props.units)).toLocaleString()} {props.units}</span>} art="bell">
+      {like ? <p className="meta">That's {like}.</p> : null}
+    </Hero>
   );
 }

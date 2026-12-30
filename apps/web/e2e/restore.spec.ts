@@ -1,17 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, openSettings } from "./helpers";
 
 /**
  * Restoring a backup, the cases that matter when moving to a new phone (RC-06): the same
  * backup twice, a damaged one, an older one, a very large one, and undoing a restore.
  */
 async function finishOneWorkout(page: Page) {
-  await page.getByRole("button", { name: "Start session" }).click();
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Back to Today" }).click();
 }
 async function exportBackup(page: Page): Promise<Record<string, unknown> & { history: Record<string, unknown>[] }> {
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export backup" }).click()]);
@@ -21,16 +21,16 @@ async function exportBackup(page: Page): Promise<Record<string, unknown> & { his
 const importFile = (page: Page, text: string) =>
   page.locator('input[type="file"][accept*="json"]').setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(text) });
 const sessionsStat = async (page: Page) => {
-  await page.getByRole("button", { name: "Progress" }).click();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
   const n = await page.locator(".stat").filter({ hasText: "sessions" }).locator("b").innerText();
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openSettings(page, "Data & diagnostics");
   return Number(n.replace(/,/g, ""));
 };
 
 test("restores are previewed, refused when damaged, survive a large history and can be undone", async ({ page }) => {
   await onboard(page);
   await finishOneWorkout(page);
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openSettings(page, "Data & diagnostics");
   const backup = await exportBackup(page);
   expect(backup.history).toHaveLength(1);
   const confirm = page.locator(".banner").filter({ hasText: "Replace everything with this backup?" });
@@ -65,7 +65,7 @@ test("restores are previewed, refused when damaged, survive a large history and 
 
   // Reload: the undone state is what's saved.
   await page.reload();
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openSettings(page, "Data & diagnostics");
   expect(await sessionsStat(page)).toBe(1);
 
   // Deleting everything also deletes the copy kept for undo.

@@ -72,7 +72,7 @@ These need Xcode's own editors, so they aren't in the repo yet.
 ## Icons and launch screen
 
 `pnpm --filter @repcurve/web ios-assets` renders the 1024 px App Store icon and the launch
-image from the same mark as the web icons (`scripts/make-ios-assets.mjs`).
+image from the same artwork as the web icons (`scripts/make-ios-assets.mjs`).
 
 ## Before submitting
 

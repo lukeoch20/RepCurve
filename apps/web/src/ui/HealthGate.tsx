@@ -4,7 +4,7 @@ import { holdReason } from "../model/health";
 import type { Core, HealthAnswers } from "../model/types";
 import { cloudConfig } from "../platform/cloudConfig";
 import { useStore } from "../store/useAppStore";
-import { Choice, Seg } from "./common";
+import { ChipGrid, Choice, Icon } from "./common";
 
 const accounts = cloudConfig() !== null;
 const QUESTIONS: { key: keyof HealthAnswers; text: string; label: string }[] = [
@@ -19,13 +19,17 @@ export function HealthQuestions(): React.ReactElement {
   const [a, setA] = useState<Partial<HealthAnswers>>({});
   const done = QUESTIONS.every((q) => a[q.key] !== undefined);
   return (
-    <section className="card stack" aria-labelledby="health-q">
-      <h2 className="h3" id="health-q">Three questions before you start</h2>
-      <p className="meta small">A yes means a quick check with your doctor first. {accounts ? "Your answers are kept in the app on this device, not in your account, so you may be asked again after a reinstall." : "Your answers stay with your training data and go nowhere else."}</p>
+    <section className="stack-lg" aria-labelledby="health-q">
+      <div className="stack">
+        <p className="eyebrow accent">Health check</p>
+        <h2 className="h2" id="health-q">Three questions before you start</h2>
+      </div>
+      <p className="meta">A yes means a quick check with your doctor first. {accounts ? "Your answers are kept in the app on this device, not in your account, so you may be asked again after a reinstall." : "Your answers stay with your training data and go nowhere else."}</p>
       {QUESTIONS.map((q) => (
-        <div key={q.key} className="field">
-          <span>{q.text}</span>
-          <Seg
+        <div key={q.key} className="card stack">
+          <span style={{ fontWeight: 700 }}>{q.text}</span>
+          <ChipGrid
+            cols={2}
             label={q.label}
             value={a[q.key] === undefined ? undefined : a[q.key] ? "yes" : "no"}
             onChange={(v) => setA((x) => ({ ...x, [q.key]: v === "yes" }))}
@@ -35,6 +39,7 @@ export function HealthQuestions(): React.ReactElement {
       ))}
       <button type="button" className="btn primary" disabled={!done} onClick={() => dispatch({ type: "health", answers: a as HealthAnswers, now: Date.now() })}>
         Save my answers
+        <Icon name="check" size={19} />
       </button>
       <button type="button" className="btn ghost" onClick={() => dispatch({ type: "health", answers: null, now: Date.now() })}>
         Not now
@@ -54,7 +59,7 @@ export function AwayQuestion(): React.ReactElement {
   const answer = (cleared: boolean) => dispatch({ type: "away", answer: { reason: "medical", cleared }, areas, now: Date.now() });
   return (
     <section className="card stack" aria-labelledby="away-q">
-      <h2 className="h3" id="away-q">What kept you away?</h2>
+      <h2 className="h2" id="away-q">What kept you away?</h2>
       <Choice
         label="What kept you away"
         value={medical ? "medical" : undefined}
@@ -68,7 +73,7 @@ export function AwayQuestion(): React.ReactElement {
         <>
           <div className="field">
             <span className="label">Was one of these affected?</span>
-            <div className="row-wrap" role="group" aria-label="Areas affected">
+            <div className="grid-2 checks" role="group" aria-label="Areas affected">
               {AREAS.map(([k, label]) => (
                 <button key={k} type="button" className="chip" aria-pressed={areas.includes(k)} onClick={() => setAreas((x) => (x.includes(k) ? x.filter((y) => y !== k) : [...x, k]))}>
                   {label}
@@ -98,7 +103,7 @@ export function OnHold(props: { core: Core }): React.ReactElement | null {
   if (!hold) return null;
   return (
     <section className="card stack" aria-labelledby="hold">
-      <h2 className="h3" id="hold">{hold === "away" ? "Your plan is waiting for you" : "Check with your doctor first"}</h2>
+      <h2 className="h2" id="hold">{hold === "away" ? "Your plan is waiting for you" : "Check with your doctor first"}</h2>
       {hold === "symptoms" ? (
         <div className="banner stop">
           <b>Happening now?</b>

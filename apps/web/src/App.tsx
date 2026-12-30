@@ -9,10 +9,10 @@ import { Onboarding } from "./ui/Onboarding";
 import { Plan } from "./ui/Plan";
 import { Progress } from "./ui/Progress";
 import { SessionRunner } from "./ui/SessionRunner";
-import { Settings } from "./ui/Settings";
+import { Settings, type SettingsPage } from "./ui/Settings";
 import { Today } from "./ui/Today";
 import { TipsProvider } from "./ui/tips";
-import { CurveMark, Icon } from "./ui/common";
+import { Buddy, Icon, Logo } from "./ui/common";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { EMPTY_DATA, type AppData } from "./model/types";
 import { applyUpdate, onUpdateReady, updateOffered, updateReady } from "./platform/update";
@@ -89,6 +89,10 @@ export function App(): React.ReactElement {
   const [setUpAgain, setSetUpAgain] = useState(false);
   // "What RepCurve knows", opened from Settings or Progress, over the tab it came from.
   const [knows, setKnows] = useState(false);
+  // A page opened inside Settings; its tab goes back to the list.
+  // Tapping a tab opens it at its first page, even from one of its own pages.
+  const [visit, setVisit] = useState(0);
+  const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
   const [update, setUpdate] = useState(updateReady);
   useEffect(() => onUpdateReady(() => setUpdate(true)), []);
 
@@ -109,7 +113,8 @@ export function App(): React.ReactElement {
   if (!store.ready) {
     body = (
       <main className="app stack" style={{ paddingTop: "calc(48px + env(safe-area-inset-top, 0px))", alignItems: "center" }}>
-        <CurveMark size={48} />
+        <Buddy />
+        <Logo />
         <p className="meta">Loading your training…</p>
       </main>
     );
@@ -146,17 +151,17 @@ export function App(): React.ReactElement {
           ) : (
             <KnowsOpener value={() => { setKnows(true); window.scrollTo(0, 0); }}>
               {tab === "today" ? <Today core={core} history={history} /> : null}
-              {tab === "plan" ? <Plan core={core} history={history} /> : null}
-              {tab === "progress" ? <Progress core={core} history={history} /> : null}
-              {tab === "settings" ? <Settings core={core} onEditSetup={() => setEditingSetup(true)} /> : null}
+              {tab === "plan" ? <Plan key={visit} core={core} history={history} /> : null}
+              {tab === "progress" ? <Progress key={visit} core={core} history={history} onToday={() => { setTab("today"); window.scrollTo(0, 0); }} /> : null}
+              {tab === "settings" ? <Settings core={core} page={settingsPage} onPage={setSettingsPage} onEditSetup={() => setEditingSetup(true)} /> : null}
             </KnowsOpener>
           )}
         </main>
         <div className="tabbar">
           <nav aria-label="Sections">
             {TABS.map((t) => (
-              <button key={t.id} type="button" aria-current={tab === t.id ? "page" : undefined} onClick={() => { setTab(t.id); setKnows(false); window.scrollTo(0, 0); }}>
-                <Icon name={t.id} size={22} strokeWidth={tab === t.id ? 2 : 1.7} />
+              <button key={t.id} type="button" aria-current={tab === t.id ? "page" : undefined} onClick={() => { setTab(t.id); setKnows(false); setSettingsPage(null); setVisit((v) => v + 1); window.scrollTo(0, 0); }}>
+                <Icon name={t.id} size={24} />
                 {t.label}
               </button>
             ))}
@@ -172,7 +177,6 @@ export function App(): React.ReactElement {
       <div className="status-shade" aria-hidden="true" />
       {IS_TEST ? (
         <div className="test-strip" role="note">
-          <CurveMark size={16} />
           RepCurve Test · separate data
         </div>
       ) : null}

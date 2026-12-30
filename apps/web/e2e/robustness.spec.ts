@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { onboard } from "./helpers";
+import { onboard, openSettings } from "./helpers";
 
 test("a sheet keeps keyboard focus inside, closes on Escape and hands focus back", async ({ page }) => {
   await onboard(page);
@@ -47,9 +47,9 @@ test("a backup with values the app doesn't know restores and plans, and one it c
   await page.getByLabel("Backup text").fill(JSON.stringify(backup));
   await page.getByRole("button", { name: "Check backup" }).click();
   await page.getByRole("button", { name: "Restore", exact: true }).click();
-  await expect(page.getByText(/Week \d+ · session 4/)).toBeVisible();
+  await expect(page.getByText(/^Session 4\b/)).toBeVisible();
   await expect(page.getByText("RepCurve hit a problem")).toHaveCount(0);
-  await page.getByRole("button", { name: "Plan" }).click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
   await expect(page.getByText("RepCurve hit a problem")).toHaveCount(0);
 });
 
@@ -64,7 +64,7 @@ test("a full phone is named, with a backup button beside it", async ({ page }) =
   });
   await onboard(page);
   await page.evaluate(() => localStorage.setItem("e2e.full", "1"));
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
   const toast = page.getByRole("alert").filter({ hasText: "out of space" });
   await expect(toast).toContainText("Your phone is out of space for RepCurve's data. Save a backup, then free some space.");
   await expect(toast.getByRole("button", { name: "Save a backup" })).toBeVisible();
@@ -81,15 +81,15 @@ test("a tap that fails inside the planner changes nothing, says so, and is logge
   });
   await onboard(page);
   await page.evaluate(() => localStorage.setItem("e2e.fail", "1"));
-  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "That didn't work, so nothing was changed." })).toBeVisible();
   // Still on Today, not a blank page or the crash screen.
   await expect(page.getByText("RepCurve hit a problem")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Start session" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start workout" })).toBeVisible();
   await page.evaluate(() => localStorage.removeItem("e2e.fail"));
   await page.getByRole("button", { name: "Dismiss" }).click();
-  await page.getByRole("button", { name: "Start session" }).click();
-  await expect(page.getByRole("button", { name: "Done · set 1" }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await expect(page.getByRole("button", { name: "Log set 1" }).first()).toBeVisible();
   const log = await page.evaluate(() => JSON.parse(localStorage.getItem("repcurve.crashes") ?? "[]") as { where: string; message: string }[]);
   expect(log).toEqual([expect.objectContaining({ where: "action: start", message: "Error: planner failed" })]);
 });
@@ -106,8 +106,8 @@ test("the error log can be copied from Settings", async ({ page }) => {
     localStorage.setItem("repcurve.crashes", JSON.stringify([{ at: Date.UTC(2026, 9, 15, 9), where: "action: start", message: "Error: test failure" }]));
   });
   await onboard(page);
-  await page.getByRole("button", { name: "Settings" }).click();
-  const section = page.getByRole("heading", { name: "Error log" }).locator("..");
+  await openSettings(page, "Data & diagnostics");
+  const section = page.locator("section.section", { has: page.getByRole("heading", { name: "Error log" }) });
   await expect(section).toContainText("1 recent error recorded on this device");
   await section.getByRole("button", { name: "Copy error log" }).click();
   await expect(section.getByRole("status")).toContainText("Error log copied");

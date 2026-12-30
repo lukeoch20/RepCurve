@@ -19,28 +19,28 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // RC-03: in Bluebird Light the Lift picker inherited the header band's white text onto its ivory field.
 test("the selected lift on Progress is readable in every look, light and dark", async ({ page }) => {
   await onboard(page, "/test/");
-  await page.getByRole("button", { name: "Start session" }).click();
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
-  await page.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("button", { name: "Progress" }).click();
+  await page.getByRole("button", { name: "Back to Today" }).click();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
 
   const lift = page.getByRole("combobox", { name: "Lift" });
   await expect(lift).toBeVisible();
-  for (const style of ["", "bluebird", "forge", "pixel", "gold", "diamond"]) {
+  for (const style of ["classic", "bluebird", "forge", "pixel", "gold", "diamond"]) {
     for (const theme of ["light", "dark"]) {
       await page.evaluate(([s, t]) => {
-        if (s) document.documentElement.setAttribute("data-style", s!);
-        else document.documentElement.removeAttribute("data-style");
+        if (s === "classic") document.documentElement.removeAttribute("data-style");
+        else document.documentElement.setAttribute("data-style", s!);
         document.documentElement.setAttribute("data-theme", t!);
       }, [style, theme]);
       const { color, background } = await lift.evaluate((el) => {
         const cs = getComputedStyle(el);
         return { color: cs.color, background: cs.backgroundColor };
       });
-      expect(ratio(color, background), `${style || "classic"} ${theme}: ${color} on ${background}`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(color, background), `${style} ${theme}: ${color} on ${background}`).toBeGreaterThanOrEqual(4.5);
     }
   }
 
@@ -85,12 +85,13 @@ const faint = (page: Page) =>
     });
   });
 
-/** The looks that turn a card's heading into a coloured bar with light text. (Gold and Diamond keep dark text on the card, painted in layers this can't read.) */
-async function readableOnHeadingBars(page: Page, where: string) {
-  for (const look of ["bluebird", "forge", "pixel"]) {
+/** Every look, light and dark, on the screen as it stands. */
+async function readableInEveryLook(page: Page, where: string) {
+  for (const look of ["classic", "bluebird", "forge", "pixel", "gold", "diamond"]) {
     for (const theme of ["light", "dark"]) {
       await page.evaluate(([s, t]) => {
-        document.documentElement.setAttribute("data-style", s!);
+        if (s === "classic") document.documentElement.removeAttribute("data-style");
+        else document.documentElement.setAttribute("data-style", s!);
         document.documentElement.setAttribute("data-theme", t!);
       }, [look, theme]);
       await expect.poll(() => faint(page), { message: `${where}, ${look} ${theme}`, timeout: 3_000 }).toEqual([]);
@@ -99,22 +100,23 @@ async function readableOnHeadingBars(page: Page, where: string) {
 }
 
 // The soreness question was white on ivory, and "Change" was blue on the blue header, in the default look.
-test("card headings, their links and the soreness question can be read where headings are coloured bars", async ({ page }) => {
+test("everything on setup, a workout and the tabs can be read in every look", async ({ page }) => {
   await onboard(page, "/", undefined, "A little", async () => {
-    await expect(page.getByRole("button", { name: "Change" })).toBeVisible();
-    await readableOnHeadingBars(page, "setup review");
+    await expect(page.getByRole("button", { name: /^Change equipment/ })).toBeVisible();
+    await readableInEveryLook(page, "setup review");
   });
-  await page.getByRole("button", { name: "Start session" }).click();
-  await page.getByRole("button", { name: "Done · set 1" }).first().click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: "Log set 1" }).first().click();
+  await readableInEveryLook(page, "workout");
   await page.getByRole("button", { name: "End" }).click();
   await page.getByRole("button", { name: "Finish and save" }).click();
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Back to Today" }).click();
   await page.clock.setFixedTime(Date.now() + 86_400_000);
   await page.reload();
   await expect(page.getByText(/sore/i).first()).toBeVisible();
-  await readableOnHeadingBars(page, "Today");
+  await readableInEveryLook(page, "Today");
   for (const tab of ["Plan", "Progress", "Settings"]) {
     await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: tab }).click();
-    await readableOnHeadingBars(page, tab);
+    await readableInEveryLook(page, tab);
   }
 });

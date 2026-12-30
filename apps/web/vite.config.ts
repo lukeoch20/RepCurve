@@ -4,7 +4,7 @@ import { VitePWA } from "vite-plugin-pwa";
 // Builds from one codebase:
 // - default: the installable web app (bundled React, service worker for offline use, on-device storage)
 // - "staging": the same app as "RepCurve Test", built into dist/test so it's served at /test/ beside
-//   the real one, with its own name, inverted icon and storage. New features land here first.
+//   the real one, with its own name, blue icon and storage. New features land here first.
 // - "artifact": a single page for claude.ai (React bundled in, no service worker, account storage)
 // - "ios": the App Store app, wrapped by Capacitor (apps/web/ios). No service worker or install
 //   screens; native haptics, notifications, sharing and Apple Health instead. Built into dist-ios.
@@ -78,8 +78,8 @@ export default defineConfig(({ mode }) => {
               scope: "./",
               display: "standalone",
               // The splash screen matches the icon's tile so the mark doesn't sit on a second colour.
-              background_color: test ? "#2a2e33" : "#ffffff",
-              theme_color: test ? "#2a2e33" : "#ffffff",
+              background_color: test ? "#a9cfe8" : "#ffbd21",
+              theme_color: test ? "#a9cfe8" : "#ffbd21",
               icons: [
                 { src: icon("icon-192.png"), sizes: "192x192", type: "image/png" },
                 { src: icon("icon-512.png"), sizes: "512x512", type: "image/png" },

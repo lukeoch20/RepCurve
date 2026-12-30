@@ -2,6 +2,7 @@ import React from "react";
 import { exportBackup } from "../model/backup";
 import type { AppData } from "../model/types";
 import { copyCrashLog, crashLogText, logCrash } from "../platform/crashLog";
+import { TopBar } from "./common";
 import { backupFilename, saveTextFile } from "../platform/download";
 
 interface Props {
@@ -64,6 +65,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
     const { confirmReset, backupText, logText, message } = this.state;
     return (
       <main className="app stack-lg" role="alert">
+        <TopBar />
         <header className="stack">
           <p className="eyebrow">Something went wrong</p>
           <h1 className="title">RepCurve hit a problem showing this screen</h1>

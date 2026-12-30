@@ -148,6 +148,10 @@ stylesheets, so a preview can't drift from the look it shows.
 
 ## B5. Looks as rewards
 
+**Renamed in the Fieldhouse redesign (Dec 2026).** The looks are now Fieldhouse (Bluebird), Clubhouse (Classic),
+Foundry (Fired Forge), Arcade (Pixel Press), Gold Cup (Gold Plated) and Diamond (Cut Like a Diamond). How each one
+is earned, and the ids saved on people's phones, did not change. The notes below use the old names.
+
 **Built** (first four rungs: Fired Forge, Pixel Press, Gold Plated, Cut Like a Diamond). The decisions taken:
 1. Free set: Bluebird light and dark, and Classic.
 2. Any one route unlocks a look.

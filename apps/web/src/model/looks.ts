@@ -2,7 +2,7 @@ import type { LookId } from "../platform/style";
 import type { Badge } from "./gamify";
 
 /**
- * Looks as rewards. Bluebird and Classic are free; each other look opens with whichever of its
+ * Looks as rewards. Fieldhouse and Clubhouse are free; each other look opens with whichever of its
  * routes comes first: showing up, getting stronger or staying consistent. Every route is a badge,
  * so it's all worked out from the history and nothing new is stored, apart from the looks this
  * device keeps open for good (the one in use when this arrived, and any used or earned since).
@@ -24,7 +24,7 @@ const levelsToGo = (have: number, need: number) => `${need - have} ${need - have
 export const LADDER: readonly { id: Exclude<LookId, "bluebird" | "classic">; name: string; routes: Route[] }[] = [
   {
     id: "forge",
-    name: "Fired Forge",
+    name: "Foundry",
     routes: [
       { badgeId: "workouts-10", label: "10 workouts", left: toGo },
       { badgeId: "firsts-2", label: "a personal record and a harder version of a move", left: (have) => `${have} of 2 done` },
@@ -33,7 +33,7 @@ export const LADDER: readonly { id: Exclude<LookId, "bluebird" | "classic">; nam
   },
   {
     id: "pixel",
-    name: "Pixel Press",
+    name: "Arcade",
     routes: [
       { badgeId: "workouts-25", label: "25 workouts", left: toGo },
       { badgeId: "level-5", label: "level 5 on any lift", left: levelsToGo },
@@ -42,7 +42,7 @@ export const LADDER: readonly { id: Exclude<LookId, "bluebird" | "classic">; nam
   },
   {
     id: "gold",
-    name: "Gold Plated",
+    name: "Gold Cup",
     routes: [
       { badgeId: "workouts-100", label: "100 workouts", left: toGo },
       { badgeId: "records-50", label: "50 personal records", left: toGo },
@@ -51,7 +51,7 @@ export const LADDER: readonly { id: Exclude<LookId, "bluebird" | "classic">; nam
   },
   {
     id: "diamond",
-    name: "Cut Like a Diamond",
+    name: "Diamond",
     routes: [
       { badgeId: "workouts-250", label: "250 workouts", left: toGo },
       { badgeId: "level-15", label: "level 15 on any lift", left: levelsToGo },

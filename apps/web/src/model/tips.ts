@@ -24,7 +24,7 @@ export const TIPS = [
     id: "today.split",
     kind: "lifting",
     title: "Your split",
-    body: "Your lifting days take turns: a push day, then a pull day, and so on, each focused on a few muscles. Change your split any time in Settings, under Edit profile, schedule and equipment.",
+    body: "Your lifting days take turns: a push day, then a pull day, and so on, each focused on a few muscles. Change your split any time in Settings, under Profile & equipment.",
   },
   {
     id: "today.superset",
@@ -48,7 +48,7 @@ export const TIPS = [
     id: "today.time",
     kind: "app",
     title: "Short on time, or have extra?",
-    body: "Change today's length from 10 to 40 minutes. Less time drops exercises; more time adds them. Your usual length stays as it is.",
+    body: "Tap here to change today's length. Less time drops exercises; more time adds them. Your usual length stays as it is.",
   },
   {
     id: "today.week",
@@ -92,7 +92,7 @@ export const TIPS = [
     id: "run.rest",
     kind: "lifting",
     title: "Rest between rounds",
-    body: "Rest lets your muscles recover so the next set is strong. Use +15 s if you need longer, or Skip if you're ready. Tap the ring to change your usual rest.",
+    body: "Rest lets your muscles recover so the next set is strong. Use +15 s if you need longer, or Skip if you're ready. Tap the time to change your usual rest.",
   },
   {
     id: "run.hurt",

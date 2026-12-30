@@ -4,7 +4,14 @@ import type { Muscle } from "@repcurve/shared";
 import { currentSoreCheck, soreFrom, soreQuestionFor } from "../model/soreness";
 import type { Core, SessionRecord } from "../model/types";
 import { useStore } from "../store/useAppStore";
-import { Seg } from "./common";
+import { Icon, Seg } from "./common";
+
+const face = (mouth: number) => (
+  <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" />
+    <path d={`M9 9v1m6-1v1M8 15q4 ${mouth} 8 0`} />
+  </svg>
+);
 
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
@@ -29,16 +36,19 @@ export function SoreCheckCard(props: { core: Core; history: SessionRecord[]; pla
 
   return (
     <section className="card stack" aria-labelledby="sore-q">
-      <h2 className="h3" id="sore-q">Still sore from {soreFrom(question.since, now)}?</h2>
+      <div className="spread">
+        <h2 className="h3" id="sore-q">Still sore from {soreFrom(question.since, now)}?</h2>
+        <Icon name="heart" />
+      </div>
       <p className="meta small">Today works your {list(asked.map((g) => SORE_GROUP_NAME[g].toLowerCase()))} again.</p>
       <Seg
         label="How sore"
         value={level}
         onChange={onLevel}
         options={[
-          { value: "none", label: "Not sore" },
-          { value: "bit", label: "A bit" },
-          { value: "very", label: "Very" },
+          { value: "none", label: "Not sore", icon: face(5) },
+          { value: "bit", label: "A bit", icon: face(0) },
+          { value: "very", label: "Very", icon: face(-4) },
         ]}
       />
       {(level === "bit" || level === "very") && asked.length > 1 ? (

@@ -24,7 +24,7 @@ test("the real app shows no test markings", async ({ page }) => {
 
 test("the two apps keep separate data", async ({ page }) => {
   await onboard(page);
-  await expect(page.getByText("Week 1 · session 1")).toBeVisible();
+  await expect(page.getByText(/^Session 1\b/)).toBeVisible();
   await page.goto("/test/");
   // Set up in the real app, but the test app starts fresh.
   await expect(page.getByRole("button", { name: "Set up my plan" })).toBeVisible();
@@ -32,7 +32,7 @@ test("the two apps keep separate data", async ({ page }) => {
   const dbs = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name ?? "").filter((n) => n.startsWith("repcurve")).sort());
   expect(dbs).toEqual(["repcurve", "repcurve-test"]);
   await page.goto("/");
-  await expect(page.getByText("Week 1 · session 1")).toBeVisible();
+  await expect(page.getByText(/^Session 1\b/)).toBeVisible();
 });
 
 test("the real app's offline worker never answers for the test app", async ({ page }) => {

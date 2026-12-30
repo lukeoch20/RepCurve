@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Section } from "./common";
 import { clearCrashLog, copyCrashLog, crashLog, crashLogText } from "../platform/crashLog";
 
 /** Settings: the errors kept on this device, to copy and send to whoever helps with RepCurve. */
@@ -13,15 +14,14 @@ export function ErrorLogSettings(): React.ReactElement {
   };
 
   return (
-    <section className="card stack">
-      <h2 className="h3">Error log</h2>
+    <Section title="Error log">
       <p className="meta small">
         {count === 0 ? "No errors recorded on this device." : `${count} recent error${count === 1 ? "" : "s"} recorded on this device. Nothing is sent anywhere.`}
       </p>
       <div className="row-wrap">
-        <button type="button" className="btn small" onClick={() => void copy()}>Copy error log</button>
+        <button type="button" className="btn" onClick={() => void copy()}>Copy error log</button>
         {count > 0 ? (
-          <button type="button" className="btn small ghost" onClick={() => { clearCrashLog(); setCount(0); setText(null); setMsg("Error log cleared."); }}>
+          <button type="button" className="btn ghost" onClick={() => { clearCrashLog(); setCount(0); setText(null); setMsg("Error log cleared."); }}>
             Clear
           </button>
         ) : null}
@@ -33,6 +33,6 @@ export function ErrorLogSettings(): React.ReactElement {
           <textarea id="error-log" className="input" readOnly value={text} onFocus={(e) => e.currentTarget.select()} />
         </div>
       ) : null}
-    </section>
+    </Section>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { saveTextFile } from "../platform/download";
 import { useStore } from "../store/useAppStore";
+import { TopBar } from "./common";
 import { RestoreBackup } from "./Onboarding";
 
 /**
@@ -24,6 +25,7 @@ export function DamagedData(props: { text: string | null; onSetUpAgain: () => vo
 
   return (
     <main className="app stack-lg">
+      <TopBar />
       <header className="stack" role="alert">
         <p className="eyebrow">Your data needs attention</p>
         <h1 className="title">RepCurve can't read your saved plan</h1>

@@ -7,9 +7,8 @@ import type { Core } from "../model/types";
 import { beep, keepAwake, unlockAudio } from "../platform/device";
 import { haptic } from "../platform/haptics";
 import { useNow, useStore } from "../store/useAppStore";
-import { Icon, Sheet, TimerRing, Toggle } from "./common";
-import { BlockReview, DrillInfo, DrillName } from "./Mobility";
-import { PIXEL_ICONS } from "./pixelIcons";
+import { Hero, Icon, Logo, Section, Sheet, Toggle } from "./common";
+import { BlockReview, DrillInfo } from "./Mobility";
 import { useTip } from "./tips";
 
 const PHASE: Record<MobilityStep["kind"], string> = { ready: "Get ready", work: "Hold", switch: "Switch sides", rest: "Rest" };
@@ -167,32 +166,19 @@ export function MobilityRunner(props: { core: Core; session: ActiveMobility }): 
   return (
     <>
       <div className="sr-only" role="alert" aria-atomic="true">{announce}</div>
-      <main className="app stack" onPointerDown={unlockAudio} style={{ paddingBottom: "calc(40px + env(safe-area-inset-bottom, 0px))" }}>
+      <main className="app has-dock stack-lg" onPointerDown={unlockAudio}>
         <div className="runner-head">
-          <div className="spread" style={{ alignItems: "flex-start" }}>
-            <div className="grow">
-              <p className="eyebrow">
-                Mobility{block ? ` · session ${block.done + 1} of ${block.total}` : ""}
-                {routine && routine.levels.length > 1 ? ` · level ${a.plan.level + 1}` : ""}
-              </p>
-              <h1 className="h2" style={{ marginTop: 4 }}>{a.plan.name}</h1>
-            </div>
-            <div style={{ textAlign: "right" }}>
+          <div className="runner-row">
+            <div className="row">
+              <button type="button" className="icon-btn" aria-label={paused ? "Resume" : "Pause"} onClick={() => dispatch({ type: paused ? "mobilityResume" : "mobilityPause", now: at() })}>
+                <Icon name={paused ? "play" : "pause"} size={19} />
+              </button>
               <div className="runner-clock" aria-label="Elapsed time">{clock(mobilityElapsedMs(a, now))}</div>
-              <div className="meta small">elapsed</div>
             </div>
-          </div>
-          <div className="row" style={{ marginTop: 10 }}>
-            <button type="button" className="btn small" onClick={() => dispatch({ type: paused ? "mobilityResume" : "mobilityPause", now: at() })}>
-              <Icon name={paused ? "play" : "pause"} size={14} strokeWidth={2} />
-              {paused ? "Resume" : "Pause"}
-            </button>
-            <span className="meta small num grow" style={{ textAlign: "center" }}>
-              Drill {step.item + 1} of {a.plan.items.length}
-            </span>
+            <p className="eyebrow">Mobility</p>
             <button
               type="button"
-              className="btn small"
+              className="link"
               aria-haspopup="dialog"
               onClick={() => {
                 // The clock stops while they decide, and picks up again if they keep going.
@@ -201,7 +187,12 @@ export function MobilityRunner(props: { core: Core; session: ActiveMobility }): 
               }}
             >
               End
+              <Icon name="close" size={16} />
             </button>
+          </div>
+          <div className="spread meta small num" style={{ marginTop: 8 }}>
+            <span>{a.plan.name}</span>
+            <span>Drill {step.item + 1} of {a.plan.items.length}</span>
           </div>
           <div className="progress-track" aria-hidden="true">
             <div className="progress-fill" style={{ width: `${progress * 100}%` }} />
@@ -220,21 +211,21 @@ export function MobilityRunner(props: { core: Core; session: ActiveMobility }): 
           </div>
         ) : null}
 
-        <section className="cardio-clock" aria-label="Now" ref={timerTip}>
-          <div className="ring" role="timer" aria-label={!timed ? `${item.amount} ${unit(item)}` : waiting ? (holdNext ? `${holdNext} hold ready: tap start` : "Ready: tap start") : `${phase(step)}: ${clock(remaining)} left${paused ? ", paused" : ""}`}>
-            <TimerRing fraction={timed ? remaining / Math.max(1, step.seconds! * 1000) : 1} size={132} />
-            <span className="face">
-              <span className="t">{face.t}</span>
-              <span className="l">{face.l}</span>
-            </span>
+        <header className="stack">
+          <p className="eyebrow accent">
+            {routine && routine.levels.length > 1 ? `Level ${a.plan.level + 1}` : "Mobility"}
+            {block ? ` / session ${block.done + 1} of ${block.total}` : ""}
+          </p>
+          <h1 className="title">{item.name}</h1>
+        </header>
+
+        <section className="timer big" aria-label="Now" ref={timerTip}>
+          <p className="eyebrow">{phase(step)}</p>
+          <div className="t" role="timer" aria-label={!timed ? `${item.amount} ${unit(item)}` : waiting ? (holdNext ? `${holdNext} hold ready: tap start` : "Ready: tap start") : `${phase(step)}: ${clock(remaining)} left${paused ? ", paused" : ""}`}>
+            {face.t}
           </div>
-          <div style={{ minWidth: 0 }}>
-            <div className="dock-label">{phase(step)}</div>
-            <h2 className="block-name" style={{ margin: "4px 0 0" }}>
-              <DrillName id={item.id} name={item.name} ease={item.ease} />
-            </h2>
-            <div className="block-target">{target}</div>
-          </div>
+          <p className="eyebrow">{face.l}</p>
+          {target ? <p className="meta target">{target}</p> : null}
         </section>
 
         {step.kind === "work" || step.kind === "ready" ? <p className="prose">{item.cue}</p> : null}
@@ -251,45 +242,25 @@ export function MobilityRunner(props: { core: Core; session: ActiveMobility }): 
           </div>
         ) : null}
 
-        <div className="row">
-          {paused ? (
-            <button type="button" className="btn primary big" onClick={() => dispatch({ type: "mobilityResume", now: at() })}>
-              Resume
-            </button>
-          ) : (
-            <button type="button" className={`btn big${step.kind === "work" && timed ? "" : " primary"}`} onClick={next}>
-              {go}
-            </button>
-          )}
-        </div>
-
-        <div className="row-wrap">
-          <button type="button" className="btn small" aria-haspopup="dialog" onClick={() => setInfoOpen(true)}>
+        <div className="links">
+          <button type="button" className="link" aria-haspopup="dialog" onClick={() => setInfoOpen(true)}>
+            <Icon name="book" size={19} />
             How to
           </button>
           {step.kind === "work" && timed ? (
-            <button type="button" className="btn small" onClick={() => dispatch({ type: "mobilityRestart", now: at() })}>
+            <button type="button" className="link" onClick={() => dispatch({ type: "mobilityRestart", now: at() })}>
+              <Icon name="refresh" size={18} />
               Start this hold again
             </button>
           ) : null}
-          <button type="button" className="btn small" onClick={() => dispatch({ type: "mobilitySkip", now: at() })}>
+          <button type="button" className="link" onClick={() => dispatch({ type: "mobilitySkip", now: at() })}>
+            <Icon name="next" size={19} />
             Skip this drill
-          </button>
-          <button
-            type="button"
-            className="btn small danger"
-            aria-haspopup="dialog"
-            onClick={() => {
-              // Stop the clock first, then ask.
-              dispatch({ type: "mobilityPause", now: at() });
-              setHurtOpen(true);
-            }}
-          >
-            Something hurts
           </button>
         </div>
 
-        <section className="segments" aria-label="Drills">
+        <Section title="This session">
+        <section className="segments card list" aria-label="Drills">
           {a.plan.items.map((it, i) => {
             const state = a.hurt.includes(i) ? "stopped" : a.skipped.includes(i) ? "skipped" : i < step.item ? "done" : "";
             return (
@@ -304,8 +275,9 @@ export function MobilityRunner(props: { core: Core; session: ActiveMobility }): 
             );
           })}
         </section>
+        </Section>
 
-        <div>
+        <div className="card">
           <Toggle
             id="hands-free"
             label="Hands-free"
@@ -315,6 +287,31 @@ export function MobilityRunner(props: { core: Core; session: ActiveMobility }): 
           />
         </div>
         <p className="meta small">A stretch should feel firm but easy to breathe through. Sharp pain, pinching, numbness or tingling means stop.</p>
+
+        <div className="dock pair">
+          {paused ? (
+            <button type="button" className="btn primary" onClick={() => dispatch({ type: "mobilityResume", now: at() })}>
+              <Icon name="play" size={19} />
+              Resume
+            </button>
+          ) : (
+            <button type="button" className="btn primary" onClick={next}>
+              {go}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn danger"
+            aria-haspopup="dialog"
+            onClick={() => {
+              // Stop the clock first, then ask.
+              dispatch({ type: "mobilityPause", now: at() });
+              setHurtOpen(true);
+            }}
+          >
+            Something hurts
+          </button>
+        </div>
       </main>
 
       {infoOpen ? <DrillInfo id={item.id} ease={item.ease} onClose={() => setInfoOpen(false)} /> : null}
@@ -363,7 +360,7 @@ export function MobilityRunner(props: { core: Core; session: ActiveMobility }): 
                 {progress > 0 ? "What you've done is saved." : "The drill you stopped is noted, so it comes with a reminder next time."}
                 {block && progress < MOBILITY_COUNTS_AT ? ` Less than half of it is done, so it won't count as session ${block.done + 1} of your block.` : ""}
               </p>
-              <button type="button" className="btn go big" onClick={() => dispatch({ type: "mobilityFinish", now: at() })}>
+              <button type="button" className="btn primary big" onClick={() => dispatch({ type: "mobilityFinish", now: at() })}>
                 Finish and save
               </button>
             </>
@@ -400,24 +397,17 @@ export function MobilityFinished(props: { core: Core; entry: MobilityEntry }): R
   // The level the next session is at, when this one was the last of its level.
   const stepsUp = inBlock && entry.blockSession !== undefined && !block.reviewDue && block.level > entry.level ? block.routine.levels[block.level] : null;
   return (
-    <main className="app stack-lg" style={{ paddingBottom: 40 }}>
-      <header className="celebrate-hero" aria-live="polite">
-        <span className="celebrate-badge" aria-hidden="true">
-          <svg viewBox="0 0 48 48" width="56" height="56">
-            <circle cx="24" cy="24" r="22" fill="var(--accent)" />
-            <path className="celebrate-check" d="M14 25 l7 7 l13 -15" fill="none" stroke="var(--accent-ink)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-            <path className="celebrate-check-px" d={PIXEL_ICONS["check"]} transform="translate(10 10) scale(2.33)" fill="var(--accent-ink)" shapeRendering="crispEdges" />
-          </svg>
-        </span>
-        <p className="eyebrow">Mobility · {routine?.name ?? "session"}</p>
-        <h1 className="title">{done === entry.drills.length ? "All of it, done" : "Done for today"}</h1>
-        <p className="prose">A few unhurried minutes, banked. Range of motion comes from doing this regularly, not from pushing hard once.</p>
-      </header>
+    <main className="app has-dock stack-lg">
+      <div className="mast"><Logo /></div>
+      <Hero heading={1} className="celebrate-hero" eyebrow={`Mobility · ${routine?.name ?? "session"}`} title={done === entry.drills.length ? "All of it, done" : "Done for today"}>
+        <p className="meta">A few unhurried minutes, banked.</p>
+      </Hero>
 
-      <section className="celebrate-stats" aria-label="This session">
+      <section className="card celebrate-stats" aria-label="This session">
         <div className="stat"><b className="num">{entry.minutes}</b><span>{entry.minutes === 1 ? "minute" : "minutes"}</span></div>
         <div className="stat"><b className="num">{done} of {entry.drills.length}</b><span>drills</span></div>
       </section>
+      <p className="meta">Range of motion comes from doing this regularly, not from pushing hard once.</p>
 
       {inBlock ? (
         <section className="card stack" style={{ gap: 12 }}>
@@ -460,19 +450,23 @@ export function MobilityFinished(props: { core: Core; entry: MobilityEntry }): R
         </div>
       ) : null}
 
-      <section className="card">
-        <h2 className="h3" style={{ marginBottom: 6 }}>What you did</h2>
+      <Section title="What you did">
+        <div className="card list">
         {entry.drills.map((d) => (
           <div key={d.id} className="lift">
             <div className="name">{nameOf(d.id)}</div>
             <span className="meta small">{d.hurt ? "stopped" : d.doneSec >= d.plannedSec ? "done" : d.doneSec > 0 ? "part" : d.skipped ? "skipped" : "not done"}</span>
           </div>
         ))}
-      </section>
+        </div>
+      </Section>
 
-      <button type="button" className="btn primary big" onClick={() => dispatch({ type: "mobilityDismiss" })}>
-        Done
-      </button>
+      <div className="dock">
+        <button type="button" className="btn primary" onClick={() => dispatch({ type: "mobilityDismiss" })}>
+          Back to Today
+          <Icon name="home" size={19} />
+        </button>
+      </div>
     </main>
   );
 }
