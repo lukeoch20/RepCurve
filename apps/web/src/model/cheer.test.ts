@@ -1,6 +1,7 @@
 import { prescriptionsOf, type Prescription } from "@repcurve/engine";
 import type { Equipment, Profile } from "@repcurve/shared";
 import { describe, expect, it } from "vitest";
+import { extraFor } from "./afterSet";
 import { cheerFor, exerciseDone } from "./cheer";
 import { newCore } from "./plan";
 import { finishSession, logSet, setOrder, startSession, type SetRef } from "./session";
@@ -50,18 +51,23 @@ describe("a pat on the back after each exercise", () => {
     expect(c.lastOne).toBe(false);
   });
 
-  it("says something to be proud of: weight moved and what it weighs as much as, or reps, or time held", () => {
-    let active = startSession(core, [], T0, null);
-    for (const ref of setOrder(active.plan)) active = onTarget(active, ref, core, T0);
-    for (const p of prescriptionsOf(active.plan)) {
-      const c = cheerFor(active, p.slot, [], "lb")!;
-      if (p.loadType === "time") expect(c.stat).toMatch(/holding strong/);
-      else if (p.loadKg !== null && p.loadKg > 0) expect(c.stat).toMatch(/^That's [\d,]+ lb lifted/);
-      else expect(c.stat).toMatch(/reps in the bank/);
+  it("adds something extra only when the set that finished it is due one, and it's about that set", () => {
+    let withExtra = 0;
+    let plain = 0;
+    for (let day = 0; day < 20; day++) {
+      let active = startSession(core, [], T0 + day * DAY, null);
+      setOrder(active.plan).forEach((ref, n) => {
+        const t = T0 + day * DAY + n * 60_000;
+        active = onTarget(active, ref, core, t);
+        const c = cheerFor(active, ref.slot, [], "lb");
+        if (!c) return;
+        expect(c.stat).toBe(extraFor(active, [], "lb")?.text ?? null);
+        if (c.stat) withExtra++;
+        else plain++;
+      });
     }
-    // In kilograms for someone who uses them.
-    const kg = prescriptionsOf(active.plan).find((p) => p.loadKg !== null && p.loadKg > 0)!;
-    expect(cheerFor(active, kg.slot, [], "kg")!.stat).toMatch(/kg lifted/);
+    expect(withExtra).toBeGreaterThan(0);
+    expect(plain).toBeGreaterThan(withExtra);
   });
 
   it("offers to finish when every exercise is done", () => {
