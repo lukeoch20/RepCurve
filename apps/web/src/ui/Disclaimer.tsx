@@ -1,6 +1,6 @@
 /**
  * The health and safety notice. It sits front and center: on the first screen, right above
- * "Set up my plan", in Settings under Safety notice, and in the support page and store listing, so nobody
+ * "Set up my plan", at the top of Settings, and in the support page and store listing, so nobody
  * starts training without having seen it. One wording everywhere, kept here.
  */
 import React from "react";

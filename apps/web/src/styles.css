@@ -733,3 +733,6 @@ button, .tabbar, .runner-head, .dock, .seg, .stepper, .eyebrow, .chip, .timer { 
   .hero-actions .btn { flex: 1; }
   .card, .block { padding-inline: 12px; }
 }
+
+/* Very large text on a small phone: a button in the dock keeps its words whole. */
+.dock .btn { overflow-wrap: normal; word-break: normal; min-width: min-content; }

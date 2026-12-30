@@ -40,7 +40,7 @@ in `ios/App/App/Info.plist`), which is fine as long as it stays close to the sto
 >
 > COACHING IN EVERY SET
 > • Pre-filled weight and reps; one tap to log a set
-> • Say how each set felt (Easy, Right, Too hard or Form broke) and the next weight follows. Experienced lifters can count reps left instead
+> • Say how many good reps you had left (0, 1, 2 or 3+) and the next weight follows
 > • First-time lifters start with fewer sets, and coming back after a break starts lighter
 > • Rest timers with haptics, and a notification when rest is over with your phone locked
 > • Swap any exercise for one your equipment allows, and see how to do it

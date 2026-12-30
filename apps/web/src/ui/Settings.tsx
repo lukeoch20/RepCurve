@@ -33,7 +33,7 @@ import { AccountSettings } from "./Account";
 import { useAccountInfo } from "../cloud/useAccount";
 
 /** Settings opens on a short list; each row is a page of its own. */
-export type SettingsPage = "workout" | "profile" | "reminders" | "look" | "safety" | "account" | "data" | "health" | "pro";
+export type SettingsPage = "workout" | "profile" | "reminders" | "look" | "account" | "data" | "health" | "pro";
 
 export function Settings(props: { core: Core; page: SettingsPage | null; onPage: (p: SettingsPage | null) => void; onEditSetup: () => void }): React.ReactElement {
   const { core, page } = props;
@@ -130,7 +130,6 @@ export function Settings(props: { core: Core; page: SettingsPage | null; onPage:
       profile: "Your profile",
       reminders: "Reminders",
       look: "Appearance",
-      safety: "Safety",
       account: "Account",
       data: "Your data",
       health: "Apple Health",
@@ -166,7 +165,6 @@ export function Settings(props: { core: Core; page: SettingsPage | null; onPage:
           <Toggle id="sound" label="Beep when rest is over" {...(IS_NATIVE ? { hint: "With your phone locked, a notification sounds instead" } : {})} checked={s.sound} onChange={(sound) => dispatch({ type: "settings", settings: { sound } })} />
           <Toggle id="awake" label="Keep the screen on during workouts" {...(IS_NATIVE ? {} : { hint: "Where your phone allows it" })} checked={s.keepAwake} onChange={(keepAwake) => dispatch({ type: "settings", settings: { keepAwake } })} />
           <Toggle id="haptics" label={IS_NATIVE ? "Haptics" : "Vibrate when you finish a set"} hint={IS_NATIVE ? "A tap for each set, a tick on each notch, a buzz when rest is over" : "On iPhone, a light tap (iOS 18 or newer)"} checked={s.haptics} onChange={(haptics) => dispatch({ type: "settings", settings: { haptics } })} />
-          <Toggle id="reps-left" label="Count reps left" hint="For experienced lifters: log how many more reps you had, instead of Easy, Right or Too hard" checked={s.repsLeft === true} onChange={(repsLeft) => dispatch({ type: "settings", settings: { repsLeft } })} />
           <PatsToggle />
             </section>
             <TipsSettings />
@@ -199,14 +197,6 @@ export function Settings(props: { core: Core; page: SettingsPage | null; onPage:
           <ReminderSettings core={core} />
         ) : page === "look" ? (
           <StyleSettings history={data.history} core={core} />
-        ) : page === "safety" ? (
-          <>
-            <Disclaimer id="set-safety" />
-            <div className="banner info">
-              <b>Pain during a set</b>
-              Tap It hurt to stop that exercise for today. Before it returns, you'll check in again.
-            </div>
-          </>
         ) : page === "account" ? (
           <AccountSettings />
         ) : page === "health" ? (
@@ -323,6 +313,8 @@ export function Settings(props: { core: Core; page: SettingsPage | null; onPage:
         <h1 className="title">Settings</h1>
       </header>
 
+      <Disclaimer id="set-safety" />
+
       <button type="button" className="card line" style={{ paddingInline: 16 }} onClick={() => open("profile")}>
         <span className="stamp big"><Icon name="user" size={23} /></span>
         <span className="grow">
@@ -341,9 +333,8 @@ export function Settings(props: { core: Core; page: SettingsPage | null; onPage:
         </div>
       </Section>
 
-      <Section title="Safety & privacy">
+      <Section title="Privacy & data">
         <div className="card list">
-          <LineButton icon="alert" name="Safety notice" sub="Read before training" onClick={() => open("safety")} />
           <PrivacyRow />
           {account ? <LineButton icon="user" name="Account" sub={signedIn ? "Sign-in and backup" : "Not signed in"} onClick={() => open("account")} /> : null}
           {health ? <LineButton icon="heart" name="Apple Health" sub="Workouts and body weight" onClick={() => open("health")} /> : null}

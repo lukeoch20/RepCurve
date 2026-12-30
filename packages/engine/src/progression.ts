@@ -37,7 +37,7 @@ export interface ExerciseProgress {
   lastCleanAt?: number;
   /** An easier entry version that has gone well enough to move on from. */
   unlocked?: boolean;
-  /** Form broke down, and no good session since. */
+  /** Form broke down or nothing was left in reserve, and no good session since. */
   formBroke?: boolean;
   /** The exercise this one stands in for while that one is too heavy: outgrowing this leads back to it. */
   standsFor?: string;
@@ -198,6 +198,7 @@ export function feelOf(s: Pick<SetLog, "feel" | "rir">): Feel | null {
 export interface Judgement {
   /** Every prescribed set done at one weight, in the range, felt easy or right, no pain. */
   clean: boolean;
+  /** Form broke down, or nothing was left in reserve, which is how lost form is logged. */
   formBroke: boolean;
 }
 
@@ -210,7 +211,7 @@ export function judge(p: Pick<ExerciseProgress, "repRange" | "returning">, sets:
   const feels = sets.map(feelOf);
   return {
     clean: sets.length > 0 && sets.length >= prescribed && sets.every((s) => !s.painFlag && s.reps >= lo) && feels.every((f) => f === "easy" || f === "right"),
-    formBroke: feels.includes("form"),
+    formBroke: feels.includes("form") || feels.includes("hard"),
   };
 }
 
@@ -336,7 +337,7 @@ export function progressExercise(saved: ExerciseProgress, logs: SetLog[], ctx: E
 
   const form = feels.includes("form");
   if (form || feels.includes("hard") || minReps < lo) {
-    const why = form ? "Your form broke down" : feels.includes("hard") ? "That was too hard" : "That came in under the rep range";
+    const why = form ? "Your form broke down" : feels.includes("hard") ? "That left nothing in reserve" : "That came in under the rep range";
     if (isLoaded(e) && workingLoad !== null) {
       const prev = prevOwnedLoad(workingLoad, ctx.loadsFor(e));
       if (prev !== null) {
@@ -351,7 +352,7 @@ export function progressExercise(saved: ExerciseProgress, logs: SetLog[], ctx: E
 
   // No word on how it felt: nothing moves, and nothing already earned is lost.
   if (feels.includes(null)) {
-    return same(streaks, "hold", "Same again next time. Say how each set felt and RepCurve can tell when to move you up.");
+    return same(streaks, "hold", "Same again next time. Say how many reps you had left and RepCurve can tell when to move you up.");
   }
   if (progress.returning) {
     return same({}, "hold", "Good to have you back. The weight holds while you do a few sessions with fewer sets.");

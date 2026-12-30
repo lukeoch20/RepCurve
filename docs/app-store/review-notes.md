@@ -15,14 +15,14 @@ code. This repo is public, so the code is only ever typed into App Store Connect
 > 1. Sign in as above. The "Not medical advice" notice is on the first screen, right above "Set up my plan". Tap "Set up my plan".
 > 2. Enter any profile (age must be 14 or over) and tap Next through the steps. On the equipment step, pick at least one dumbbell weight or tap "None" under Dumbbells, or Next stays greyed out. On the last step tap "Start training". This takes about a minute.
 > 3. On Today, a tip card may appear: tap "Skip all tips". Then tap "Start session".
-> 4. Each set is pre-filled. Optionally pick how it felt (Easy, Right, Too hard, Form broke), then tap "Done · set N"; the rest timer runs between sets. First-time lifters get one set per exercise, so choosing "I train regularly" for experience gives a fuller session. To finish early, tap "Finish early" at the bottom of the session (or "End" at the top), then "Finish and save".
+> 4. Each set is pre-filled. Optionally pick your reps in reserve (0, 1, 2 or 3+), then tap "Done · set N"; the rest timer runs between sets. First-time lifters get one set per exercise, so choosing "I train regularly" for experience gives a fuller session. To finish early, tap "Finish early" at the bottom of the session (or "End" at the top), then "Finish and save".
 > 5. The finished screen shows the summary; tap Done to return to Today.
 >
 > Safety questions: if the age entered is 65 or over and experience is "New to it", three health questions appear on Today before the first session; any yes asks the person to check with a doctor first. Use an age under 65 to skip them. After two weeks or more without training, the app asks why before the next session.
 >
 > Optional features: Apple Health is off by default (Settings → Apple Health). Notifications are only requested when the person turns on training reminders, or when a rest timer is running and the phone locks.
 >
-> RepCurve gives general fitness guidance and says so prominently: on the first screen above "Set up my plan", under Safety notice in Settings, during sessions, and at the top of the App Store description.
+> RepCurve gives general fitness guidance and says so prominently: on the first screen above "Set up my plan", at the top of Settings, during sessions, and at the top of the App Store description.
 
 **Attachment** (optional): a short screen recording of steps 1–5 on a device helps if review asks.
 

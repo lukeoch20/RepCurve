@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { alternativesFor, areaName, cautionAreasFor, feelOf, needsRampSet, prescriptionsOf, swapSticks, type Prescription, type SwapReason } from "@repcurve/engine";
+import { alternativesFor, areaName, cautionAreasFor, needsRampSet, prescriptionsOf, swapSticks, type Prescription, type SwapReason } from "@repcurve/engine";
 import { getExercise } from "@repcurve/exercises";
 import { loadUnitsFor, platesFor, plateText } from "@repcurve/shared";
 import type { Feel, Rir } from "@repcurve/shared";
 import { cheerFor, exerciseDone, type Cheer } from "../model/cheer";
-import { EFFORT_OPTIONS, FEEL_OPTIONS, FEEL_RIR, clock, easeBackText, effortLabel, loadNumber, plural, setFeelLabel } from "../model/format";
+import { RESERVE_OPTIONS, clock, easeBackText, loadNumber, plural, reserveLabel, setReserveLabel } from "../model/format";
 import { contextFor } from "../model/plan";
 import { profileFor } from "../model/profile";
 import {
@@ -605,7 +605,6 @@ function ExerciseBlock(props: Shared & { p: Prescription; tag: string; group: nu
   const units = loadUnitsFor(core.profile, core.equipment);
   const added = addedSets(active, p.slot);
   const count = setCount(active, p.slot);
-  const repsLeft = core.settings.repsLeft === true;
   // The last added set can be taken back while it isn't logged.
   const removable = added > 0 && !loggedSet(active, p.slot, count - 1);
   const unit = p.loadType === "time" ? "s" : p.unilateral ? "reps a side" : "reps";
@@ -633,7 +632,7 @@ function ExerciseBlock(props: Shared & { p: Prescription; tag: string; group: nu
         const ref: SetRef = { slot: p.slot, exerciseId: p.exerciseId, setIndex, group, round: setIndex, position, label: tag };
         const planned = done ? null : prefill(active, p.slot, setIndex);
         const benchmark = !done && p.benchmarkSet && setIndex === 0;
-        const felt = done ? setFeelLabel(done, repsLeft) : "";
+        const felt = done ? setReserveLabel(done, p.loadType) : "";
         const text = done
           ? `${load(done.loadKg)}${done.reps} ${unit}${felt && felt !== "–" && felt !== "—" ? ` · ${felt}` : ""}`
           : `${load(planned!.loadKg)}${benchmark ? "max" : planned!.reps} ${unit}`;
@@ -786,7 +785,6 @@ function SetEditor(props: {
   const [reps, setReps] = useState(initial.reps);
   const [rir, setRir] = useState<Rir>(initial.rir);
   const [feel, setFeel] = useState<Feel | null>(initial.feel);
-  const repsLeft = core.settings.repsLeft === true;
   const [pain, setPain] = useState(loggedSet(active, p.slot, setIndex)?.painFlag === true);
   const ref = useRef<HTMLDivElement>(null);
   const units = loadUnitsFor(core.profile, core.equipment);
@@ -824,10 +822,10 @@ function SetEditor(props: {
 
   const effortHint =
     feel === null
-      ? "Your pick decides when the weight moves. Leave it out and nothing changes."
-      : repsLeft && feel !== "form"
-        ? EFFORT_OPTIONS.find((o) => o.rir === rir)!.hint
-        : FEEL_OPTIONS.find((o) => o.feel === feel)!.hint;
+      ? isTime
+        ? "How much longer could you have held it well? Leave it out and nothing changes."
+        : "How many more good reps could you have done? Leave it out and nothing changes."
+      : RESERVE_OPTIONS.find((o) => o.rir === Math.min(rir, 3))!.hint;
   const fresh = !props.existing;
   const setTip = useTip("run.set", fresh);
   const effortTip = useTip("run.effort", fresh);
@@ -894,33 +892,20 @@ function SetEditor(props: {
       ) : null}
       <div className="effort stack" style={{ gap: 6 }} ref={effortTip}>
         <div className="spread">
-          <span className="h3">{repsLeft ? "How many more could you have done?" : "How did it feel?"}</span>
+          <span className="h3">{isTime ? "Seconds in reserve" : "Reps in reserve"}</span>
           <span className="meta small">Optional</span>
         </div>
-        {repsLeft ? (
-          <Seg<string>
-            label="Effort"
-            value={feel === null ? undefined : feel === "form" ? "form" : String(rir)}
-            onChange={(v) => {
-              tick();
-              const n = v === "form" ? 0 : (Number(v) as Rir);
-              setRir(n);
-              setFeel(v === "form" ? "form" : feelOf({ rir: n }));
-            }}
-            options={[...EFFORT_OPTIONS.map((o) => ({ value: String(o.rir), label: o.label })), { value: "form", label: "Form broke" }]}
-          />
-        ) : (
-          <Seg
-            label="How it felt"
-            value={feel ?? undefined}
-            onChange={(v) => {
-              tick();
-              setFeel(v);
-              setRir(FEEL_RIR[v]);
-            }}
-            options={FEEL_OPTIONS.map((o) => ({ value: o.feel, label: o.label }))}
-          />
-        )}
+        <Seg<string>
+          label={isTime ? "Seconds in reserve" : "Reps in reserve"}
+          value={feel === null ? undefined : String(Math.min(rir, 3))}
+          onChange={(v) => {
+            tick();
+            const o = RESERVE_OPTIONS.find((x) => String(x.rir) === v)!;
+            setRir(o.rir);
+            setFeel(o.feel);
+          }}
+          options={RESERVE_OPTIONS.map((o) => ({ value: String(o.rir), label: reserveLabel(o.rir, p.loadType) }))}
+        />
         <span className="effort-hint">{isBenchmark ? "For the benchmark, stop when you have about 2 left." : effortHint}</span>
       </div>
       {props.existing ? (

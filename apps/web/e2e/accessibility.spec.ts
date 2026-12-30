@@ -62,7 +62,7 @@ async function throughAWorkout(page: Page, check: (where: string) => Promise<voi
     await page.locator("button.line", { hasText: row }).click();
     await check(row);
   }
-  for (const row of ["Workout preferences", "Profile & equipment", "Reminders", "Appearance", "Safety notice", "Data & diagnostics"]) {
+  for (const row of ["Workout preferences", "Profile & equipment", "Reminders", "Appearance", "Data & diagnostics"]) {
     await openSettings(page, row);
     await check(row);
   }

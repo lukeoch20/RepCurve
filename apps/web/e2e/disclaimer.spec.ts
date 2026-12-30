@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { onboard, openSettings } from "./helpers";
 
-test("the medical disclaimer is on the first screen, above Set up my plan, and one tap away in Settings", async ({ page }) => {
+test("the medical disclaimer is on the first screen, above Set up my plan, and in full at the top of Settings", async ({ page }) => {
   await page.goto("/");
   const notice = page.getByRole("region", { name: "Not medical advice" });
   await expect(notice).toBeVisible();
@@ -13,6 +13,9 @@ test("the medical disclaimer is on the first screen, above Set up my plan, and o
   expect(noticeBox.y).toBeLessThan(startBox.y);
 
   await onboard(page);
-  await openSettings(page, "Safety notice");
+  await openSettings(page);
   await expect(page.getByRole("region", { name: "Not medical advice" })).toBeVisible();
+  const top = (await page.getByRole("region", { name: "Not medical advice" }).boundingBox())!;
+  const profile = (await page.getByRole("button", { name: /Home · / }).boundingBox())!;
+  expect(top.y).toBeLessThan(profile.y);
 });
