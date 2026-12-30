@@ -26,6 +26,12 @@ on:
       - "pnpm-lock.yaml"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
+    inputs:
+      channel:
+        description: "main: the real app. test: RepCurve Test (accounts on), TestFlight only, version 0.9 so it can never be submitted."
+        type: choice
+        options: [main, test]
+        default: main
 
 # Actions are pinned to a commit, as in ci.yml: this workflow holds the App Store key.
 permissions:
@@ -99,7 +105,22 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Build the ios web assets and sync the Xcode project
-        run: pnpm build:ios
+        env:
+          REPCURVE_CHANNEL: ${{ inputs.channel || 'main' }}
+        run: |
+          pnpm build:ios
+          if [ "$REPCURVE_CHANNEL" = "test" ]; then
+            # Version 0.9 keeps a RepCurve Test build out of version 1.0: App Store Connect only
+            # attaches builds whose version matches, so it can be tested but never submitted.
+            echo "MARKETING_VERSION_ARG=MARKETING_VERSION=0.9" >> "$GITHUB_ENV"
+            # Only a RepCurve Test bundle has its storage prefix in it (the channel is fixed at build time).
+            grep -q '"repcurve-test"' -r apps/web/dist-ios/assets \
+              && echo "RepCurve Test build confirmed (accounts on)." \
+              || { echo "::error::The web assets were not built as RepCurve Test."; exit 1; }
+          else
+            echo "MARKETING_VERSION_ARG=" >> "$GITHUB_ENV"
+          fi
+          echo "Channel: $REPCURVE_CHANNEL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check the signing secrets and install the API key
         env:
@@ -161,6 +182,7 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM_ID_CLEAN" \
             CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            $MARKETING_VERSION_ARG \
             | tee "$RUNNER_TEMP/archive.log" | xcbeautify --renderer github-actions
           app="$RUNNER_TEMP/RepCurve.xcarchive/Products/Applications/App.app"
           find "$app" -depth \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' \) -print0 \
