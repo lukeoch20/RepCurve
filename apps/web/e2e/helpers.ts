@@ -67,13 +67,24 @@ export const openLooks = (page: Page): Promise<void> => openSettings(page, "Appe
 
 /**
  * Log the set that's up (or the one `button` finds), then answer what it had left. With no answer the
- * question is closed, which leaves it blank.
+ * question is closed, which leaves it blank. The rest pop-up that follows is hidden, so its countdown
+ * carries on in the card on the screen; `rest: "keep"` leaves it up.
  */
-export async function logSet(page: Page, answer?: "0" | "1" | "2" | "3+", button: Locator = page.getByRole("button", { name: /^Log set \d+$/ }).first()): Promise<void> {
+export async function logSet(page: Page, answer?: "0" | "1" | "2" | "3+", button: Locator = page.getByRole("button", { name: /^Log set \d+$/ }).first(), rest: "hide" | "keep" = "hide"): Promise<void> {
   await button.click();
   const ask = page.getByRole("dialog", { name: /^(Reps|Seconds) in reserve$/ });
   await ask.getByRole("button", { name: answer ?? "Close", exact: true }).click();
   await expect(ask).toHaveCount(0);
+  if (rest === "hide") await hideRest(page);
+}
+
+/** The pop-up that counts down a rest or a switch between sets. */
+export const restSheet = (page: Page): Locator => page.getByRole("dialog", { name: /^(Rest|Switch exercises)$/ });
+
+/** Hide the rest pop-up if it's up. It opens with the closing of whatever was before it, so there's nothing to wait for. */
+export async function hideRest(page: Page): Promise<void> {
+  if (await restSheet(page).isVisible()) await restSheet(page).getByRole("button", { name: "Hide timer" }).click();
+  await expect(restSheet(page)).toHaveCount(0);
 }
 
 /** During a workout: every exercise with its sets, instead of the one set up next. */

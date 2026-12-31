@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, logSet } from "./helpers";
+import { onboard, logSet, restSheet } from "./helpers";
 
 /**
  * The phone lifecycle, simulated (RC-07): stands in for locking the phone mid-rest, taking a
@@ -64,7 +64,7 @@ test("rest keeps time through a locked phone, a call and a force-quit, without l
   await reopened.clock.install({ time: quitAt + 10_000 });
   await reopened.goto("/");
   await expect(progress(reopened)).toHaveText(/^2 of/);
-  await expect(reopened.getByRole("timer")).toContainText("Rest");
+  await expect(restSheet(reopened)).toHaveAccessibleName("Rest");
   expect(await restLeft(reopened)).toBeGreaterThanOrEqual(before - 11);
   expect(await restLeft(reopened)).toBeLessThanOrEqual(before - 9);
 

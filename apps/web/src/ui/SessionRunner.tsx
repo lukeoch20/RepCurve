@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { alternativesFor, areaName, cautionAreasFor, needsRampSet, prescriptionsOf, swapSticks, type Prescription, type SwapReason } from "@repcurve/engine";
 import { getExercise } from "@repcurve/exercises";
 import { loadUnitsFor, platesFor, plateText } from "@repcurve/shared";
 import type { Feel, Rir } from "@repcurve/shared";
 import { extraFor, hash, latestSet, varyOpener } from "../model/afterSet";
 import { cheerFor, exerciseDone, type Cheer } from "../model/cheer";
-import { RESERVE_OPTIONS, clock, easeBackText, loadNumber, plural, reserveLabel, setReserveLabel } from "../model/format";
+import { RESERVE_OPTIONS, clock, easeBackText, loadNumber, loadText, plural, reserveLabel, setReserveLabel } from "../model/format";
 import { contextFor } from "../model/plan";
 import { profileFor } from "../model/profile";
 import {
@@ -97,7 +98,8 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
   // the runner opens (a reload mid-session) aren't cheered again, and each is cheered once.
   const [cheer, setCheer] = useState<Cheer | null>(null);
   const cheered = useRef<Set<string> | null>(null);
-  useEffect(() => {
+  // Before the screen is drawn, so the rest pop-up doesn't flash up ahead of the pat.
+  useLayoutEffect(() => {
     // The answer can change what there is to cheer about, so it comes first.
     if (asking) return;
     const done = prescriptionsOf(active.plan).filter((p) => exerciseDone(active, p)).map((p) => p.slot);
@@ -114,6 +116,26 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
     const c = cheerFor(active, slot, data.history, loadUnitsFor(core.profile, core.equipment));
     if (c) setCheer(c);
   }, [active, asking, data.history, core.profile, core.equipment]);
+
+  // The rest pop-up: up while a rest or switch counts down, once the set's question and any pat are out
+  // of the way, and gone by itself at zero. Hidden, the countdown carries on in a card on the screen.
+  const lastAt = latestSet(active)?.at ?? null;
+  const [hiddenAt, setHiddenAt] = useState<number | null>(null);
+  const hidden = lastAt !== null && hiddenAt === lastAt;
+  const counting = active.timer !== null && timerRemainingMs(active.timer, now, active.pausedAt) > 0;
+  const restOpen = counting && up !== null && !paused && !hidden && !asking && !cheer && !pain && !leftOpen && !endOpen;
+  // What the pop-up said about this set isn't said again on the screen behind it, unless it was hidden.
+  const [toldAt, setToldAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (restOpen) setToldAt(lastAt);
+  }, [restOpen, lastAt]);
+  const shield = useTapShield(leftOpen ? "left" : endOpen ? "end" : pain ? "pain" : asking ? "ask" : cheer ? "pat" : paused && pauseOpen ? "pause" : restOpen ? "rest" : null);
+
+  // Any tap in the runner or its pop-ups (re)enables sound, e.g. after the app was reloaded mid-session.
+  useEffect(() => {
+    document.addEventListener("pointerdown", unlockAudio);
+    return () => document.removeEventListener("pointerdown", unlockAudio);
+  }, []);
 
   // Finishing with sets still to do always asks first, so a stray tap can't end the workout.
   const finish = () => {
@@ -145,7 +167,7 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
     hint: setHint.open && !anyLogged && !active.timer,
   };
   const planned = up ? prescriptionsOf(active.plan).find((p) => p.slot === up.slot) : undefined;
-  const timer = active.timer ? <TimerCard core={core} active={active} now={now} /> : null;
+  const timer = active.timer && !restOpen ? <TimerCard active={active} now={now} /> : null;
   const showNotes = all || active.sets.length === 0;
   const notes = showNotes ? (
     <>
@@ -169,8 +191,8 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
 
   return (
     <>
-      {/* Any tap in the runner (re)enables sound, e.g. after the app was reloaded mid-session. */}
-      <main className="app has-dock stack-lg" onPointerDown={unlockAudio}>
+      {active.timer ? <TimerEnd core={core} active={active} now={now} /> : null}
+      <main className="app has-dock stack-lg">
         {all ? (
           <>
             <TopBar label="Workout" backLabel="Back to current set" onBack={() => setAll(false)} />
@@ -252,7 +274,7 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
               </div>
             ) : null}
             {timer}
-            <AfterSet core={core} active={active} up={up} waiting={asking !== null} />
+            {!restOpen && (hidden || toldAt !== lastAt) ? <AfterSet core={core} active={active} up={up} waiting={asking !== null} /> : null}
             {notes}
             {active.sets.length === 0 ? <Warmup active={active} /> : null}
             {up && planned ? (
@@ -283,6 +305,9 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
       {pain ? <PainSheet active={active} slot={pain.slot} setIndex={pain.setIndex} onClose={() => setPain(null)} /> : null}
 
       {asking && !leftOpen ? <ReserveSheet core={core} active={active} slot={asking.slot} setIndex={asking.setIndex} onClose={() => setAsking(null)} /> : null}
+
+      {restOpen ? <RestSheet core={core} active={active} up={up} now={now} onHide={() => setHiddenAt(lastAt)} /> : null}
+      {shield}
 
       {cheer && !leftOpen && !endOpen && !pain && !asking ? (
         <PatOnTheBack
@@ -345,6 +370,28 @@ export function SessionRunner(props: { core: Core; active: ActiveSession }): Rea
       ) : null}
     </>
   );
+}
+
+/** How long a tap does nothing after one pop-up closes or gives way to another, ms. */
+const SHIELD_MS = 500;
+
+/**
+ * A second tap, or one aimed at a pop-up that has just closed by itself, would land on whatever is
+ * behind it: "Log set" sits where "Continue" was. For a moment after each change it lands on nothing.
+ */
+function useTapShield(layer: string | null): React.ReactElement | null {
+  const [up, setUp] = useState(false);
+  const was = useRef(layer);
+  useLayoutEffect(() => {
+    const from = was.current;
+    was.current = layer;
+    if (from === layer) return;
+    setUp(from !== null);
+    if (from === null) return;
+    const t = window.setTimeout(() => setUp(false), SHIELD_MS);
+    return () => window.clearTimeout(t);
+  }, [layer]);
+  return up ? createPortal(<div className="tap-shield" aria-hidden="true" />, document.body) : null;
 }
 
 const finisherTag = (active: ActiveSession): string => String.fromCharCode(65 + active.plan.supersets.length);
@@ -1185,13 +1232,12 @@ function SwapSheet(props: { core: Core; active: ActiveSession; p: Prescription; 
   );
 }
 
-/** The rest or switch countdown, at the top of the screen while it runs. */
-function TimerCard(props: { core: Core; active: ActiveSession; now: number }): React.ReactElement | null {
-  const { dispatch } = useStore();
+type Timer = NonNullable<ActiveSession["timer"]>;
+
+/** The moment a rest or switch ends: a beep, a buzz and, for screen readers, words. */
+function TimerEnd(props: { core: Core; active: ActiveSession; now: number }): React.ReactElement {
   const t = props.active.timer!;
-  const remaining = timerRemainingMs(t, props.now, props.active.pausedAt);
-  const over = remaining <= 0;
-  const [chooser, setChooser] = useState(false);
+  const over = timerRemainingMs(t, props.now, props.active.pausedAt) <= 0;
   const alerted = useRef<number | null>(null);
   // The beep can't be heard by everyone: screen readers announce the end of a rest too.
   const [announce, setAnnounce] = useState("");
@@ -1203,28 +1249,23 @@ function TimerCard(props: { core: Core; active: ActiveSession; now: number }): R
       if (props.core.settings.haptics) haptic("rest");
       setAnnounce(`${t.kind === "transition" ? "Switch now" : "Rest over"}. Next: ${t.next.replace(" · ", ", ")}`);
     } else if (!over) setAnnounce("");
-  }, [over, t.endsAt, t.kind, t.next, props.core.settings.sound]);
+  }, [over, t.endsAt, t.kind, t.next, props.core.settings.sound, props.core.settings.haptics]);
 
+  return <div className="sr-only" role="alert" aria-atomic="true">{announce}</div>;
+}
+
+/** The time left. Tapping it sets how long these countdowns are. */
+function TimeButton(props: { t: Timer; remaining: number }): React.ReactElement {
+  const { dispatch } = useStore();
+  const { t, remaining } = props;
+  const over = remaining <= 0;
+  const [chooser, setChooser] = useState(false);
   return (
     <>
-      <div className="sr-only" role="alert" aria-atomic="true">{announce}</div>
-      <div className={`timer${over ? " up" : ""}`} role="timer" aria-live="off">
-        <div className="timer-top">
-          <div style={{ minWidth: 0 }}>
-            <p className="eyebrow">{over ? (t.kind === "transition" ? "Switch now" : "Rest over") : t.kind === "transition" ? "Switch exercises" : "Rest between rounds"}</p>
-            <div className="next">Next · {t.next}</div>
-          </div>
-          <button type="button" className="timer-time" onClick={() => setChooser(true)} aria-label={`${over ? "GO" : clock(remaining)} ${over ? "Rest over" : t.kind === "transition" ? "Switch" : "Rest"} timer. Tap to change the ${t.kind === "transition" ? "switch time" : "rest length"}.`}>
-            <span className="t">{over ? "GO" : clock(remaining)}</span>
-            <Icon name="pen" size={16} />
-          </button>
-        </div>
-        <div className="timer-actions">
-          <button type="button" onClick={() => dispatch({ type: "timerAdjust", deltaSec: -15, now: Date.now() })} disabled={over}>−15 s</button>
-          <button type="button" onClick={() => dispatch({ type: "timerAdjust", deltaSec: 15, now: Date.now() })}>+15 s</button>
-          <button type="button" className="go" onClick={() => dispatch({ type: "timerClear" })}>{over ? "Hide" : "Skip"}</button>
-        </div>
-      </div>
+      <button type="button" className="timer-time" onClick={() => setChooser(true)} aria-label={`${over ? "GO" : clock(remaining)} ${over ? "Rest over" : t.kind === "transition" ? "Switch" : "Rest"} timer. Tap to change the ${t.kind === "transition" ? "switch time" : "rest length"}.`}>
+        <span className="t">{over ? "GO" : clock(remaining)}</span>
+        <Icon name="pen" size={16} />
+      </button>
       {chooser ? (
         <Sheet title={t.kind === "transition" ? "Switch time" : "Rest length"} onClose={() => setChooser(false)}>
           <p className="meta">This becomes your default and updates the current timer. For a one-time change, use −15 s or +15 s.</p>
@@ -1251,3 +1292,81 @@ function TimerCard(props: { core: Core; active: ActiveSession; now: number }): R
   );
 }
 
+function AdjustButtons(props: { over: boolean }): React.ReactElement {
+  const { dispatch } = useStore();
+  return (
+    <>
+      <button type="button" onClick={() => dispatch({ type: "timerAdjust", deltaSec: -15, now: Date.now() })} disabled={props.over}>−15 s</button>
+      <button type="button" onClick={() => dispatch({ type: "timerAdjust", deltaSec: 15, now: Date.now() })}>+15 s</button>
+    </>
+  );
+}
+
+/** The countdown as a card at the top of the screen: when its pop-up was hidden, while paused, and once it's over. */
+function TimerCard(props: { active: ActiveSession; now: number }): React.ReactElement {
+  const { dispatch } = useStore();
+  const t = props.active.timer!;
+  const remaining = timerRemainingMs(t, props.now, props.active.pausedAt);
+  const over = remaining <= 0;
+  return (
+    <div className={`timer${over ? " up" : ""}`} role="timer" aria-live="off">
+      <div className="timer-top">
+        <div style={{ minWidth: 0 }}>
+          <p className="eyebrow">{over ? (t.kind === "transition" ? "Switch now" : "Rest over") : t.kind === "transition" ? "Switch exercises" : "Rest between rounds"}</p>
+          <div className="next">Next · {t.next}</div>
+        </div>
+        <TimeButton t={t} remaining={remaining} />
+      </div>
+      <div className="timer-actions">
+        <AdjustButtons over={over} />
+        <button type="button" className="go" onClick={() => dispatch({ type: "timerClear" })}>{over ? "Hide" : "Skip"}</button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Between sets: the countdown, and what to get ready for the next one. It covers "Log set", so the next
+ * set can't be logged by a stray tap, and only its buttons or the end of the countdown close it.
+ */
+function RestSheet(props: { core: Core; active: ActiveSession; up: SetRef; now: number; onHide: () => void }): React.ReactElement {
+  const { core, active, up } = props;
+  const { dispatch } = useStore();
+  const t = active.timer!;
+  const units = loadUnitsFor(core.profile, core.equipment);
+  const p = prescriptionsOf(active.plan).find((x) => x.slot === up.slot);
+  const next = prefill(active, up.slot, up.setIndex);
+  const unit = p?.loadType === "time" ? "s" : "reps";
+  return (
+    <Sheet title={t.kind === "transition" ? "Switch exercises" : "Rest"} className="rest-sheet" closeLabel="Hide timer" stay onClose={props.onHide}>
+      <div className="timer big" role="timer" aria-live="off">
+        <TimeButton t={t} remaining={timerRemainingMs(t, props.now, active.pausedAt)} />
+        <div className="timer-actions two">
+          <AdjustButtons over={false} />
+        </div>
+      </div>
+      {p ? (
+        <section className="card stack rest-next" aria-label="Up next">
+          <p className="eyebrow accent">Up next · Set {up.setIndex + 1} of {setCount(active, p.slot)}</p>
+          <div className="spread">
+            <h3 className="h2">{p.name}</h3>
+            <PoseBadge id={p.exerciseId} />
+          </div>
+          <p className="rest-load num">
+            {p.loadKg !== null && next.loadKg !== null ? <b>{loadText(next.loadKg, p.loadType, units)}</b> : p.loadType === "band" ? <b>Band</b> : null}
+            <span>{p.benchmarkSet && up.setIndex === 0 ? "As many clean reps as you can" : `${next.reps} ${unit}${p.unilateral ? " per side" : ""}`}</span>
+          </p>
+          {p.loadType === "barbell" && next.loadKg !== null ? <p className="plates">{plateText(platesFor(next.loadKg, getExercise(p.exerciseId).barKg, units), units)}</p> : null}
+          {up.setIndex === 0 && up.group > 0 && needsRampSet(p, up.group) ? <p className="meta small">{RAMP}</p> : null}
+        </section>
+      ) : null}
+      <AfterSet core={core} active={active} up={null} waiting={false} />
+      <div className="dock">
+        <button type="button" className="btn primary" onClick={() => dispatch({ type: "timerClear" })}>
+          Continue to next set
+          <Icon name="arrowRight" size={19} />
+        </button>
+      </div>
+    </Sheet>
+  );
+}

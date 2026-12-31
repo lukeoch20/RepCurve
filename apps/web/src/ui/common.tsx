@@ -102,18 +102,27 @@ export function Stepper(props: {
   );
 }
 
-export function Sheet(props: { title: string; onClose: () => void; children: React.ReactNode }): React.ReactElement {
+export function Sheet(props: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+  className?: string;
+  /** What the close button is called, when closing does something other than go away. */
+  closeLabel?: string;
+  /** Tapping outside does nothing, for a sheet a stray tap shouldn't close. */
+  stay?: boolean;
+}): React.ReactElement {
   const dialog = React.useRef<HTMLDivElement>(null);
   // Focus stays inside while it's open (it moves in again when the content changes title),
   // Escape closes it, and focus goes back to whatever opened it.
   useFocusTrap(dialog, { onEscape: props.onClose, contentKey: props.title });
   // Rendered at the end of <body> so it never inherits styles from where it was opened.
   return createPortal(
-    <div className="scrim" onClick={props.onClose}>
-      <div ref={dialog} tabIndex={-1} className="sheet" role="dialog" aria-modal="true" aria-label={props.title} onClick={(e) => e.stopPropagation()}>
+    <div className="scrim" onClick={props.stay ? undefined : props.onClose}>
+      <div ref={dialog} tabIndex={-1} className={`sheet${props.className ? ` ${props.className}` : ""}`} role="dialog" aria-modal="true" aria-label={props.title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-top spread">
           <h2 className="h2">{props.title}</h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={props.onClose}>
+          <button type="button" className="icon-btn" aria-label={props.closeLabel ?? "Close"} onClick={props.onClose}>
             <Icon name="close" />
           </button>
         </div>

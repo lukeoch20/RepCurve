@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { allSets, logSet, onboard, openSettings } from "./helpers";
+import { allSets, hideRest, logSet, onboard, openSettings, restSheet } from "./helpers";
 
 // A brand-new user: hints on (the other specs turn them off). The pat on the back stays off here.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -93,6 +93,9 @@ test("a painful set opens the stop flow, with no question about reps in reserve"
   await expect(sheet).toContainText("We'll check how it feels before you try it again.");
   await expect(sheet).not.toContainText("lighter");
   await sheet.getByRole("button", { name: "Continue without this exercise" }).click();
+  // Then the rest, and the next exercise.
+  await expect(restSheet(page)).toBeVisible();
+  await hideRest(page);
   await expect(sheet).toHaveCount(0);
 });
 
