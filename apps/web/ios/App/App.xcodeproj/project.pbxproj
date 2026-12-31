@@ -19,6 +19,7 @@
 		A1C0FFEE0000000000000001 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000011 /* MainViewController.swift */; };
 		A1C0FFEE0000000000000002 /* RestActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000012 /* RestActivityAttributes.swift */; };
 		A1C0FFEE0000000000000003 /* RepCurveHealthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000013 /* RepCurveHealthPlugin.swift */; };
+		A1C0FFEE00000000000000A1 /* RepCurveSignInPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000A2 /* RepCurveSignInPlugin.swift */; };
 		A1C0FFEE0000000000000004 /* RestActivityPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000014 /* RestActivityPlugin.swift */; };
 		A1C0FFEE0000000000000005 /* RepCurveStorePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000015 /* RepCurveStorePlugin.swift */; };
 		A1C0FFEE0000000000000006 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000016 /* PrivacyInfo.xcprivacy */; };
@@ -39,6 +40,7 @@
 		A1C0FFEE0000000000000011 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MainViewController.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000012 /* RestActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RestActivityAttributes.swift; path = RestActivityAttributes.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000013 /* RepCurveHealthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RepCurveHealthPlugin.swift; path = Plugins/RepCurveHealthPlugin.swift; sourceTree = "<group>"; };
+		A1C0FFEE00000000000000A2 /* RepCurveSignInPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RepCurveSignInPlugin.swift; path = Plugins/RepCurveSignInPlugin.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000014 /* RestActivityPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RestActivityPlugin.swift; path = Plugins/RestActivityPlugin.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000015 /* RepCurveStorePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RepCurveStorePlugin.swift; path = Plugins/RepCurveStorePlugin.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000016 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -81,6 +83,7 @@
 				A1C0FFEE0000000000000011 /* MainViewController.swift */,
 				A1C0FFEE0000000000000012 /* RestActivityAttributes.swift */,
 				A1C0FFEE0000000000000013 /* RepCurveHealthPlugin.swift */,
+				A1C0FFEE00000000000000A2 /* RepCurveSignInPlugin.swift */,
 				A1C0FFEE0000000000000014 /* RestActivityPlugin.swift */,
 				A1C0FFEE0000000000000015 /* RepCurveStorePlugin.swift */,
 				A1C0FFEE0000000000000016 /* PrivacyInfo.xcprivacy */,
@@ -184,6 +187,7 @@
 				A1C0FFEE0000000000000001 /* MainViewController.swift in Sources */,
 				A1C0FFEE0000000000000002 /* RestActivityAttributes.swift in Sources */,
 				A1C0FFEE0000000000000003 /* RepCurveHealthPlugin.swift in Sources */,
+				A1C0FFEE00000000000000A1 /* RepCurveSignInPlugin.swift in Sources */,
 				A1C0FFEE0000000000000004 /* RestActivityPlugin.swift in Sources */,
 				A1C0FFEE0000000000000005 /* RepCurveStorePlugin.swift in Sources */,
 			);

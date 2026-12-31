@@ -13,7 +13,8 @@
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackup, stable } from "../model/backup";
 import { withHealthWeight, withoutHealthWeight } from "../model/healthWeight";
 import type { AppData, Core, SessionRecord } from "../model/types";
-import { CloudError, type CloudApi, type CloudCopy, type CloudProblem } from "./api";
+import type { Provider } from "../platform/providerSignIn";
+import { CloudError, type CloudApi, type CloudCopy, type CloudProblem, type Person } from "./api";
 
 export interface Base {
   rev: number;
@@ -22,7 +23,7 @@ export interface Base {
 }
 /** Kept on this device. */
 export interface Link {
-  person: { id: string; email: string } | null;
+  person: Person | null;
   username: string | null;
   /** Null until this phone and the account have been matched up. */
   base: Base | null;
@@ -46,8 +47,13 @@ export interface CloudState {
   syncing: boolean;
   problem: CloudProblem | "damaged" | null;
   question: Question | null;
-  /** The server says this account has no username yet. */
+  /**
+   * The server says this account has no username yet. The person agrees to their data being stored
+   * where they pick one, so nothing is copied up before that.
+   */
   nameless: boolean;
+  /** The account was deleted here, but RepCurve is still listed in the person's Apple Account. */
+  appleLeft: boolean;
 }
 
 /** 53-bit string hash (cyrb53): only ever compared with others made here. */
@@ -138,7 +144,7 @@ export class CloudSync {
   private epoch = 0;
 
   constructor(private d: Deps, link: Link) {
-    this.state = { link, syncing: false, problem: null, question: null, nameless: false };
+    this.state = { link, syncing: false, problem: null, question: null, nameless: false, appleLeft: false };
   }
 
   private set(patch: Partial<CloudState>): void {
@@ -203,6 +209,7 @@ export class CloudSync {
       if (epoch !== this.epoch) return;
       if (username !== null) this.setLink({ username });
       this.set({ nameless: username === null });
+      if (username === null) return;
     }
     const rev = await api.rev();
     if (epoch !== this.epoch) return;
@@ -311,10 +318,15 @@ export class CloudSync {
   // ---- The account ---------------------------------------------------------------------------
 
   async signIn(email: string, code: string): Promise<void> {
-    const person = await this.d.api.verifyCode(email, code);
+    await this.enter(await this.d.api.verifyCode(email, code));
+  }
+  async signInWith(provider: Provider): Promise<void> {
+    await this.enter(await this.d.api.signInWith(provider));
+  }
+  private async enter(person: Person): Promise<void> {
     this.epoch++;
     this.setLink({ person, username: null, base: null, replace: false, lastAt: null, ended: false });
-    this.set({ problem: null, question: null, syncing: false, nameless: false });
+    this.set({ problem: null, question: null, syncing: false, nameless: false, appleLeft: false });
     // Any request still out belongs to before.
     await this.running;
     await this.now();
@@ -324,8 +336,10 @@ export class CloudSync {
     const epoch = this.epoch;
     const r = await this.d.api.setUsername(name);
     if (r === "ok" && epoch === this.epoch) {
+      const first = this.state.nameless;
       this.setLink({ username: name });
       this.set({ nameless: false });
+      if (first) void this.now();
     }
     return r;
   }
@@ -346,8 +360,9 @@ export class CloudSync {
 
   /** Delete the account and everything in it. The training on this phone stays. Rejects if it didn't happen. */
   async deleteAccount(): Promise<void> {
-    await this.d.api.deleteAccount();
+    const { appleLeft } = await this.d.api.deleteAccount();
     await this.signOut();
     this.setLink({ owner: null });
+    this.set({ appleLeft });
   }
 }
