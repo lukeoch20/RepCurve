@@ -94,6 +94,7 @@ Then the usual 2 easy or 3 right sessions, and the new weight starts at the bott
 - The exact numbers are J.
 - Luke swapped Easy, Right, Too hard and Form broke for reps in reserve on 2026-12-29. 3+ counts as Easy did, 1 and 2 as Right, 0 as Too hard. Sets logged in the old words keep their meaning.
 - The question comes right after a set is logged (Luke, 2026-12-30). The set is saved and the timer runs first; closing the question leaves it blank.
+- The rest or switch countdown then opens as a pop-up over the workout with the next set's weight and reps, and closes itself at zero (Luke, 2026-12-31). Taps do nothing for a moment after any pop-up closes, so none can log a set by accident.
 - Lost form is logged as 0, since the question is about good reps. So 0 also holds off benchmark sets until the next good session, as Form broke did.
 - 3+ is counted as exactly 3 in strength estimates, the cautious reading. It used to take 4 or more to count as Easy.
 - Holds ask for seconds in reserve: 0, 5, 10 or 15+, matching the 5 seconds a hold grows by.

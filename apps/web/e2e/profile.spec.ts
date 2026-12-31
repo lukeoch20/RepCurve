@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, openSettings, allSets, logSet } from "./helpers";
+import { onboard, openSettings, allSets, hideRest, logSet } from "./helpers";
 
 /** As if every exercise done so far had enough good sessions, a month back, to be ready for a test set. */
 async function readyToTest(page: Page) {
@@ -54,6 +54,7 @@ test("What RepCurve knows: what hurt, what was swapped and working weights, each
   await page.getByRole("button", { name: "It hurt" }).first().click();
   await page.getByRole("group", { name: "Where it hurt" }).getByRole("button", { name: "Knee" }).click();
   await page.getByRole("button", { name: "Continue without this exercise" }).click();
+  await hideRest(page);
   // The rest go fine.
   while (await page.getByRole("button", { name: /^Log set \d+$/ }).count()) await logSet(page);
   await finish(page);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, openSettings, logSet } from "./helpers";
+import { hideRest, onboard, openSettings, logSet } from "./helpers";
 
 // The other specs turn the pat on the back off for this device (playwright.config.ts); these turn it back on.
 async function patsOn(page: Page) {
@@ -8,7 +8,7 @@ async function patsOn(page: Page) {
   });
 }
 
-const pat = (page: Page) => page.getByRole("dialog");
+const pat = (page: Page) => page.locator(".pat");
 const nextDone = (page: Page) => page.getByRole("button", { name: /^Log set \d+$/ }).first();
 
 const progress = (page: Page) => page.getByText(/^\d+ of \d+ sets$/);
@@ -20,6 +20,7 @@ const progress = (page: Page) => page.getByText(/^\d+ of \d+ sets$/);
  */
 async function logUntilPat(page: Page) {
   for (let i = 0; i < 40; i++) {
+    if (!(await pat(page).isVisible())) await hideRest(page);
     if (await pat(page).isVisible()) return;
     if ((await nextDone(page).count()) === 0) return;
     const before = await progress(page).textContent();
@@ -92,6 +93,7 @@ test("about one set in four gets something extra between sets", async ({ page })
     await page.locator(".pat").waitFor({ state: "visible", timeout: 300 }).catch(() => undefined);
     if ((await extra.count()) > 0) seen++;
     if (await pat(page).isVisible()) await pat(page).getByRole("button", { name: /Keep going|Not yet/ }).click();
+    await hideRest(page);
   }
   // Exactly one in each four, wherever it falls, and maybe one in the few left over.
   expect(sets).toBeGreaterThanOrEqual(4);

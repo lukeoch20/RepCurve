@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef } from "react";
+import { shieldTaps } from "./tapShield";
 
 /**
  * Keep keyboard focus inside a dialog while it's open, as a modal should: focus moves to its
@@ -37,6 +38,9 @@ export function useFocusTrap(
 ): void {
   const onEscape = useRef(options.onEscape);
   onEscape.current = options.onEscape;
+
+  // The tap that closed this, doubled, mustn't reach what's behind it (tapShield.ts).
+  useLayoutEffect(() => () => shieldTaps(), []);
 
   useEffect(() => {
     const dialog = ref.current;

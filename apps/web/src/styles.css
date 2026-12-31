@@ -389,6 +389,22 @@ textarea.input { padding: 10px 12px; min-height: 120px; font: 400 16px ui-monosp
   .timer-actions button { min-height: 44px; }
 }
 
+/* between sets: the countdown and what's next, over the workout */
+.rest-sheet { min-height: 82dvh; }
+.sheet.rest-sheet > .dock { margin-top: auto; }
+.rest-sheet .timer-time { padding-left: 23px; }
+.timer-actions.two { grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: stretch; }
+.rest-next { gap: 10px; }
+.rest-next p { margin: 0; }
+.rest-load { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.rest-load b { font: 700 2rem/1.1 "Barlow Condensed", "Arial Narrow", sans-serif; }
+@media (max-height: 700px) {
+  .rest-sheet .timer.big { padding-block: 14px; }
+  .rest-sheet .timer.big .t { font-size: 4rem; }
+}
+/* Takes the taps meant for a pop-up that has just closed. */
+.tap-shield { position: fixed; inset: 0; z-index: 70; }
+
 /* the set being done */
 .now { display: flex; flex-direction: column; gap: 12px; }
 .now-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: -10px; }
