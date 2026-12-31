@@ -60,7 +60,7 @@ the Apple key. Do Apple's step 1 **before** building the app: a build that uses 
 **Apple** (developer.apple.com/account → Certificates, Identifiers & Profiles)
 
 1. Identifiers → `com.repcurve.app` → tick **Sign In with Apple** → Save → Confirm.
-2. Keys → + → name it `RepCurve sign-in` → tick **Sign In with Apple** → Configure → primary App ID `com.repcurve.app` → Save →
+2. Keys → + → name it `RepCurve sign in` (no hyphen, Apple refuses it) → tick **Sign In with Apple** → Configure → primary App ID `com.repcurve.app` → Save →
    Continue → Register → Download. Apple gives the .p8 file once. Note the Key ID.
 3. Supabase → Authentication → Sign In / Providers → Apple: turn on, Client IDs `com.repcurve.app`, leave the secret empty, Save.
 4. Supabase → Edge Functions → deploy a new function through the editor, named `unlink-apple`, with all of
@@ -74,7 +74,8 @@ that part fails, the account is still deleted and the app says how to finish it 
 
 1. Make a project named `RepCurve`, then open Google Auth Platform → Get started: app name `RepCurve`, your support email, audience
    **External**, your contact email.
-2. Audience → **Publish app**. While it's in testing, only people on a list can sign in. The app asks only for the email.
+2. Branding: home page `https://lukeoch20.github.io/RepCurve/`, privacy policy `https://lukeoch20.github.io/RepCurve/privacy.html`,
+   authorized domain `lukeoch20.github.io`, Save. Then Audience → **Publish app**. While it's in testing, only people on a list can sign in. The app asks only for the email.
 3. Clients → Create client → type **iOS**, bundle ID `com.repcurve.app` → Create. Copy the client ID, which ends in
    `.apps.googleusercontent.com`. It's public.
 4. Supabase → Authentication → Sign In / Providers → Google: turn on, paste it under Client IDs, leave "Skip nonce checks" **off**, Save.
