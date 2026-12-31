@@ -11,7 +11,7 @@ import { migrateMobility } from "./mobility";
 import { migrateOverrides } from "./profile";
 import { migrateSoreCheck, migrateSoreness } from "./soreness";
 import { DATA_VERSION, DEFAULT_SETTINGS, EMPTY_DATA, type ActiveSession, type AppData, type Core, type LoggedSet, type Locations, type SessionRecord, type Settings, type WeightEntry } from "./types";
-import { validWeight } from "./weightLog";
+import { capped, validWeight } from "./weightLog";
 
 /**
  * Bring stored or imported data up to the current shape: fill defaults that older versions
@@ -261,7 +261,7 @@ export function migrateCore(c: unknown): Core | null {
     startedAt,
     nextIndex,
   };
-  if (!isObj(c["healthWeight"]) || !isNum(c["healthWeight"]["typedKg"])) delete core.healthWeight;
+  if (!isObj(c["healthWeight"]) || !isNum(c["healthWeight"]["typedKg"]) || !validWeight(c["healthWeight"]["typedKg"])) delete core.healthWeight;
   else {
     const log = migrateWeights(c["healthWeight"]["log"]);
     core.healthWeight = { typedKg: c["healthWeight"]["typedKg"], ...(log ? { log } : {}) };
@@ -302,7 +302,7 @@ export function migrateWeights(x: unknown): Core["weights"] {
     .filter((w): w is WeightEntry => isObj(w) && isNum(w["at"]) && isNum(w["kg"]) && validWeight(w["kg"]))
     .map((w) => ({ at: w.at, kg: w.kg }))
     .sort((a, b) => a.at - b.at);
-  return out.length > 0 ? out : undefined;
+  return out.length > 0 ? capped(out) : undefined;
 }
 
 /** Days-per-week history: valid entries, oldest first. Missing when none survive. */

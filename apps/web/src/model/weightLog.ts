@@ -19,8 +19,12 @@ export function withEntry(log: WeightEntry[], kg: number, at: number): WeightEnt
   if (last && last.kg === kg) return log;
   const kept = last && sameDay(last.at, at) ? log.slice(0, -1) : log;
   const next = [...kept, { at: last && kept.length < log.length ? Math.min(last.at, at) : at, kg }].sort((a, b) => a.at - b.at);
-  // The first one stays: it's the weight they started at.
-  return next.length > MAX_ENTRIES ? [next[0]!, ...next.slice(next.length - MAX_ENTRIES + 1)] : next;
+  return capped(next);
+}
+
+/** The latest entries, and the first one: it's the weight they started at. */
+export function capped(log: WeightEntry[]): WeightEntry[] {
+  return log.length > MAX_ENTRIES ? [log[0]!, ...log.slice(log.length - MAX_ENTRIES + 1)] : log;
 }
 
 const start = (core: Core) => Date.parse(core.startedAt) || 0;
@@ -37,9 +41,15 @@ export function healthWeights(core: Core): WeightEntry[] {
   return core.healthWeight.log?.length ? core.healthWeight.log : [{ at: start(core), kg: core.profile.bodyweightKg }];
 }
 
-/** Every weight known, oldest first. Never empty. */
-export function weightLog(core: Core): WeightEntry[] {
-  return [...typedWeights(core), ...healthWeights(core)].sort((a, b) => a.at - b.at);
+/**
+ * Every weight known up to now, oldest first. Never empty, and it always ends at the weight in the
+ * profile, which is the one shown: another phone or an older app may have changed only one of them.
+ */
+export function weightLog(core: Core, now: number): WeightEntry[] {
+  const log = [...typedWeights(core), ...healthWeights(core)].map((w) => ({ at: Math.min(w.at, now), kg: w.kg })).sort((a, b) => a.at - b.at);
+  const last = log[log.length - 1]!;
+  const { bodyweightKg } = core.profile;
+  return last.kg === bodyweightKg ? log : [...log, { at: last.at, kg: bodyweightKg }];
 }
 
 /** The weight at a moment: the latest one by then, or the first one known. */

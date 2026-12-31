@@ -27,6 +27,3 @@ export function withoutHealthWeight(core: Core): Core {
   const { healthWeight, ...rest } = core;
   return healthWeight ? { ...rest, profile: { ...core.profile, bodyweightKg: healthWeight.typedKg } } : core;
 }
-
-/** The setup form shows whole numbers, so a weight this close is the one from Health, unchanged. */
-export const SAME_WEIGHT_KG = 0.5;

@@ -340,7 +340,7 @@ export function claudePersistence(db: DB, uid: string, retryDelay?: () => Promis
       if (data.active) await activeDoc.set({ active: plain(data.active) });
       else await activeDoc.delete();
       const current = revOf(await coreDoc.get());
-      if (data.core) await coreDoc.set({ core: plain(data.core), rev: current + 1 });
+      if (data.core) await coreDoc.set({ core: plain(withoutHealthWeight(data.core)), rev: current + 1 });
       else await coreDoc.delete();
       rev = data.core ? current + 1 : 0;
       activeId = data.active?.id ?? null;
@@ -470,7 +470,7 @@ export function devicePersistence(store: UseStore): Persistence {
       const next = (await readRev(store)) + 1;
       await inOneTransaction(store, (os) => {
         os.clear();
-        if (data.core) os.put(plain(data.core), "core");
+        if (data.core) os.put(plain(withoutHealthWeight(data.core)), "core");
         if (data.active) os.put(plain(data.active), "active");
         for (const r of data.history) os.put(plain(r), RECORD + r.id);
         os.put(next, REV);

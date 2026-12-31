@@ -27,6 +27,8 @@ interface Draft {
   heightIn: string;
   heightCm: string;
   weight: string;
+  /** The weight in use, kept exact until another is typed: the field shows it rounded. */
+  weightKg?: number | undefined;
   history: TrainingHistory | undefined;
   goal: Goal;
   days: number;
@@ -71,6 +73,7 @@ function draftFrom(profile?: Profile, equipment?: Equipment, locations?: Locatio
     heightIn: profile ? String(Math.round(totalIn % 12)) : "",
     heightCm: profile ? String(Math.round(profile.heightCm)) : "",
     weight: profile ? String(Math.round(units === "lb" ? kgToLb(profile.bodyweightKg) : profile.bodyweightKg)) : "",
+    ...(profile ? { weightKg: profile.bodyweightKg } : {}),
     history: profile?.trainingHistory,
     goal: profile?.goal ?? "both",
     days: profile?.daysPerWeek ?? 4,
@@ -129,7 +132,7 @@ function toProfile(d: Draft): Profile | null {
     sex: d.sex,
     age,
     heightCm: Math.round(heightCm),
-    bodyweightKg: d.units === "lb" ? lbToKg(weight) : weight,
+    bodyweightKg: d.weightKg ?? (d.units === "lb" ? lbToKg(weight) : weight),
     trainingHistory: d.history,
     goal: d.goal,
     daysPerWeek: d.days,
@@ -296,7 +299,7 @@ export function Onboarding(props: {
     const inches = cm / 2.54;
     up({
       units,
-      weight: Number.isFinite(w) ? String(Math.round(toLb ? kgToLb(w) : lbToKg(w))) : d.weight,
+      weight: Number.isFinite(w) ? String(Math.round(d.weightKg !== undefined ? (toLb ? kgToLb(d.weightKg) : d.weightKg) : toLb ? kgToLb(w) : lbToKg(w))) : d.weight,
       heightCm: Number.isFinite(cm) ? String(Math.round(cm)) : "",
       heightFt: Number.isFinite(inches) ? String(Math.floor(inches / 12)) : "",
       heightIn: Number.isFinite(inches) ? String(Math.round(inches % 12)) : "",
@@ -352,7 +355,7 @@ export function Onboarding(props: {
             </div>
             <div className="field">
               <label htmlFor="weight">Weight ({d.units})</label>
-              <input id="weight" className="input num" inputMode="decimal" value={d.weight} onChange={(e) => up({ weight: e.target.value })} placeholder={d.units === "lb" ? "e.g. 185" : "e.g. 84"} />
+              <input id="weight" className="input num" inputMode="decimal" value={d.weight} onChange={(e) => up({ weight: e.target.value, weightKg: undefined })} placeholder={d.units === "lb" ? "e.g. 185" : "e.g. 84"} />
             </div>
           </div>
           {d.units === "lb" ? (

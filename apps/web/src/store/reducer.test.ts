@@ -154,7 +154,7 @@ describe("a body weight from Apple Health", () => {
     expect(JSON.parse(exportBackup(s.data, T0)).core.profile.bodyweightKg).toBe(84);
   });
   it("stays through other setup changes, until another weight is typed", () => {
-    const kept = reducer(start(), { type: "setup", profile: { ...profile, bodyweightKg: 80, age: 34 }, equipment, now: T0 });
+    const kept = reducer(start(), { type: "setup", profile: { ...profile, bodyweightKg: 80.4, age: 34 }, equipment, now: T0 });
     expect([kept.data.core!.profile.bodyweightKg, kept.data.core!.healthWeight]).toEqual([80.4, { typedKg: 84, log: [{ at: T0, kg: 80.4 }] }]);
     const typed = reducer(start(), { type: "setup", profile: { ...profile, bodyweightKg: 82 }, equipment, now: T0 });
     expect([typed.data.core!.profile.bodyweightKg, typed.data.core!.healthWeight]).toEqual([82, undefined]);

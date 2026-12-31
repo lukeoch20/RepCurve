@@ -44,7 +44,7 @@ export function Progress(props: { core: Core; history: SessionRecord[]; onToday:
   const streak = weekStreak(history, now);
   // Recomputed at least hourly, so weeks-in and adherence stay current.
   const hour = Math.floor(now / 3_600_000);
-  const strength = useMemo(() => strengthScore(history, weightLog(core), Date.now()), [core, history]);
+  const strength = useMemo(() => strengthScore(history, weightLog(core, Date.now()), Date.now()), [core, history]);
   const projection = useMemo(() => userProjection(core, history, hour * 3_600_000), [core, history, hour]);
 
   const go = (p: Page | null) => {

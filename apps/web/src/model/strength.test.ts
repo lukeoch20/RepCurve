@@ -2,7 +2,8 @@ import { loadFixtures } from "../../../../packages/engine/src/fixtures";
 import { makeContext, simulateTraining } from "@repcurve/engine";
 import { describe, expect, it } from "vitest";
 import { strengthScore } from "./strength";
-import type { SessionRecord, WeightEntry } from "./types";
+import { weightLog } from "./weightLog";
+import type { Core, SessionRecord, WeightEntry } from "./types";
 
 const DAY = 86_400_000;
 const T0 = new Date(2026, 8, 7, 18).getTime();
@@ -41,13 +42,13 @@ describe("overall strength", () => {
     const h = [rec(0, [SQUAT]), rec(2, [SQUAT]), rec(4, [["goblet_squat", 24, 10]])];
     const before = last(h);
     for (const s of [["barbell_back_squat", 100, 5], ["push_up", null, 5], ["db_overhead_press", 2, 8]] as S[]) {
-      expect(last([...h, rec(5, [s]), rec(6, [s])])).toBeCloseTo(before);
+      expect(last([...h, ...[5, 6, 7, 8, 9].map((d) => rec(d, [s]))])).toBeCloseTo(before);
     }
   });
 
   it("counts a type of movement once, however many exercises it has", () => {
-    const h = [rec(0, [SQUAT, ["leg_press", 60, 10], PRESS]), rec(2, [SQUAT, ["leg_press", 60, 10], PRESS])];
-    const both = last([...h, rec(4, [["goblet_squat", 24.2, 10], ["leg_press", 72.6, 10], PRESS])]);
+    const h = [0, 1, 2, 3, 4].map((d) => rec(d, [SQUAT, ["leg_press", 60, 10], PRESS]));
+    const both = last([...h, rec(6, [["goblet_squat", 24.2, 10], ["leg_press", 72.6, 10], PRESS])]);
     expect(both).toBeCloseTo(110);
   });
 
@@ -57,6 +58,29 @@ describe("overall strength", () => {
     const dip = [40, 42].flatMap((d) => [rec(d, [weak(SQUAT)]), rec(d + 1, [weak(PRESS), weak(ROW)])]);
     expect(last([...h, ...dip])).toBeCloseTo(80, 0);
     expect(last([...h, ...dip, rec(50, [SQUAT]), rec(51, [PRESS, ROW])])).toBeCloseTo(100);
+  });
+
+  it("doesn't drift when a movement or an exercise is dropped, or jump when it comes back", () => {
+    const strong: S = ["goblet_squat", 28, 10];
+    const start = [rec(0, [SQUAT, PRESS]), rec(2, [SQUAT, PRESS]), rec(4, [strong, PRESS])];
+    const before = last(start);
+    const pressOnly = Array.from({ length: 80 }, (_, i) => rec(6 + 3 * i, [PRESS]));
+    for (const p of score([...start, ...pressOnly]).points.slice(2)) expect(p.score).toBeCloseTo(before);
+    expect(last([...start, ...pressOnly, rec(300, [strong, PRESS])])).toBeCloseTo(before);
+    const other = Array.from({ length: 30 }, (_, i) => rec(6 + 3 * i, [["leg_press", 60, 10], PRESS]));
+    expect(last([...start, ...other, rec(300, [strong, PRESS])])).toBeCloseTo(before);
+  });
+
+  it("gives a dropped movement's share to the ones still trained", () => {
+    const start = [0, 2].map((d) => rec(d, [SQUAT, PRESS]));
+    const pressOnly = Array.from({ length: 30 }, (_, i) => rec(6 + 3 * i, [PRESS]));
+    expect(last([...start, ...pressOnly, rec(200, [["db_floor_press", 16.5, 10]])])).toBeCloseTo(110);
+  });
+
+  it("doesn't stack up gains from learning one new exercise after another", () => {
+    const ids = ["goblet_squat", "leg_press", "barbell_back_squat"];
+    const h = [...ids, ...ids].flatMap((id, k) => [20, 20, 22, 22, 22, 22].map((load, i) => rec(k * 42 + i * 7, [[id, k > 2 ? 22 : load, 10]])));
+    expect(Math.max(...score(h).points.map((p) => p.score))).toBeLessThan(111);
   });
 
   it("ignores one bad day, but not two", () => {
@@ -114,6 +138,17 @@ describe("overall strength", () => {
     const p = score(h).points;
     expect(p.map((x) => x.t)).toEqual([T0 + 2 * DAY, T0 + 4 * DAY]);
     expect(p.at(-1)!.score).toBeCloseTo(110);
+  });
+});
+
+describe("the weights the score uses", () => {
+  const core = (extra: Partial<Core>) => ({ startedAt: new Date(T0).toISOString(), profile: { bodyweightKg: 72 }, ...extra }) as Core;
+  const now = T0 + 30 * DAY;
+  it("always ends at the weight shown, even when another phone changed only one of them", () => {
+    expect(weightLog(core({}), now)).toEqual([{ at: T0, kg: 72 }]);
+    const mixed = core({ healthWeight: { typedKg: 80, log: [{ at: T0 + 10 * DAY, kg: 72 }] }, weights: [{ at: T0, kg: 80 }, { at: T0 + 20 * DAY, kg: 90 }] });
+    expect(weightLog(mixed, now).at(-1)!.kg).toBe(72);
+    expect(weightLog(core({ weights: [{ at: T0, kg: 80 }, { at: now + 90 * DAY, kg: 200 }] }), now).at(-1)).toEqual({ at: now, kg: 72 });
   });
 });
 

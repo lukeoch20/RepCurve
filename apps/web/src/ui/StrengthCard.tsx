@@ -51,9 +51,10 @@ export function StrengthCard(props: { strength: Strength; range: Range; now: num
         <button type="button" className="link" aria-label="Update body weight" onClick={() => setWeighing(true)}>Update</button>
       </div>
       <Fold title="How is this worked out?">
-        <p className="meta small">Each squat, hinge, press, row and pull-down is compared with your own earlier sessions, using the weight, reps and reps in reserve. The changes are averaged, with each type of movement counting the same.</p>
+        <p className="meta small">Each squat, hinge, press, row and pull-up is compared with your own earlier sessions of the same exercise, using the weight, reps and reps in reserve. The better of its last two sessions counts, so one bad day doesn't lower the score. The changes are averaged, with each type of movement counting the same.</p>
         <p className="meta small">Weights lifted are then compared with your body weight, so holding your lifts while losing weight raises the score. Push-ups and other bodyweight moves count by reps.</p>
-        <p className="meta small">A lift counts from its second session with 2 or fewer reps left, so a new exercise, or working up from a light first weight, doesn't move the score. Curls, raises, core and band work are left out, and so are planned lighter sessions.</p>
+        <p className="meta small">Sets with 2 or fewer reps left show how strong you are. Easier sets, or ones you didn't answer for, can raise the score but not lower it. An exercise counts from its second session like that, or its fifth when you already do others of its type, so swapping exercises doesn't move the score by itself.</p>
+        <p className="meta small">Curls, raises, core, bands and assisted pull-ups are left out, and so are planned lighter sessions. The same machine in another gym can feel lighter or heavier, which does show.</p>
       </Fold>
       {weighing ? <WeightSheet kg={bodyweightKg} units={units} fromHealth={props.fromHealth} onClose={() => setWeighing(false)} /> : null}
     </section>
@@ -83,7 +84,7 @@ function WeightSheet(props: { kg: number; units: Units; fromHealth: boolean; onC
         <label htmlFor="body-weight">Weight today ({units})</label>
         <input id="body-weight" className="input" inputMode="decimal" autoComplete="off" value={text} aria-invalid={problem !== null} aria-describedby={problem ? "body-weight-problem" : undefined} onChange={(e) => { setText(e.target.value); setProblem(null); }} />
         {problem ? <p className="meta small" id="body-weight-problem" role="alert">{problem}</p> : null}
-        {props.fromHealth ? <p className="meta small">Your weight is from Apple Health now. Typing one here uses yours instead.</p> : null}
+        {props.fromHealth ? <p className="meta small">Your weight is from Apple Health now. Typing one here uses yours instead, and earlier ones from Health no longer count toward the score.</p> : null}
         <button type="submit" className="btn primary">Save</button>
       </form>
     </Sheet>

@@ -1,10 +1,10 @@
 import type { SoreLevel, SwapReason } from "@repcurve/engine";
 import { findRoutine } from "@repcurve/exercises";
-import { lbToKg, type Equipment, type Injury, type Muscle, type Profile } from "@repcurve/shared";
+import type { Equipment, Injury, Muscle, Profile } from "@repcurve/shared";
 import { addActivity, removeActivity } from "../model/activity";
 import { atLocation } from "../model/equipment";
 import { answerAway, answerHealth, askHealthAgain, clearedToTrain, holdReason } from "../model/health";
-import { readHealthWeight, SAME_WEIGHT_KG } from "../model/healthWeight";
+import { readHealthWeight } from "../model/healthWeight";
 import {
   anotherRound,
   endBlock,
@@ -202,19 +202,12 @@ export function reducer(s: AppState, a: Action): AppState {
         // The place being trained at keeps the equipment just saved.
         nextCore.locations = { ...locations, [locations.at]: equipment };
       }
-      // Another weight typed in replaces the one from Apple Health; the same one shown rounded doesn't.
-      if (core) {
-        const typed = a.profile.bodyweightKg;
-        const off = Math.abs(typed - core.profile.bodyweightKg);
-        // Setup shows whole pounds or kilos, so a difference smaller than that is only rounding.
-        const rounding = core.healthWeight || a.profile.units === "kg" ? SAME_WEIGHT_KG : lbToKg(0.51);
-        if (off < rounding) nextCore.profile = { ...nextCore.profile, bodyweightKg: core.profile.bodyweightKg };
-        else {
-          const { weights, profile } = withTypedWeight(core, typed, a.now);
-          nextCore.weights = weights!;
-          nextCore.profile = { ...nextCore.profile, bodyweightKg: profile.bodyweightKg };
-          delete nextCore.healthWeight;
-        }
+      // Another weight typed in joins the ones before it, and replaces one from Apple Health. Setup
+      // passes the weight back exactly when it wasn't touched.
+      if (core && a.profile.bodyweightKg !== core.profile.bodyweightKg) {
+        const { weights } = withTypedWeight(core, a.profile.bodyweightKg, a.now);
+        if (weights) nextCore.weights = weights;
+        delete nextCore.healthWeight;
       }
       return { ...s, data: { ...s.data, core: nextCore } };
     }
