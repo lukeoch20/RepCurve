@@ -53,16 +53,17 @@ test("overall strength comes first on Progress and follows body weight", async (
   await onboard(page);
   await twelveWeeks(page);
   await expect(page.locator("section.card").first()).toHaveAccessibleName("Overall strength");
-  const number = card(page).locator(".hero-num.num");
-  const before = Number(await number.innerText());
-  expect(before).toBeGreaterThan(115);
-  await expect(card(page)).toContainText("Your body weight: −5%");
+  const number = card(page).locator(".hero-num");
+  const before = parseInt(await number.innerText());
+  expect(before).toBeGreaterThan(15);
+  await expect(card(page)).toContainText(/Your lifts improved \d+% while your body weight decreased 5%\./);
   if (process.env["SHOTS"]) {
     for (const theme of ["dark", "light"]) {
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
       await page.screenshot({ path: `${process.env["SHOTS"]}/${theme}.png` });
     }
-    await card(page).getByRole("button", { name: "How is this worked out?" }).click();
+    await card(page).getByRole("button", { name: "How your score works" }).click();
+    await card(page).getByRole("button", { name: "Which exercises and sets count?" }).click();
     await card(page).screenshot({ path: `${process.env["SHOTS"]}/fold.png` });
   }
 
@@ -77,7 +78,7 @@ test("overall strength comes first on Progress and follows body weight", async (
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(card(page)).toContainText("165.5 lb");
-  expect(Number(await number.innerText())).toBeGreaterThan(before);
+  expect(parseInt(await number.innerText())).toBeGreaterThan(before);
 
   // Changing something else in setup leaves the exact weight alone.
   await openSettings(page, "Profile & equipment");

@@ -10,6 +10,12 @@ import { dateTicks, pct, shortDate } from "./dates";
 
 const shownWeight = (kg: number, units: Units) => Math.round((units === "lb" ? kgToLb(kg) : kg) * 10) / 10;
 
+/** A change in words: "improved 22%", "decreased 5%", "held steady". */
+function moved(share: number, up: string): string {
+  const n = Math.round(Math.abs(share) * 100);
+  return n === 0 ? "held steady" : `${share > 0 ? up : "decreased"} ${n}%`;
+}
+
 /** Every main lift in one number over time, for the person's body weight. */
 export function StrengthCard(props: { strength: Strength; range: Range; now: number; units: Units; bodyweightKg: number; fromHealth: boolean }): React.ReactElement | null {
   const { strength, units, bodyweightKg } = props;
@@ -27,34 +33,40 @@ export function StrengthCard(props: { strength: Strength; range: Range; now: num
       <span className="eyebrow accent">Overall strength</span>
       {first && last ? (
         <>
-          <div className="spread">
-            <div className="hero-num accent-text">{share === null ? "—" : pct(share)}</div>
-            <div className="hero-num num">{Math.round(last.score)}</div>
+          <div className="stack-xs">
+            <div className="hero-num accent-text">{share === null ? Math.round(last.score) : pct(share)}</div>
+            <p className="meta small">{share !== null ? `Since ${shortDate(first.t)}` : strength.points.length === 1 ? "Your starting score" : `Your score on ${shortDate(last.t)}`}</p>
           </div>
-          <p className="meta small">
-            {share === null ? "Your main lifts in one number, for your body weight. 100 is where you started." : `Since ${shortDate(first.t)}, for your body weight. 100 is where you started.`}
-          </p>
+          <p className="meta">Tracks your strength relative to your body weight.</p>
           <TrendChart
             title="Overall strength score by session"
             points={shown.map((p) => ({ x: p.t, y: Math.round(p.score * 10) / 10, label: `${Math.round(p.score)} · ${shortDate(p.t)}` }))}
             xTicks={dateTicks(first.t, last.t)}
           />
           {lifts !== null && Math.abs(weightMoved) >= 0.005 ? (
-            <p className="meta small">Your lifts alone: {pct(lifts)}. Your body weight: {pct(weightMoved)}.</p>
+            <p className="meta">Your lifts {moved(lifts, "improved")} while your body weight {moved(weightMoved, "increased")}.</p>
           ) : null}
         </>
       ) : (
         <p className="meta">Your main lifts in one number. It starts after two sessions of a main lift with 2 or fewer reps left, answered after the set.</p>
       )}
-      <div className="spread">
-        <span className="meta small">Body weight: <b className="num">{shownWeight(bodyweightKg, units)} {units}</b></span>
+      <div className="row-inline">
+        <span className="meta small">Body weight <b className="num">{shownWeight(bodyweightKg, units)} {units}</b> ·</span>
         <button type="button" className="link" aria-label="Update body weight" onClick={() => setWeighing(true)}>Update</button>
       </div>
-      <Fold title="How is this worked out?">
-        <p className="meta small">Each squat, hinge, press, row and pull-up is compared with your own earlier sessions of the same exercise, using the weight, reps and reps in reserve. The better of its last two sessions counts, so one bad day doesn't lower the score. The changes are averaged, with each type of movement counting the same.</p>
-        <p className="meta small">Weights lifted are then compared with your body weight, so holding your lifts while losing weight raises the score. Push-ups and other bodyweight moves count by reps.</p>
-        <p className="meta small">Sets with 2 or fewer reps left show how strong you are. Easier sets, or ones you didn't answer for, can raise the score but not lower it. An exercise counts from its second session like that, or its fifth when you already do others of its type, so swapping exercises doesn't move the score by itself.</p>
-        <p className="meta small">Curls, raises, core, bands and assisted pull-ups are left out, and so are planned lighter sessions. The same machine in another gym can feel lighter or heavier, which does show.</p>
+      <Fold title="How your score works">
+        <p className="meta small">Your score starts at 100, so 126 means you're 26% stronger for your body weight than when you started. The chart shows your score.</p>
+        <p className="meta small">RepCurve tracks your progress across six movement types: squats, hinges, presses, overhead presses, rows and pull-ups. Each contributes equally to your score.</p>
+        <p className="meta small">For each exercise, we compare your performance over time using the weight lifted, reps completed and how many more reps you could have done. We use the better of your last two sessions to minimize the impact of an off day.</p>
+        <p className="meta small">Your score also accounts for changes in body weight. Maintaining your strength while losing weight improves your score. Bodyweight exercises like push-ups are measured by reps.</p>
+      </Fold>
+      <Fold title="Which exercises and sets count?">
+        <ul className="plain-list meta small">
+          <li><b>Effort.</b> Sets with 0–2 reps in reserve can raise or lower your score. Easier sets and sets without an effort rating can only raise it.</li>
+          <li><b>New exercises.</b> An exercise starts counting after two qualifying sessions, or five if you already train that movement type. This keeps exercise swaps from skewing your score.</li>
+          <li><b>Exclusions.</b> Curls, raises, core exercises, resistance bands, assisted pull-ups and planned lighter sessions are excluded.</li>
+          <li><b>Equipment changes.</b> Switching machines can affect your score because resistance varies between machines.</li>
+        </ul>
       </Fold>
       {weighing ? <WeightSheet kg={bodyweightKg} units={units} fromHealth={props.fromHealth} onClose={() => setWeighing(false)} /> : null}
     </section>
