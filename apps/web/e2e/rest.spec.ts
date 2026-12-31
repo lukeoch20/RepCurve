@@ -73,7 +73,7 @@ test("it closes by itself when the time is up, and a tap just then logs nothing"
   await expect(page.getByRole("timer")).toContainText("Switch now");
 
   // More time brings the pop-up back.
-  await page.clock.runFor(1000);
+  await page.clock.runFor(1500);
   await page.getByRole("timer").getByRole("button", { name: "+15 s" }).click();
   await expect(restSheet(page)).toBeVisible();
 });
@@ -106,4 +106,75 @@ test("the time can be changed in the pop-up, and it's there again after a reload
   await page.reload();
   await expect(rest.getByRole("timer")).toContainText(/(2:00|1:[45]\d)/);
   await expect(progress(page)).toHaveText(/^2 of/);
+});
+
+test("a late tap after it closes by itself logs nothing either, and picking a rest length outlives it", async ({ page }) => {
+  await logSet(page, "2");
+  await logSet(page, "2", undefined, "keep");
+  await page.waitForTimeout(700);
+  const [x, y] = await middleOf(page, "Continue to next set");
+  await restSheet(page).getByRole("button", { name: /Rest timer\. Tap to change/ }).click();
+  const lengths = page.getByRole("dialog", { name: "Rest length" });
+  await page.clock.fastForward(62_000);
+  await expect(restSheet(page)).toHaveCount(0);
+  await expect(lengths).toBeVisible();
+  // Longer than has passed: the rest picks up again.
+  await lengths.getByRole("button", { name: "2:00" }).click();
+  await expect(restSheet(page).getByRole("timer")).toContainText(/0:[45]\d/);
+
+  await page.waitForTimeout(700);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  await page.clock.runFor(45_000);
+  for (let i = 0; i < 150 && (await restSheet(page).isVisible()); i++) await page.clock.runFor(100);
+  await page.clock.runFor(700);
+  await page.mouse.click(x, y);
+  await expect(progress(page)).toHaveText(/^2 of/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a double tap on a rest length doesn't end the rest or log a set", async ({ page }) => {
+  await logSet(page, "2");
+  await logSet(page, "2", undefined, "keep");
+  const open = () => page.getByRole("button", { name: /Rest timer\. Tap to change/ }).click();
+  await open();
+  await page.getByRole("dialog", { name: "Rest length" }).getByRole("button", { name: "3:00" }).dblclick();
+  await expect(restSheet(page).getByRole("timer")).toContainText(/2:[45]\d|3:00/);
+  await restSheet(page).getByRole("button", { name: "Hide timer" }).click();
+  await open();
+  await page.getByRole("dialog", { name: "Rest length" }).getByRole("button", { name: "1:30" }).dblclick();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(progress(page)).toHaveText(/^2 of/);
+});
+
+test("it stays hidden when the set is deleted, and Continue leaves All sets", async ({ page }) => {
+  await logSet(page, "2", undefined, "keep");
+  // Enter on opening does nothing: no button starts focused.
+  await page.keyboard.press("Enter");
+  await expect(restSheet(page)).toBeVisible();
+  await restSheet(page).getByRole("button", { name: "Hide timer" }).click();
+  await allSets(page);
+  const block = page.locator("article.block").first();
+  await block.getByRole("button", { name: /^Set 1: / }).click();
+  await block.getByRole("button", { name: "Delete" }).click();
+  await expect(block.getByRole("button", { name: /^Set 1: .*(up next|to do)$/ })).toBeVisible();
+  await expect(restSheet(page)).toHaveCount(0);
+
+  await block.getByRole("button", { name: /^Set 1: / }).click();
+  await logSet(page, "2", block.getByRole("button", { name: "Log set 1" }), "keep");
+  await restSheet(page).getByRole("button", { name: "Continue to next set" }).click();
+  await expect(logSetNow(page)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All sets" })).toHaveCount(0);
+});
+
+test("the preview shows the next set as it was already changed", async ({ page }) => {
+  await logSet(page, "2", undefined, "keep");
+  await restSheet(page).getByRole("button", { name: "Continue to next set" }).click();
+  const reps = page.getByRole("group", { name: "Reps" });
+  await page.getByRole("button", { name: "More reps" }).click();
+  const now = (await reps.locator("b").textContent())!;
+  await allSets(page);
+  const block = page.locator("article.block").first();
+  await block.getByRole("button", { name: /^Set 2: / }).click();
+  await logSet(page, "2", block.getByRole("button", { name: "Log set 2" }), "keep");
+  await expect(restSheet(page).getByRole("region", { name: "Up next" })).toContainText(`${now} reps`);
 });

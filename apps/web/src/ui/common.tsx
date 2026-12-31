@@ -109,13 +109,13 @@ export function Sheet(props: {
   className?: string;
   /** What the close button is called, when closing does something other than go away. */
   closeLabel?: string;
-  /** Tapping outside does nothing, for a sheet a stray tap shouldn't close. */
+  /** For a sheet a stray tap or key press shouldn't close: tapping outside does nothing, and no button starts focused. */
   stay?: boolean;
 }): React.ReactElement {
   const dialog = React.useRef<HTMLDivElement>(null);
   // Focus stays inside while it's open (it moves in again when the content changes title),
   // Escape closes it, and focus goes back to whatever opened it.
-  useFocusTrap(dialog, { onEscape: props.onClose, contentKey: props.title });
+  useFocusTrap(dialog, { onEscape: props.onClose, contentKey: props.title, ...(props.stay ? { initialFocus: dialog } : {}) });
   // Rendered at the end of <body> so it never inherits styles from where it was opened.
   return createPortal(
     <div className="scrim" onClick={props.stay ? undefined : props.onClose}>
