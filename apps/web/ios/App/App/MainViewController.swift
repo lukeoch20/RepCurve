@@ -8,6 +8,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(RepCurveHealthPlugin())
         bridge?.registerPluginInstance(RestActivityPlugin())
         bridge?.registerPluginInstance(RepCurveStorePlugin())
+        bridge?.registerPluginInstance(RepCurveSignInPlugin())
         #if DEBUG
         if let expected = ProcessInfo.processInfo.environment["REPCURVE_LAUNCH_CHECK"] { launchCheck(expecting: expected) }
         #endif
@@ -32,7 +33,7 @@ class MainViewController: CAPBridgeViewController {
           fileCheckMs: answered ? Math.round(performance.now() - asked) : null,
           text: text.slice(0, 400),
           plugins: (cap.PluginHeaders ?? []).map((p) => p.name),
-          answers: { RepCurveHealth: await ask("RepCurveHealth"), RestActivity: await ask("RestActivity") },
+          answers: { RepCurveHealth: await ask("RepCurveHealth"), RestActivity: await ask("RestActivity"), RepCurveSignIn: await ask("RepCurveSignIn") },
         });
         """
         let last = Date() >= deadline

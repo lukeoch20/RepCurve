@@ -18,7 +18,7 @@ const data = (core: Core | null, ...ids: string[]): AppData => ({ core, active: 
 /** The server: one saved copy for each account. */
 class Server {
   copies = new Map<string, CloudCopy>();
-  names = new Map<string, string>();
+  names = new Map([["ann", "ann_lifts"], ["bob", "bob_lifts"]]);
   down: CloudProblem | null = null;
   who = "ann";
   saves: { sessions: number; replace: boolean }[] = [];
@@ -30,6 +30,7 @@ class Server {
     return {
       sendCode: async () => up(),
       verifyCode: async (email) => (up(), (me = this.who), { id: me, email }),
+      signInWith: async (way) => (up(), (me = this.who), { id: me, email: "x@privaterelay.appleid.com", way }),
       signOut: async () => up(),
       username: async () => (up(), this.names.get(me) ?? null),
       setUsername: async (n) => (up(), this.names.set(me, n), "ok"),
@@ -45,7 +46,7 @@ class Server {
         this.copies.set(me, structuredClone({ rev: expected + 1, core, sessions: [...all.values()] }));
         return expected + 1;
       },
-      deleteAccount: async () => (up(), void this.copies.delete(me)),
+      deleteAccount: async () => (up(), this.copies.delete(me), { appleLeft: false }),
     };
   }
 }
@@ -106,6 +107,18 @@ test("sign up, train, reinstall, sign in: everything comes back", async () => {
   // Matched up: nothing more to send.
   await b.sync.now();
   expect(server.saves).toHaveLength(2);
+});
+
+test("nothing is copied up until someone new has picked a username, where they agree to it", async () => {
+  server.names.clear();
+  const a = phone(server, data(newCore(), "s1"));
+  await a.sync.signInWith("apple");
+  expect(a.sync.state).toMatchObject({ nameless: true, syncing: false, link: { person: { way: "apple" } } });
+  await a.sync.now();
+  expect(server.copies.size).toBe(0);
+  await a.sync.setUsername("ann_lifts");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(ids(server)).toEqual(["s1"]);
 });
 
 test("with the server down nothing here changes, and it's sent once it's back", async () => {
@@ -296,7 +309,7 @@ test("server answers are told apart", () => {
 });
 
 test("the account screen comes first, but never locks out someone the server dropped or can't reach", () => {
-  const state = (link: Partial<Link>, rest: Partial<CloudState> = {}): CloudState => ({ link: { ...NO_LINK, ...link }, syncing: false, problem: null, question: null, nameless: false, ...rest });
+  const state = (link: Partial<Link>, rest: Partial<CloudState> = {}): CloudState => ({ link: { ...NO_LINK, ...link }, syncing: false, problem: null, question: null, nameless: false, appleLeft: false, ...rest });
   const person = { id: "ann", email: "a@b.co" };
   // Required: new people, and people who already have a plan here.
   expect(accountFirst(state({}), false, true, false)).toBe(true);

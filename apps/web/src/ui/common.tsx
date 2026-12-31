@@ -270,6 +270,7 @@ export function LineButton(props: { icon?: IconName; name: string; sub?: React.R
 }
 
 export const ICONS = {
+  mail: "M3.5 5.5h17v13h-17zM4 6.5l8 6.5 8-6.5",
   today: "M3 10 12 3l9 7v10h-6v-7H9v7H3z",
   plan: "M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 5 2.5 2.5 5-5",
   progress: "M3 20h18M4 16l5-6 4 3 7-9m-6 0h6v6",
