@@ -10,7 +10,8 @@ import { migrateAway, migrateHealth } from "./health";
 import { migrateMobility } from "./mobility";
 import { migrateOverrides } from "./profile";
 import { migrateSoreCheck, migrateSoreness } from "./soreness";
-import { DATA_VERSION, DEFAULT_SETTINGS, EMPTY_DATA, type ActiveSession, type AppData, type Core, type LoggedSet, type Locations, type SessionRecord, type Settings } from "./types";
+import { DATA_VERSION, DEFAULT_SETTINGS, EMPTY_DATA, type ActiveSession, type AppData, type Core, type LoggedSet, type Locations, type SessionRecord, type Settings, type WeightEntry } from "./types";
+import { validWeight } from "./weightLog";
 
 /**
  * Bring stored or imported data up to the current shape: fill defaults that older versions
@@ -261,10 +262,15 @@ export function migrateCore(c: unknown): Core | null {
     nextIndex,
   };
   if (!isObj(c["healthWeight"]) || !isNum(c["healthWeight"]["typedKg"])) delete core.healthWeight;
+  else {
+    const log = migrateWeights(c["healthWeight"]["log"]);
+    core.healthWeight = { typedKg: c["healthWeight"]["typedKg"], ...(log ? { log } : {}) };
+  }
   delete core.activities;
   delete core.locations;
   delete core.positionOffset;
   delete core.schedule;
+  delete core.weights;
   if (Array.isArray(c["activities"])) {
     core.activities = (c["activities"] as unknown[]).filter(
       (a): a is NonNullable<Core["activities"]>[number] => isObj(a) && isNum(a["at"]) && isNum(a["minutes"]) && a["minutes"] > 0 && typeof a["name"] === "string",
@@ -285,7 +291,18 @@ export function migrateCore(c: unknown): Core | null {
     regenerated: migrateRegenerated(c["regenerated"]),
     mobility: migrateMobility(c["mobility"]),
     schedule: migrateSchedule(c["schedule"]),
+    weights: migrateWeights(c["weights"]),
   });
+}
+
+/** Body weights over time: valid entries, oldest first. Missing when none survive. */
+export function migrateWeights(x: unknown): Core["weights"] {
+  if (!Array.isArray(x)) return undefined;
+  const out = (x as unknown[])
+    .filter((w): w is WeightEntry => isObj(w) && isNum(w["at"]) && isNum(w["kg"]) && validWeight(w["kg"]))
+    .map((w) => ({ at: w.at, kg: w.kg }))
+    .sort((a, b) => a.at - b.at);
+  return out.length > 0 ? out : undefined;
 }
 
 /** Days-per-week history: valid entries, oldest first. Missing when none survive. */

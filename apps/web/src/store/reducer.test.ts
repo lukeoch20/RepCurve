@@ -146,7 +146,7 @@ describe("L2: an action that fails changes nothing", () => {
 });
 
 describe("a body weight from Apple Health", () => {
-  const start = () => reducer(reducer(loaded(), { type: "setup", profile, equipment, now: T0 }), { type: "healthWeight", kg: 80.4 });
+  const start = () => reducer(reducer(loaded(), { type: "setup", profile, equipment, now: T0 }), { type: "healthWeight", kg: 80.4, now: T0 });
   it("is used for training but left out of backups", () => {
     const s = start();
     expect(s.data.core!.profile.bodyweightKg).toBe(80.4);
@@ -155,9 +155,39 @@ describe("a body weight from Apple Health", () => {
   });
   it("stays through other setup changes, until another weight is typed", () => {
     const kept = reducer(start(), { type: "setup", profile: { ...profile, bodyweightKg: 80, age: 34 }, equipment, now: T0 });
-    expect([kept.data.core!.profile.bodyweightKg, kept.data.core!.healthWeight]).toEqual([80.4, { typedKg: 84 }]);
+    expect([kept.data.core!.profile.bodyweightKg, kept.data.core!.healthWeight]).toEqual([80.4, { typedKg: 84, log: [{ at: T0, kg: 80.4 }] }]);
     const typed = reducer(start(), { type: "setup", profile: { ...profile, bodyweightKg: 82 }, equipment, now: T0 });
     expect([typed.data.core!.profile.bodyweightKg, typed.data.core!.healthWeight]).toEqual([82, undefined]);
+  });
+});
+
+describe("body weight over time", () => {
+  const DAY = 86_400_000;
+  const start = () => reducer(loaded(), { type: "setup", profile, equipment, now: T0 });
+  const type = (s: ReturnType<typeof start>, kg: number, now: number) => reducer(s, { type: "bodyweight", kg, now });
+  const weights = (s: ReturnType<typeof start>) => s.data.core!.weights?.map((w) => w.kg);
+
+  it("remembers what it was before each change, wherever it's typed", () => {
+    expect(weights(start())).toBeUndefined();
+    const a = type(start(), 82, T0 + 5 * DAY);
+    expect([weights(a), a.data.core!.profile.bodyweightKg]).toEqual([[84, 82], 82]);
+    const b = reducer(a, { type: "setup", profile: { ...profile, bodyweightKg: 80 }, equipment, now: T0 + 9 * DAY });
+    expect(weights(b)).toEqual([84, 82, 80]);
+    // Setup saved again with the weight as it was: nothing to add.
+    expect(weights(reducer(b, { type: "setup", profile: { ...profile, bodyweightKg: 80 }, equipment, now: T0 + 12 * DAY }))).toEqual([84, 82, 80]);
+  });
+  it("takes a second weight on the same day as a correction, and refuses an impossible one", () => {
+    const a = type(type(start(), 28, T0 + 5 * DAY), 82, T0 + 5 * DAY + 60_000);
+    expect(weights(a)).toEqual([84, 82]);
+    expect(type(a, 5, T0 + 6 * DAY)).toBe(a);
+    expect(type(a, NaN, T0 + 6 * DAY)).toBe(a);
+  });
+  it("keeps the ones from Apple Health out of backups, and drops them once one is typed", () => {
+    const h = reducer(reducer(start(), { type: "healthWeight", kg: 80.4, now: T0 + DAY }), { type: "healthWeight", kg: 79.3, now: T0 + 9 * DAY });
+    expect(h.data.core!.healthWeight!.log!.map((w) => w.kg)).toEqual([80.4, 79.3]);
+    expect(exportBackup(h.data, T0)).not.toMatch(/80\.4|79\.3/);
+    const typed = type(h, 78, T0 + 12 * DAY);
+    expect([weights(typed), typed.data.core!.healthWeight]).toEqual([[84, 78], undefined]);
   });
 });
 
