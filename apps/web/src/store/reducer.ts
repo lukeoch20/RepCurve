@@ -4,7 +4,7 @@ import type { Equipment, Injury, Muscle, Profile } from "@repcurve/shared";
 import { addActivity, removeActivity } from "../model/activity";
 import { atLocation } from "../model/equipment";
 import { answerAway, answerHealth, askHealthAgain, clearedToTrain, holdReason } from "../model/health";
-import { SAME_WEIGHT_KG, withHealthWeight } from "../model/healthWeight";
+import { readHealthWeight } from "../model/healthWeight";
 import {
   anotherRound,
   endBlock,
@@ -61,6 +61,7 @@ import {
   type SetRef,
   type SetValues,
 } from "../model/session";
+import { withTypedWeight } from "../model/weightLog";
 import type { AppData, AwayAnswer, CardioResult, ExtraActivity, HealthAnswers, Location, Locations, RecentWeight, SessionRecord, Settings } from "../model/types";
 
 export interface AppState {
@@ -95,7 +96,9 @@ export type Action =
   | { type: "soreness"; asked: Muscle[]; level: SoreLevel; picked: Muscle[]; now: number }
   /** Corrections on the "What RepCurve knows" screen. */
   /** Body weight read from Apple Health, kept apart from what's saved (model/healthWeight.ts). */
-  | { type: "healthWeight"; kg: number }
+  | { type: "healthWeight"; kg: number; now: number }
+  /** A new body weight typed in. */
+  | { type: "bodyweight"; kg: number; now: number }
   | { type: "cautionFine"; area: string; now: number }
   | { type: "forgetSwaps"; exerciseId: string; now: number }
   | { type: "retest"; exerciseId: string; now: number }
@@ -199,15 +202,19 @@ export function reducer(s: AppState, a: Action): AppState {
         // The place being trained at keeps the equipment just saved.
         nextCore.locations = { ...locations, [locations.at]: equipment };
       }
-      // Another weight typed in replaces the one from Apple Health; the same one shown rounded doesn't.
-      if (core?.healthWeight) {
-        if (Math.abs(a.profile.bodyweightKg - core.profile.bodyweightKg) < SAME_WEIGHT_KG) nextCore.profile = { ...nextCore.profile, bodyweightKg: core.profile.bodyweightKg };
-        else delete nextCore.healthWeight;
+      // Another weight typed in joins the ones before it, and replaces one from Apple Health. Setup
+      // passes the weight back exactly when it wasn't touched.
+      if (core && a.profile.bodyweightKg !== core.profile.bodyweightKg) {
+        const { weights } = withTypedWeight(core, a.profile.bodyweightKg, a.now);
+        if (weights) nextCore.weights = weights;
+        delete nextCore.healthWeight;
       }
       return { ...s, data: { ...s.data, core: nextCore } };
     }
     case "healthWeight":
-      return core ? { ...s, data: { ...s.data, core: withHealthWeight(core, a.kg) } } : s;
+      return core ? { ...s, data: { ...s.data, core: readHealthWeight(core, a.kg, a.now) } } : s;
+    case "bodyweight":
+      return core ? withCore(withTypedWeight(core, a.kg, a.now)) : s;
     case "location": {
       if (!core?.locations || active) return s;
       const here = atLocation(core.locations, a.at);

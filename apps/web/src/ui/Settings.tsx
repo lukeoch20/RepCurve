@@ -476,7 +476,7 @@ function HealthSettings(props: { core: Core }): React.ReactElement | null {
           onClick={() =>
             void healthBodyWeightKg().then((kg) => {
               if (kg === null) return setMsg("No body weight in Apple Health yet.");
-              dispatch({ type: "healthWeight", kg });
+              dispatch({ type: "healthWeight", kg, now: Date.now() });
               setMsg(`Body weight updated from Health: ${props.core.profile.units === "lb" ? `${Math.round(kg / 0.45359237)} lb` : `${Math.round(kg * 10) / 10} kg`}.`);
             })
           }

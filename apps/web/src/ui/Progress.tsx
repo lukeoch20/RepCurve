@@ -18,10 +18,12 @@ import { shareCard, type ShareCard as ShareCardData } from "../model/share";
 import { ShareSheet } from "./ShareCard";
 import { KnowsLink } from "./Knows";
 import { MobilityProgress } from "./Mobility";
+import { StrengthCard } from "./StrengthCard";
+import { dateTicks, pct, shortDate } from "./dates";
+import { strengthScore } from "../model/strength";
+import { weightLog } from "../model/weightLog";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-const shortDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-const pct = (share: number) => `${share >= 0 ? "+" : "−"}${Math.abs(Math.round(share * 100))}%`;
 
 /** Pages opened from Progress. */
 type Page = "trophies" | "log" | "ahead" | "calendar";
@@ -42,6 +44,7 @@ export function Progress(props: { core: Core; history: SessionRecord[]; onToday:
   const streak = weekStreak(history, now);
   // Recomputed at least hourly, so weeks-in and adherence stay current.
   const hour = Math.floor(now / 3_600_000);
+  const strength = useMemo(() => strengthScore(history, weightLog(core, Date.now()), Date.now()), [core, history]);
   const projection = useMemo(() => userProjection(core, history, hour * 3_600_000), [core, history, hour]);
 
   const go = (p: Page | null) => {
@@ -102,6 +105,10 @@ export function Progress(props: { core: Core; history: SessionRecord[]; onToday:
     );
   }
 
+  // First thing on the screen once there's a score; until then the lifts themselves say more.
+  const scored = strength.points.length > 0;
+  const strengthCard = <StrengthCard strength={strength} range={range} now={now} units={core.profile.units} bodyweightKg={core.profile.bodyweightKg} fromHealth={core.healthWeight !== undefined} />;
+
   return (
     <div className="stack-lg">
       <header className="page-head">
@@ -134,6 +141,8 @@ export function Progress(props: { core: Core; history: SessionRecord[]; onToday:
         <div className="stat"><b className="num">{streak}</b><span>Week streak</span></div>
       </div>
 
+      {scored ? strengthCard : null}
+
       {lift ? (
         <StrengthTrend lifts={lifts} lift={lift} onLift={setLiftId} range={range} now={now} units={units} />
       ) : (
@@ -150,6 +159,8 @@ export function Progress(props: { core: Core; history: SessionRecord[]; onToday:
           <p className="meta">Finish your first session and your lifts appear here.</p>
         </Hero>
       )}
+
+      {scored ? null : strengthCard}
 
       <ChallengeCard challenge={monthChallenge(history, core, now)} />
 
@@ -184,7 +195,7 @@ function StrengthTrend(props: { lifts: LiftSeries[]; lift: LiftSeries; onLift: (
   const points = shown.map((p) => ({ x: p.t, y: valueOf(lift, p.y, units), label: `${valueOf(lift, p.y, units)} ${unit} · ${shortDate(p.t)}` }));
   const first = shown[0]!.t;
   const last = shown[shown.length - 1]!.t;
-  const xTicks = first === last ? [{ x: first, label: shortDate(first) }] : [{ x: first, label: shortDate(first) }, { x: (first + last) / 2, label: shortDate((first + last) / 2) }, { x: last, label: shortDate(last) }];
+  const xTicks = dateTicks(first, last);
   return (
     <section className="card stack" aria-label="Strength trend">
       <span className="eyebrow accent">{lift.metric === "e1rm" ? `Estimated max · ${units}` : "Best set · reps"}</span>
