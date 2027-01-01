@@ -16,17 +16,23 @@ test("age, weight and height are wheels that scroll to a number", async ({ page 
   const wheel = page.getByRole("spinbutton", { name: "Age" });
   await expect(wheel).toHaveAttribute("aria-valuenow", "30");
 
-  // Scrolled part of the way between rows, it settles on one, in the middle of the band.
-  await wheel.evaluate((el) => el.scrollBy({ top: (el.querySelector(".wheel-row")!.getBoundingClientRect().height) * 5.2 }));
-  await expect(wheel).toHaveAttribute("aria-valuenow", "35");
+  // Scrolled part of the way between rows, it settles on one, and the number is the one in the band.
+  // Which of the two is the browser's choice: WebKit goes on in the direction of the scroll, Chromium to the nearest.
+  await wheel.evaluate((el) => el.scrollBy({ top: el.querySelector(".wheel-row")!.getBoundingClientRect().height * 5.2 }));
   await expect
     .poll(() => wheel.evaluate((el) => {
-      const mid = (r: DOMRect) => r.top + r.height / 2;
-      return Math.abs(mid(el.querySelector('[data-n="35"]')!.getBoundingClientRect()) - mid(el.parentElement!.querySelector(".wheel-band")!.getBoundingClientRect()));
+      const mid = (x: Element) => x.getBoundingClientRect().top + x.getBoundingClientRect().height / 2;
+      const band = mid(el.parentElement!.querySelector(".wheel-band")!);
+      const inBand = [...el.querySelectorAll("[data-n]")].find((row) => Math.abs(mid(row) - band) < 2);
+      const n = inBand?.getAttribute("data-n");
+      return (n === "35" || n === "36") && n === el.getAttribute("aria-valuenow");
     }))
-    .toBeLessThan(2);
+    .toBe(true);
 
   // A row above or below can be tapped, and arrow keys move one at a time.
+  await page.keyboard.press("Home");
+  await page.keyboard.type("35");
+  await expect(wheel).toHaveAttribute("aria-valuenow", "35");
   await wheel.locator('[data-n="36"]').click();
   await expect(wheel).toHaveAttribute("aria-valuenow", "36");
   await page.keyboard.press("ArrowDown");
