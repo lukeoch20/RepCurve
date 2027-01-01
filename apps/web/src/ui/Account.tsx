@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { CloudError, type CloudProblem, type NameResult } from "../cloud/api";
+import { CloudError, type CloudProblem } from "../cloud/api";
 import { useAccountInfo, type Account } from "../cloud/useAccount";
 import type { CloudState } from "../cloud/sync";
 import { EMPTY_DATA, type AppData } from "../model/types";
@@ -26,12 +26,6 @@ const PROBLEMS: Record<CloudProblem, string> = {
 const words = (e: unknown): string => PROBLEMS[e instanceof CloudError ? e.problem : "other"];
 const WAYS: Record<Provider, string> = { apple: "Apple", google: "Google" };
 
-const NAMES: Record<Exclude<NameResult, "ok">, string> = {
-  taken: "That username is taken. Try another.",
-  reserved: "That username isn't available. Try another.",
-  invalid: "Use 3 to 20 letters, numbers or underscores.",
-};
-
 /** A button's work: only one at a time, with what went wrong. */
 function useTask(): { busy: boolean; error: string | null; run: (fn: () => Promise<string | void>) => void } {
   const [busy, setBusy] = useState(false);
@@ -50,46 +44,26 @@ function useTask(): { busy: boolean; error: string | null; run: (fn: () => Promi
   };
 }
 
-/** `first`: someone new, who also agrees here to their data being stored. Nothing is copied up before. */
-function UsernameForm(props: { account: Account; onDone: () => void; label: string; first?: boolean }): React.ReactElement {
-  const { sync, state } = props.account;
-  const [name, setName] = useState(state.link.username ?? "");
-  const [agreed, setAgreed] = useState(!props.first);
-  const task = useTask();
+/** Someone new says yes to their data being stored. Nothing is copied to the account before. */
+function Agree(props: { account: Account; email: string; onOther: () => void }): React.ReactElement {
   return (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        task.run(async () => {
-          const r = /^[A-Za-z0-9_]{3,20}$/.test(name.trim()) ? await sync.setUsername(name.trim()) : "invalid";
-          if (r !== "ok") return NAMES[r];
-          props.onDone();
-        });
-      }}
-    >
-      <div className="field">
-        <label htmlFor="username">Username</label>
-        <input id="username" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={20} aria-describedby="username-hint" />
-        <span id="username-hint" className="meta small">3 to 20 letters, numbers or underscores. You can change it later.</span>
+    <section className="stack-lg">
+      <header className="stack">
+        <h1 className="title">Your new account</h1>
+        <p className="meta">You're signed in as {props.email}.</p>
+      </header>
+      <div className="card stack">
+        <h2 className="h3">What your account stores</h2>
+        <p className="meta">Your email, profile, injuries, reasons for a break and workouts, so they come back on a new phone.</p>
+        <p className="meta">Answers about health conditions and symptoms stay on this device. You can delete your account at any time.</p>
       </div>
-      {props.first ? (
-        <>
-          <div className="card">
-            <Toggle
-              id="signin-agree"
-              label="Store my data in my account"
-              hint="Your email, username, profile, injuries, reasons for a break and workouts. Answers about health conditions and symptoms stay on this device. You can delete it at any time."
-              checked={agreed}
-              onChange={setAgreed}
-            />
-          </div>
-          <PrivacyLink label="How it's kept" />
-        </>
-      ) : null}
-      {task.error ? <p className="meta small warn" role="alert">{task.error}</p> : null}
-      <button type="submit" className="btn primary" disabled={task.busy || !agreed || !name.trim()}>{task.busy ? "Saving…" : <>{props.label} <Icon name="arrowRight" size={19} /></>}</button>
-    </form>
+      <PrivacyLink label="How it's kept" />
+      <button type="button" className="btn primary" onClick={() => { props.account.sync.agree(); window.scrollTo(0, 0); }}>Agree and continue <Icon name="arrowRight" size={19} /></button>
+      <div className="stack">
+        <p className="meta small">Had an account already? You may have signed in another way last time.</p>
+        <button type="button" className="link" onClick={props.onOther}>Sign in another way</button>
+      </div>
+    </section>
   );
 }
 
@@ -218,10 +192,10 @@ function SignIn(props: { account: Account; onClose: () => void }): React.ReactEl
       </Sheet>
     );
   }
-  // Someone new picks a username next, on the account screen (AccountGate).
+  // Someone new agrees to the storage next, on the account screen (AccountGate).
   return (
     <Sheet title="You're signed in" onClose={props.onClose}>
-      <p className="prose" role="status">{state.problem ? syncWords(props.account) : state.link.username ? `Welcome back, ${state.link.username}.` : "Looking for your workouts…"}</p>
+      <p className="prose" role="status">{state.problem ? syncWords(props.account) : state.link.agreed ? "Welcome back." : "Looking for your workouts…"}</p>
       <button type="button" className="btn primary" onClick={props.onClose}>Done</button>
     </Sheet>
   );
@@ -244,8 +218,8 @@ const required = (): boolean => cloudConfig()?.required ?? ACCOUNT_REQUIRED;
  */
 export function accountFirst(state: CloudState, hasPlan: boolean, must: boolean, notNow: boolean): boolean {
   const { person, base, ended } = state.link;
-  // Signed in: a username to pick, or workouts on their way back.
-  if (person) return state.nameless || (!hasPlan && !base && state.syncing && !state.problem);
+  // Signed in: the storage to agree to, or workouts on their way back.
+  if (person) return state.fresh || (!hasPlan && !base && state.syncing && !state.problem);
   if (ended) return false;
   return must || (!hasPlan && !notNow);
 }
@@ -278,7 +252,7 @@ function AccountGate(props: { account: Account; onSkip?: () => void }): React.Re
   const store = useStore();
   const [confirm, setConfirm] = useState(false);
   const [step, setStep] = useState(firstStep);
-  const { link, nameless, appleLeft } = account.state;
+  const { link, fresh, appleLeft } = account.state;
   return (
     <main className="app has-dock stack-lg">
       {link.person || step !== firstStep() ? (
@@ -290,14 +264,8 @@ function AccountGate(props: { account: Account; onSkip?: () => void }): React.Re
         </div>
       )}
       {link.person ? (
-        nameless ? (
-          <section className="stack">
-            <h1 className="title">Pick a username</h1>
-            <p className="meta">You're making a new account with {link.person.email}.</p>
-            <UsernameForm first account={account} onDone={() => window.scrollTo(0, 0)} label="Continue" />
-            <p className="meta small">Had an account already? You may have signed in another way last time.</p>
-            <button type="button" className="link" onClick={() => { setStep(firstStep()); void account.sync.signOut(); }}>Sign in another way</button>
-          </section>
+        fresh ? (
+          <Agree account={account} email={link.person.email} onOther={() => { setStep(firstStep()); void account.sync.signOut(); }} />
         ) : (
           <p className="meta" role="status">Looking for your workouts…</p>
         )
@@ -378,34 +346,30 @@ function syncWords(a: Account): string {
 export function AccountSettings(): React.ReactElement | null {
   const account = useAccountInfo();
   const [signIn, setSignIn] = useState(false);
-  const [renaming, setRenaming] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const task = useTask();
   if (!account) return null;
   const { sync, state } = account;
-  const { person, username } = state.link;
+  const { person } = state.link;
   return (
     <section className="card stack" id="set-account">
       {person ? (
         <>
           <p className="meta">
-            {username ? <><b>{username}</b> · </> : null}
             {person.email}
           </p>
           {person.way && person.way !== "email" ? <p className="meta small">Using Sign in with {WAYS[person.way]}.</p> : null}
           <p className="meta small" role="status">{syncWords(account)}</p>
-          {renaming ? <UsernameForm account={account} onDone={() => setRenaming(false)} label="Save username" /> : null}
           <div className="row-wrap">
             <button type="button" className="btn" disabled={state.syncing || state.question !== null} onClick={() => void sync.now()}>{state.syncing ? "Backing up…" : "Back up to account"}</button>
-            <button type="button" className="btn" onClick={() => setRenaming(!renaming)}>{renaming ? "Keep username" : username ? "Change username" : "Pick a username"}</button>
             <button type="button" className="btn" onClick={() => { setDeleted(false); void sync.signOut(); }}>Sign out</button>
           </div>
           <p className="meta small">Signing out leaves your workouts on this phone and in your account.</p>
           {confirm ? (
             <div className="banner stop">
               <b>Delete your account?</b>
-              Your email, username and the workouts in your account are deleted for good, straight away. The workouts on this phone stay{required() ? ", but you'll need an account to open them" : ""}.
+              Your email and the workouts in your account are deleted for good, straight away. The workouts on this phone stay{required() ? ", but you'll need an account to open them" : ""}.
               {task.error ? <p className="small" role="alert" style={{ margin: "6px 0 0" }}>{task.error} Your account hasn't been deleted.</p> : null}
               <div className="row" style={{ marginTop: 10 }}>
                 <button type="button" className="btn" disabled={task.busy} onClick={() => setConfirm(false)}>Cancel</button>

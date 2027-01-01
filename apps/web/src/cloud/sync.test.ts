@@ -18,7 +18,6 @@ const data = (core: Core | null, ...ids: string[]): AppData => ({ core, active: 
 /** The server: one saved copy for each account. */
 class Server {
   copies = new Map<string, CloudCopy>();
-  names = new Map([["ann", "ann_lifts"], ["bob", "bob_lifts"]]);
   down: CloudProblem | null = null;
   who = "ann";
   saves: { sessions: number; replace: boolean }[] = [];
@@ -32,8 +31,6 @@ class Server {
       verifyCode: async (email) => (up(), (me = this.who), { id: me, email }),
       signInWith: async (way) => (up(), (me = this.who), { id: me, email: "x@privaterelay.appleid.com", way }),
       signOut: async () => up(),
-      username: async () => (up(), this.names.get(me) ?? null),
-      setUsername: async (n) => (up(), this.names.set(me, n), "ok"),
       rev: async () => (up(), this.copies.get(me)?.rev ?? 0),
       load: async () => (up(), structuredClone(this.copies.get(me) ?? null)),
       save: async (expected, core, sessions, replace) => {
@@ -79,6 +76,13 @@ function phone(server: Server, start: AppData, link: Link = NO_LINK) {
   );
   return p;
 }
+/** Sign in, and say yes to the storage when asked. */
+async function signIn(p: ReturnType<typeof phone>, email: string, code: string) {
+  await p.sync.signIn(email, code);
+  if (!p.sync.state.fresh) return;
+  p.sync.agree();
+  await p.sync.now();
+}
 const ids = (s: Server, who = "ann") => (s.copies.get(who)?.sessions as SessionRecord[]).map((r) => r.id).sort();
 
 let server: Server;
@@ -94,13 +98,13 @@ test("the test data reads back as a valid copy", () => {
 
 test("sign up, train, reinstall, sign in: everything comes back", async () => {
   const a = phone(server, data(newCore(), "s1"));
-  await a.sync.signIn("a@b.co", "123456");
+  await signIn(a, "a@b.co", "123456");
   a.add("s2");
   await a.sync.now();
   expect(server.saves).toEqual([{ sessions: 1, replace: true }, { sessions: 1, replace: false }]);
 
   const b = phone(server, data(null));
-  await b.sync.signIn("a@b.co", "123456");
+  await signIn(b, "a@b.co", "123456");
   expect(b.ids()).toEqual(["s1", "s2"]);
   expect(b.data.core?.profile).toEqual(a.data.core?.profile);
   expect(b.undo).toBeNull();
@@ -109,21 +113,26 @@ test("sign up, train, reinstall, sign in: everything comes back", async () => {
   expect(server.saves).toHaveLength(2);
 });
 
-test("nothing is copied up until someone new has picked a username, where they agree to it", async () => {
-  server.names.clear();
+test("nothing is copied up until someone new has agreed to it", async () => {
   const a = phone(server, data(newCore(), "s1"));
   await a.sync.signInWith("apple");
-  expect(a.sync.state).toMatchObject({ nameless: true, syncing: false, link: { person: { way: "apple" } } });
+  expect(a.sync.state).toMatchObject({ fresh: true, syncing: false, link: { agreed: false, person: { way: "apple" } } });
   await a.sync.now();
   expect(server.copies.size).toBe(0);
-  await a.sync.setUsername("ann_lifts");
+  a.sync.agree();
   await vi.advanceTimersByTimeAsync(0);
   expect(ids(server)).toEqual(["s1"]);
+
+  // With training in the account, a new phone isn't asked again.
+  const b = phone(server, data(null));
+  await b.sync.signInWith("apple");
+  expect(b.sync.state).toMatchObject({ fresh: false, link: { agreed: true } });
+  expect(b.ids()).toEqual(["s1"]);
 });
 
 test("with the server down nothing here changes, and it's sent once it's back", async () => {
   const a = phone(server, data(newCore()));
-  await a.sync.signIn("a@b.co", "1");
+  await signIn(a, "a@b.co", "1");
   server.down = "offline";
   a.add("s1");
   await a.sync.now();
@@ -138,7 +147,7 @@ test("with the server down nothing here changes, and it's sent once it's back", 
 
 test("a server that lost its data is filled again from the phone", async () => {
   const a = phone(server, data(newCore(), "s1", "s2"));
-  await a.sync.signIn("a@b.co", "1");
+  await signIn(a, "a@b.co", "1");
   server.copies.clear();
   await a.sync.now();
   expect(ids(server)).toEqual(["s1", "s2"]);
@@ -146,9 +155,9 @@ test("a server that lost its data is filled again from the phone", async () => {
 
 test("a second phone picks up what the first one did, but not during a workout", async () => {
   const a = phone(server, data(newCore(), "s1"));
-  await a.sync.signIn("a@b.co", "1");
+  await signIn(a, "a@b.co", "1");
   const b = phone(server, data(null));
-  await b.sync.signIn("a@b.co", "1");
+  await signIn(b, "a@b.co", "1");
   a.add("s2");
   await a.sync.now();
   b.busy = true;
@@ -161,9 +170,9 @@ test("a second phone picks up what the first one did, but not during a workout",
 
 async function split() {
   const a = phone(server, data(newCore(), "s1"));
-  await a.sync.signIn("a@b.co", "1");
+  await signIn(a, "a@b.co", "1");
   const b = phone(server, data(null));
-  await b.sync.signIn("a@b.co", "1");
+  await signIn(b, "a@b.co", "1");
   a.add("fromA");
   b.add("fromB");
   await a.sync.now();
@@ -188,16 +197,16 @@ test("keeping the phone's replaces the account's", async () => {
 
 test("signing in with a plan already set up again brings the account's workouts, with an undo", async () => {
   const a = phone(server, data(newCore(), "s1"));
-  await a.sync.signIn("a@b.co", "1");
+  await signIn(a, "a@b.co", "1");
   const b = phone(server, data(newCore(90)));
-  await b.sync.signIn("a@b.co", "1");
+  await signIn(b, "a@b.co", "1");
   expect(b.ids()).toEqual(["s1"]);
   expect(b.undo?.core?.settings.restSec).toBe(90);
 });
 
 test("sessions lost on this phone come back; ones removed by restoring a backup are asked about", async () => {
   const a = phone(server, data(newCore(), "s1", "s2"));
-  await a.sync.signIn("a@b.co", "1");
+  await signIn(a, "a@b.co", "1");
   a.data = { ...a.data, history: a.data.history.slice(0, 1) };
   await a.sync.now();
   expect(a.ids()).toEqual(["s1", "s2"]);
@@ -211,11 +220,11 @@ test("sessions lost on this phone come back; ones removed by restoring a backup 
 
 test("another person's account doesn't get this phone's workouts without asking", async () => {
   const a = phone(server, data(newCore(), "s1"));
-  await a.sync.signIn("a@b.co", "1");
+  await signIn(a, "a@b.co", "1");
   await a.sync.signOut();
   expect(a.ids()).toEqual(["s1"]);
   server.who = "bob";
-  await a.sync.signIn("b@b.co", "1");
+  await signIn(a, "b@b.co", "1");
   expect(server.copies.has("bob")).toBe(false);
   expect(a.sync.state.question?.cloud).toBeNull();
   await a.sync.answer("phone");
@@ -225,7 +234,7 @@ test("another person's account doesn't get this phone's workouts without asking"
 test("a copy that can't be read is left alone, here and there", async () => {
   server.copies.set("ann", { rev: 3, core: { junk: 1 }, sessions: [] });
   const a = phone(server, data(newCore(), "s1"));
-  await a.sync.signIn("a@b.co", "1");
+  await signIn(a, "a@b.co", "1");
   expect(a.sync.state.problem).toBe("damaged");
   expect(a.ids()).toEqual(["s1"]);
   expect(server.copies.get("ann")!.rev).toBe(3);
@@ -234,7 +243,7 @@ test("a copy that can't be read is left alone, here and there", async () => {
 test("weight from Apple Health never leaves the phone, and stays when the account's copy is loaded", async () => {
   const core = newCore();
   const a = phone(server, data({ ...core, profile: { ...core.profile, bodyweightKg: 77.7 }, healthWeight: { typedKg: 84 } }));
-  await a.sync.signIn("a@b.co", "1");
+  await signIn(a, "a@b.co", "1");
   expect(JSON.stringify(server.copies.get("ann"))).not.toMatch(/77\.7|healthWeight/);
   const c = server.copies.get("ann")!;
   server.copies.set("ann", { rev: c.rev + 1, core: c.core, sessions: [rec("s1", 0)] });
@@ -245,12 +254,12 @@ test("weight from Apple Health never leaves the phone, and stays when the accoun
 
 test("an ended sign-in says so and keeps the workouts; deleting the account does too", async () => {
   const a = phone(server, data(newCore(), "s1"));
-  await a.sync.signIn("a@b.co", "1");
+  await signIn(a, "a@b.co", "1");
   server.down = "signedOut";
   await a.sync.now();
   expect(a.sync.state).toMatchObject({ problem: "signedOut", link: { person: null, ended: true } });
   server.down = null;
-  await a.sync.signIn("a@b.co", "1");
+  await signIn(a, "a@b.co", "1");
   server.down = "offline";
   await expect(a.sync.deleteAccount()).rejects.toThrow();
   expect(a.link.person).not.toBeNull();
@@ -264,7 +273,7 @@ test("an ended sign-in says so and keeps the workouts; deleting the account does
 test("answers to the health questions never leave the phone, and stay when the account's copy is used", async () => {
   const health = { at: 5, answers: { condition: true, symptoms: false, limited: false } };
   const a = phone(server, data({ ...newCore(), health }, "s1"));
-  await a.sync.signIn("a@b.co", "123456");
+  await signIn(a, "a@b.co", "123456");
   expect(server.copies.get("ann")!.core).not.toHaveProperty("health");
 
   // Answering again changes nothing in the account.
@@ -274,7 +283,7 @@ test("answers to the health questions never leave the phone, and stay when the a
 
   // Another phone trains: this one takes its workout and keeps its own answers. A new phone has none.
   const b = phone(server, data(null));
-  await b.sync.signIn("a@b.co", "123456");
+  await signIn(b, "a@b.co", "123456");
   expect(b.data.core).not.toHaveProperty("health");
   b.add("s2");
   await b.sync.now();
@@ -289,10 +298,10 @@ test("health answers from an earlier copy are dropped, and never move to someone
 
   server.copies.set("bob", { rev: 3, core: newCore(90), sessions: [rec("b1", 0)] });
   const a = phone(server, data({ ...newCore(), health }, "s1"));
-  await a.sync.signIn("a@b.co", "123456");
+  await signIn(a, "a@b.co", "123456");
   await a.sync.signOut();
   server.who = "bob";
-  await a.sync.signIn("bob@b.co", "123456");
+  await signIn(a, "bob@b.co", "123456");
   expect(a.sync.state.question).not.toBeNull();
   await a.sync.answer("account");
   expect(a.ids()).toEqual(["b1"]);
@@ -309,7 +318,7 @@ test("server answers are told apart", () => {
 });
 
 test("the account screen comes first, but never locks out someone the server dropped or can't reach", () => {
-  const state = (link: Partial<Link>, rest: Partial<CloudState> = {}): CloudState => ({ link: { ...NO_LINK, ...link }, syncing: false, problem: null, question: null, nameless: false, appleLeft: false, ...rest });
+  const state = (link: Partial<Link>, rest: Partial<CloudState> = {}): CloudState => ({ link: { ...NO_LINK, ...link }, syncing: false, problem: null, question: null, fresh: false, appleLeft: false, ...rest });
   const person = { id: "ann", email: "a@b.co" };
   // Required: new people, and people who already have a plan here.
   expect(accountFirst(state({}), false, true, false)).toBe(true);
@@ -321,5 +330,5 @@ test("the account screen comes first, but never locks out someone the server dro
   // Signed in with the server down, or signed out by the server: the app opens.
   expect(accountFirst(state({ person }, { problem: "offline" }), true, true, false)).toBe(false);
   expect(accountFirst(state({ ended: true }), true, true, false)).toBe(false);
-  expect(accountFirst(state({ person }, { nameless: true }), true, true, false)).toBe(true);
+  expect(accountFirst(state({ person }, { fresh: true }), true, true, false)).toBe(true);
 });

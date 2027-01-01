@@ -6,7 +6,6 @@ import { onboard, setUpAt70, openSettings, logSet } from "./helpers";
 const URL_ = "https://accounts.example.test";
 class Server {
   copy: { rev: number; core: unknown; sessions: { id: string }[] } | null = null;
-  username: string | null = null;
   down = false;
   deleted = false;
   unlinked: string | null = null;
@@ -24,7 +23,7 @@ class Server {
       if (this.down) return route.abort();
       if (req.method() === "OPTIONS") return route.fulfill({ status: 200, headers });
       const path = new URL(req.url()).pathname;
-      const body = (req.postDataJSON() ?? {}) as { token: string; provider?: string; id_token?: string; code?: string; password?: string; email: string; p_username: string; p_expected: number; p_core: unknown; p_sessions: { id: string }[]; p_replace: boolean };
+      const body = (req.postDataJSON() ?? {}) as { token: string; provider?: string; id_token?: string; code?: string; password?: string; email: string; p_expected: number; p_core: unknown; p_sessions: { id: string }[]; p_replace: boolean };
       const json = (v: unknown, status = 200) => route.fulfill({ status, headers, contentType: "application/json", body: JSON.stringify(v) });
       const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
       if (path === "/auth/v1/otp") return json({});
@@ -41,11 +40,6 @@ class Server {
         return json({ unlinked: true });
       }
       switch (path.replace("/rest/v1/rpc/", "")) {
-        case "my_username": return json(this.username);
-        case "set_username":
-          if (body.p_username === "taken") return json("taken");
-          this.username = body.p_username;
-          return json("ok");
         case "training_rev": return json(this.copy?.rev ?? 0);
         case "load_training": return json(this.copy);
         case "save_training": {
@@ -56,7 +50,7 @@ class Server {
           return json(this.copy.rev);
         }
         case "delete_account":
-          Object.assign(this, { copy: null, username: null, deleted: true });
+          Object.assign(this, { copy: null, deleted: true });
           return json(null);
       }
       return json({ message: "unknown" }, 404);
@@ -82,12 +76,10 @@ async function signIn(page: Page) {
   await sheet.getByLabel("Code").fill("123456");
   await sheet.getByRole("button", { name: "Sign in", exact: true }).click();
 }
-/** Someone new: a username, and their yes to storing the data. */
-async function pickName(page: Page) {
-  await page.getByRole("textbox", { name: "Username" }).fill("ann_lifts");
-  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
-  await page.getByRole("switch", { name: "Store my data in my account" }).check();
-  await page.getByRole("button", { name: "Continue" }).click();
+/** Someone new says yes to the storage. */
+async function agree(page: Page) {
+  await expect(page.getByRole("heading", { name: "Your new account" })).toBeVisible();
+  await page.getByRole("button", { name: "Agree and continue" }).click();
 }
 async function workout(page: Page) {
   await page.getByRole("button", { name: "Start workout" }).click();
@@ -109,12 +101,7 @@ test("create an account, delete the app, sign in with the same email: the workou
 
   const sheet = first.getByRole("dialog");
   await signIn(first);
-  await first.getByRole("switch", { name: "Store my data in my account" }).check();
-  await first.getByRole("textbox", { name: "Username" }).fill("taken");
-  await first.getByRole("button", { name: "Continue" }).click();
-  await expect(first.getByRole("alert")).toContainText("taken");
-  await first.getByRole("textbox", { name: "Username" }).fill("ann_lifts");
-  await first.getByRole("button", { name: "Continue" }).click();
+  await agree(first);
   await expect(sheet).toBeHidden();
   await expect(first.locator("#set-account")).toContainText("Backed up");
 
@@ -141,7 +128,7 @@ test("create an account, delete the app, sign in with the same email: the workou
   await again.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(again.locator(".stat").filter({ hasText: "sessions" }).locator("b")).toHaveText("1");
   await openSettings(again, "Account");
-  await expect(again.locator("#set-account")).toContainText("ann_lifts");
+  await expect(again.locator("#set-account")).toContainText("ann@example.com");
 
   // Resetting the phone signs out and leaves the account's copy.
   await openSettings(again, "Data & diagnostics");
@@ -166,7 +153,7 @@ test("answers to the health questions stay on the phone, and are asked again aft
   await openSettings(page, "Account");
   await page.getByRole("button", { name: "Create an account or sign in" }).click();
   await signIn(page);
-  await pickName(page);
+  await agree(page);
   await expect(page.locator("#set-account")).toContainText("Backed up");
   expect(server.copy?.core).toHaveProperty("profile");
   expect(server.copy?.core).not.toHaveProperty("health");
@@ -194,7 +181,7 @@ test("a wrong code is explained, and deleting the account keeps the phone's work
   await expect(sheet.getByRole("alert")).toContainText("That code didn't work");
   await sheet.getByLabel("Code").fill("123456");
   await sheet.getByRole("button", { name: "Sign in", exact: true }).click();
-  await pickName(page);
+  await agree(page);
   await expect(sheet).toBeHidden();
 
   const card = page.locator("#set-account");
@@ -216,9 +203,9 @@ test("different workouts here and in the account: the person picks, over any tab
   await a.getByRole("button", { name: "Create an account or sign in" }).click();
   await signIn(a);
   // Nothing goes up before they've agreed to it.
-  await expect(a.getByRole("heading", { name: "Pick a username" })).toBeVisible();
+  await expect(a.getByRole("heading", { name: "Your new account" })).toBeVisible();
   expect(server.copy).toBeNull();
-  await pickName(a);
+  await agree(a);
   await expect.poll(() => server.copy?.sessions.length).toBe(1);
   await a.context().close();
 
@@ -262,7 +249,7 @@ test("with accounts required: sign up comes first, and the app opens with the se
   const axe = await new AxeBuilder({ page }).include("main").analyze();
   expect(axe.violations).toEqual([]);
   await gateSignIn(page);
-  await pickName(page);
+  await agree(page);
   // The button keeps the full width with the signed-in line below it.
   await expect(page.getByText("Signed in as ann@example.com")).toBeVisible();
   const main = (await page.getByRole("main").boundingBox())!;
@@ -291,13 +278,13 @@ test("with accounts required: sign up comes first, and the app opens with the se
 
 test("the reviewer's account signs in with its fixed code", async ({ browser }) => {
   const server = new Server();
-  server.username = "reviewer";
   const page = await newPhone(browser, server, true);
   await page.goto("/test/");
   await gateSignIn(page, "review@example.com", "11111111");
   await expect(page.getByRole("alert")).toContainText("That code didn't work");
   await page.getByLabel("Code").fill("24681357");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await agree(page);
   await expect(page.getByRole("button", { name: "Set up my plan" })).toBeVisible();
   await page.context().close();
 });
@@ -319,12 +306,12 @@ test("the opening page: Apple, Google or email, with a way back when it was the 
   await expect(page.getByRole("heading", { name: "Your email" })).toBeVisible();
   await page.getByRole("button", { name: "Other ways to sign in" }).click();
   await buttons.nth(1).click();
-  await expect(page.getByRole("heading", { name: "Pick a username" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your new account" })).toBeVisible();
   expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
   await page.getByRole("button", { name: "Sign in another way" }).click();
   await buttons.nth(0).click();
-  await expect(page.getByText("new account with x1@privaterelay.appleid.com")).toBeVisible();
-  await pickName(page);
+  await expect(page.getByText("signed in as x1@privaterelay.appleid.com")).toBeVisible();
+  await agree(page);
   await onboard(page, "/test/");
   await expect.poll(() => server.copy?.rev ?? 0).toBeGreaterThan(0);
 

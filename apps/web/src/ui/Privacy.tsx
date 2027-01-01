@@ -49,7 +49,7 @@ function PrivacyNote(): React.ReactElement {
       </Section>
       {accounts ? (
         <Section title="Your account">
-          <p className="prose">Your email, your username and a copy of your profile, injuries, soreness, reasons for a break, plan, workouts and settings are stored in RepCurve's database, hosted by Supabase, so they can be brought back when you sign in. The developer runs that database and could see what's in it. It isn't sold, shared or used for ads. Your answers about health conditions and symptoms, weight read from Apple Health and the error log are never sent.</p>
+          <p className="prose">Your email and a copy of your profile, injuries, soreness, reasons for a break, plan, workouts and settings are stored in RepCurve's database, hosted by Supabase, so they can be brought back when you sign in. The developer runs that database and could see what's in it. It isn't sold, shared or used for ads. Your answers about health conditions and symptoms, weight read from Apple Health and the error log are never sent.</p>
           {providers().length ? <p className="prose">If you sign in with Apple or Google, RepCurve asks them only for your email address and sends them nothing about your training. They learn that you signed in to RepCurve.</p> : null}
           <p className="prose">Settings → Account → Delete account deletes all of it from the database straight away. The copy on this device stays until you delete that too.</p>
         </Section>

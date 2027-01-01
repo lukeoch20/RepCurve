@@ -8,7 +8,7 @@ and **not** used for tracking.
 | Type | What it is |
 | --- | --- |
 | Contact Info → Email Address | The email people sign in with: typed, or given by Apple or Google (it can be an Apple private address) |
-| Identifiers → User ID | The username, the account's id, and the ID Apple or Google gives for the person |
+| Identifiers → User ID | The account's id, and the ID Apple or Google gives for the person |
 | Health & Fitness → Health | Typed body weight and height, injuries, pain and soreness, whether illness or injury caused a break |
 | Health & Fitness → Fitness | Plan, workouts, mobility sessions |
 

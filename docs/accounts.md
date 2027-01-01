@@ -1,6 +1,6 @@
 # Accounts
 
-Accounts: an email, a username and a copy of the person's training in a Supabase database, so
+Accounts: an email and a copy of the person's training in a Supabase database, so
 signing in with the same email after a reinstall or on a new phone brings everything back.
 
 **State.** Built. RepCurve Test uses the Supabase project "RepCurve Accounts"; the real app stays off until `CLOUD.main` in
@@ -16,8 +16,11 @@ signing in with the same email after a reinstall or on a new phone brings everyt
   every six months, so the web app shows just the email.
 - **One account for one email.** Supabase puts a new sign-in with the same confirmed email in the same account. Apple's Hide My
   Email gives a different address, so that's a separate account; the opening page asks people to use the same button as last time,
-  and "Pick a username", which only someone new sees, offers the way back.
-- **Agreeing to the storage** happens on "Pick a username". Nothing is copied up before that.
+  and "Your new account", which only someone new sees, offers the way back.
+- **Agreeing to the storage** happens on "Your new account". Nothing is copied up before that. An account with
+  training in it means they agreed earlier, so nobody is asked twice.
+- **No usernames** since January 2027: nothing in the app used them. The database still has the table and its two functions, unused
+  and empty for new accounts.
 - **Two copies that differ.** If one side holds every workout the other has, the fuller one is used. If each
   has workouts the other lacks, the person chooses, and nothing changes until they do.
 - **If the database loses its data,** each phone that is still signed in fills it again. The free plan has

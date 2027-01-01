@@ -1,5 +1,5 @@
 /**
- * What the app asks of the account server: sign-in by emailed code, Apple or Google, the username, and the saved copy
+ * What the app asks of the account server: sign-in by emailed code, Apple or Google, and the saved copy
  * of the training (supabase/accounts.sql). The Supabase library loads only when it's first needed,
  * and isn't in the claude.ai page at all.
  */
@@ -16,7 +16,6 @@ export interface CloudCopy {
   core: unknown;
   sessions: unknown[];
 }
-export type NameResult = "ok" | "taken" | "reserved" | "invalid";
 export interface Person {
   id: string;
   /** From Apple this can be a private address that forwards to theirs. */
@@ -42,8 +41,6 @@ export interface CloudApi {
   verifyCode(email: string, code: string): Promise<Person>;
   signInWith(provider: Provider): Promise<Person>;
   signOut(): Promise<void>;
-  username(): Promise<string | null>;
-  setUsername(name: string): Promise<NameResult>;
   rev(): Promise<number>;
   load(): Promise<CloudCopy | null>;
   /** The new revision, or null when another phone saved since `expected`. */
@@ -152,8 +149,6 @@ export function supabaseApi(config: CloudConfig): CloudApi {
       // This phone only; the sign-in stored here goes even when the server can't be reached.
       await (await client()).auth.signOut({ scope: "local" });
     },
-    username: () => call("my_username"),
-    setUsername: (p_username) => call("set_username", { p_username }),
     rev: async () => Number(await call("training_rev")),
     load: () => call("load_training"),
     save: async (p_expected, p_core, p_sessions, p_replace) => {
