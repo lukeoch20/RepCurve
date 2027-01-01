@@ -123,6 +123,8 @@ b, strong, label { font-weight: 700; }
 .stack-lg { display: flex; flex-direction: column; gap: 17px; }
 .row { display: flex; align-items: center; gap: 10px; }
 .row-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.row-inline { display: flex; align-items: center; gap: 5px; }
+.stack-xs { display: flex; flex-direction: column; gap: 2px; }
 .spread { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .grow { flex: 1; min-width: 0; }
 .num { font-variant-numeric: tabular-nums; }
@@ -399,6 +401,22 @@ textarea.input { padding: 10px 12px; min-height: 120px; font: 400 16px ui-monosp
   .timer-actions button { min-height: 44px; }
 }
 
+/* between sets: the countdown and what's next, over the workout */
+.rest-sheet { min-height: 82dvh; }
+.sheet.rest-sheet > .dock { margin-top: auto; }
+.rest-sheet .timer-time { padding-left: 23px; }
+.timer-actions.two { grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: stretch; }
+.rest-next { gap: 10px; }
+.rest-next p { margin: 0; }
+.rest-load { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.rest-load b { font: 700 2rem/1.1 "Barlow Condensed", "Arial Narrow", sans-serif; }
+@media (max-height: 700px) {
+  .rest-sheet .timer.big { padding-block: 14px; }
+  .rest-sheet .timer.big .t { font-size: 4rem; }
+}
+/* Takes the taps meant for a pop-up that has just closed. */
+.tap-shield { position: fixed; inset: 0; z-index: 70; }
+
 /* the set being done */
 .now { display: flex; flex-direction: column; gap: 12px; }
 .now-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: -10px; }
@@ -477,6 +495,8 @@ textarea.input { padding: 10px 12px; min-height: 120px; font: 400 16px ui-monosp
 .why-btn[aria-expanded="true"]::after { content: "−"; content: "−" / ""; }
 .why { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); padding: 1px 15px; }
 .block .why { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 0; }
+.plain-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+.plain-list b { color: var(--ink); }
 .why-panel { padding: 0 0 13px; color: var(--muted); font-size: 0.93rem; display: flex; flex-direction: column; gap: 6px; }
 .plates { font-size: 0.88rem; color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }

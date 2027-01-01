@@ -53,6 +53,13 @@ export interface Locations {
   at: Location;
 }
 
+/** A body weight from a moment on. */
+export interface WeightEntry {
+  /** Epoch ms. */
+  at: number;
+  kg: number;
+}
+
 /** Everything about the user and their training that isn't a session log. */
 export interface Core {
   /** The data's shape version (DATA_VERSION when this app saved it; higher if a newer app did). */
@@ -63,7 +70,13 @@ export interface Core {
   /** Places the user trains. Missing on setups from before locations existed. */
   locations?: Locations;
   /** `profile.bodyweightKg` was read from Apple Health; `typedKg` is what the person entered. Never saved with the rest. */
-  healthWeight?: { typedKg: number };
+  healthWeight?: {
+    typedKg: number;
+    /** Weights read from Apple Health over time, oldest first. Missing on ones read before it was kept. */
+    log?: WeightEntry[];
+  };
+  /** Body weights the person typed, oldest first. Missing until the first change (see weightLog.ts). */
+  weights?: WeightEntry[];
   /** Activity logged outside RepCurve. Missing means none. */
   activities?: ExtraActivity[];
   settings: Settings;

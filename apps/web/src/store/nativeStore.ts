@@ -25,6 +25,7 @@
 import type { ActiveSession, AppData, Core, SessionRecord } from "../model/types";
 import { EMPTY_DATA } from "../model/types";
 import { withHealthWeight, withoutHealthWeight } from "../model/healthWeight";
+import { migrateWeights } from "../model/migrate";
 import { Writer, type Damage, type Persistence } from "./persistence";
 
 /** The file operations this needs, so tests can run it against memory. Paths use "/". */
@@ -205,7 +206,7 @@ export function nativePersistence(fs: Fs, root: string, legacy?: () => Promise<A
   /** The weight from Apple Health as last written, so it's only written when it changes. Undefined until known. */
   let weight: string | null | undefined;
   const saveWeight = async (core: Core | null): Promise<void> => {
-    const text = core?.healthWeight ? plain({ kg: core.profile.bodyweightKg }) : null;
+    const text = core?.healthWeight ? plain({ kg: core.profile.bodyweightKg, ...(core.healthWeight.log ? { log: core.healthWeight.log } : {}) }) : null;
     if (!notBackedUp || text === weight) return;
     if (text === null) await notBackedUp.remove(`${root}/${HEALTH_WEIGHT}`);
     else await notBackedUp.write(`${root}/${HEALTH_WEIGHT}`, text);
@@ -213,11 +214,11 @@ export function nativePersistence(fs: Fs, root: string, legacy?: () => Promise<A
   };
   const readWeight = async (core: Core): Promise<Core> => {
     if (!notBackedUp) return core;
-    const f = await readFile<{ kg: number }>(notBackedUp, `${root}/${HEALTH_WEIGHT}`, isObject);
+    const f = await readFile<{ kg: number; log?: unknown }>(notBackedUp, `${root}/${HEALTH_WEIGHT}`, isObject);
     if (f.state === "missing") weight = null;
     if (f.state !== "ok") return core;
     weight = plain(f.value);
-    return withHealthWeight(core, f.value.kg);
+    return withHealthWeight(core, f.value.kg, migrateWeights(f.value.log));
   };
 
   const replaceAll = async (next: AppData, firstLaunch = false): Promise<void> => {

@@ -265,7 +265,7 @@ export class CloudSync {
 
   private async take(epoch: number, rev: number, cloud: AppData, local: AppData, undo: boolean): Promise<void> {
     // The weight from Apple Health lives on this phone only, so it stays when the rest is replaced.
-    let core = local.core?.healthWeight ? withHealthWeight(cloud.core!, local.core.profile.bodyweightKg) : cloud.core!;
+    let core = local.core?.healthWeight ? withHealthWeight(cloud.core!, local.core.profile.bodyweightKg, local.core.healthWeight.log) : cloud.core!;
     // So do the health answers, unless they were for someone else's training: then they're asked again.
     const { owner, person } = this.state.link;
     if (local.core?.health && (owner === null || owner === person!.id)) core = { ...core, health: local.core.health };
