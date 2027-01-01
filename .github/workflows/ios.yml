@@ -229,10 +229,9 @@ jobs:
           echo "Signed by: $(codesign -dvv "$app" 2>&1 | grep '^Authority' | head -1)"
           codesign -d --entitlements - --xml "$app" 2>/dev/null > ent.plist
           plutil -p ent.plist
-          if ! grep -q "com.apple.developer.healthkit" ent.plist; then
-            echo "::error::The signed app lost its HealthKit entitlement."
-            exit 1
-          fi
+          for entitlement in com.apple.developer.healthkit com.apple.developer.applesignin; do
+            grep -q "$entitlement" ent.plist || { echo "::error::The signed app lost its $entitlement entitlement."; exit 1; }
+          done
 
       - name: List the privacy manifests in the build
         run: |

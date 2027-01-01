@@ -318,7 +318,7 @@ export function Settings(props: { core: Core; page: SettingsPage | null; onPage:
       <button type="button" className="card line" style={{ paddingInline: 16 }} onClick={() => open("profile")}>
         <span className="stamp big"><Icon name="user" size={23} /></span>
         <span className="grow">
-          <span className="h3" style={{ display: "block" }}>{account?.state.link.username ?? "Your profile"}</span>
+          <span className="h3" style={{ display: "block" }}>Your profile</span>
           <span className="sub">{placesOf(core).length === 2 ? "Home and gym" : placesOf(core)[0] === "gym" ? "Gym" : "Home"} · {plural(core.profile.daysPerWeek, "day")} a week</span>
         </span>
         <Icon name="pen" />

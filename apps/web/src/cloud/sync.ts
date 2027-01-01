@@ -13,7 +13,8 @@
 import { BACKUP_FORMAT, BACKUP_VERSION, parseBackup, stable } from "../model/backup";
 import { withHealthWeight, withoutHealthWeight } from "../model/healthWeight";
 import type { AppData, Core, SessionRecord } from "../model/types";
-import { CloudError, type CloudApi, type CloudCopy, type CloudProblem } from "./api";
+import type { Provider } from "../platform/providerSignIn";
+import { CloudError, type CloudApi, type CloudCopy, type CloudProblem, type Person } from "./api";
 
 export interface Base {
   rev: number;
@@ -22,8 +23,9 @@ export interface Base {
 }
 /** Kept on this device. */
 export interface Link {
-  person: { id: string; email: string } | null;
-  username: string | null;
+  person: Person | null;
+  /** The person said yes to their training being stored in this account. Nothing is copied up before. */
+  agreed: boolean;
   /** Null until this phone and the account have been matched up. */
   base: Base | null;
   /** The person replaced everything here (restored a backup): ask before the account loses sessions, or gives them back. */
@@ -34,7 +36,7 @@ export interface Link {
   /** The sign-in stopped working by itself. The app stays usable: only a chosen sign-out closes it. */
   ended: boolean;
 }
-export const NO_LINK: Link = { person: null, username: null, base: null, replace: false, owner: null, lastAt: null, ended: false };
+export const NO_LINK: Link = { person: null, agreed: false, base: null, replace: false, owner: null, lastAt: null, ended: false };
 
 /** Two copies that have to be chosen between. `cloud` is null when the account has nothing saved yet. */
 export interface Question {
@@ -46,8 +48,10 @@ export interface CloudState {
   syncing: boolean;
   problem: CloudProblem | "damaged" | null;
   question: Question | null;
-  /** The server says this account has no username yet. */
-  nameless: boolean;
+  /** A new account: nothing is stored in it, and the person hasn't agreed to it yet. */
+  fresh: boolean;
+  /** The account was deleted here, but RepCurve is still listed in the person's Apple Account. */
+  appleLeft: boolean;
 }
 
 /** 53-bit string hash (cyrb53): only ever compared with others made here. */
@@ -138,7 +142,7 @@ export class CloudSync {
   private epoch = 0;
 
   constructor(private d: Deps, link: Link) {
-    this.state = { link, syncing: false, problem: null, question: null, nameless: false };
+    this.state = { link, syncing: false, problem: null, question: null, fresh: false, appleLeft: false };
   }
 
   private set(patch: Partial<CloudState>): void {
@@ -198,14 +202,13 @@ export class CloudSync {
     if (this.state.problem === "damaged") this.set({ problem: null });
     const local = this.d.local();
     if (!local) return;
-    if (this.state.link.username === null) {
-      const username = await api.username();
-      if (epoch !== this.epoch) return;
-      if (username !== null) this.setLink({ username });
-      this.set({ nameless: username === null });
-    }
     const rev = await api.rev();
     if (epoch !== this.epoch) return;
+    if (!this.state.link.agreed) {
+      // Training already in the account means they agreed when it first went up.
+      if (rev === 0) return this.set({ fresh: true });
+      this.setLink({ agreed: true });
+    }
     const { base, replace, person, owner } = this.state.link;
     if (rev === 0) {
       if (!local.core) return;
@@ -311,23 +314,26 @@ export class CloudSync {
   // ---- The account ---------------------------------------------------------------------------
 
   async signIn(email: string, code: string): Promise<void> {
-    const person = await this.d.api.verifyCode(email, code);
+    await this.enter(await this.d.api.verifyCode(email, code));
+  }
+  async signInWith(provider: Provider): Promise<void> {
+    await this.enter(await this.d.api.signInWith(provider));
+  }
+  private async enter(person: Person): Promise<void> {
     this.epoch++;
-    this.setLink({ person, username: null, base: null, replace: false, lastAt: null, ended: false });
-    this.set({ problem: null, question: null, syncing: false, nameless: false });
+    this.setLink({ person, agreed: false, base: null, replace: false, lastAt: null, ended: false });
+    this.set({ problem: null, question: null, syncing: false, fresh: false, appleLeft: false });
     // Any request still out belongs to before.
     await this.running;
     await this.now();
   }
 
-  async setUsername(name: string): Promise<"ok" | "taken" | "reserved" | "invalid"> {
-    const epoch = this.epoch;
-    const r = await this.d.api.setUsername(name);
-    if (r === "ok" && epoch === this.epoch) {
-      this.setLink({ username: name });
-      this.set({ nameless: false });
-    }
-    return r;
+  /** Someone new says yes to the storage: the copying starts. */
+  agree(): void {
+    if (!this.state.fresh) return;
+    this.setLink({ agreed: true });
+    this.set({ fresh: false });
+    void this.now();
   }
 
   /** Forget the sign-in on this phone. The training here and in the account both stay. */
@@ -335,8 +341,8 @@ export class CloudSync {
     this.epoch++;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    this.setLink({ person: null, username: null, base: null, replace: false, lastAt: null, ended });
-    this.set({ question: null, syncing: false, nameless: false });
+    this.setLink({ person: null, agreed: false, base: null, replace: false, lastAt: null, ended });
+    this.set({ question: null, syncing: false, fresh: false });
   }
   async signOut(): Promise<void> {
     this.leave(false);
@@ -346,8 +352,9 @@ export class CloudSync {
 
   /** Delete the account and everything in it. The training on this phone stays. Rejects if it didn't happen. */
   async deleteAccount(): Promise<void> {
-    await this.d.api.deleteAccount();
+    const { appleLeft } = await this.d.api.deleteAccount();
     await this.signOut();
     this.setLink({ owner: null });
+    this.set({ appleLeft });
   }
 }

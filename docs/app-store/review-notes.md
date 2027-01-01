@@ -9,7 +9,7 @@ code. This repo is public, so the code is only ever typed into App Store Connect
 
 > RepCurve is free, with no purchases or ads. An account backs up the person's training, so it comes back after a reinstall or on a new phone.
 >
-> To sign in: enter the email above, turn on "Store my data in my account", tap "Email me a code", then type the password above as the code. This review account has a fixed code; everyone else is emailed a new one each time. To delete an account: Settings → Account → Delete account (please use an account of your own for this, since it is immediate).
+> To sign in: tap "Continue with email", enter the email above, tap "Email me a code", then type the password above as the code. If "Your new account" shows, tap "Agree and continue". This review account has a fixed code; everyone else is emailed a new one each time. Sign in with Apple and Google also work, with your own accounts. To delete an account: Settings → Account → Delete account (please use an account of your own for this, since it is immediate). An account made with Sign in with Apple asks you to confirm with Apple, so its token can be revoked.
 >
 > To reach and finish a workout:
 > 1. Sign in as above. The "Not medical advice" notice is on the first screen, right above "Set up my plan". Tap "Set up my plan".

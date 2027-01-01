@@ -18,3 +18,11 @@ test("the real app has accounts only once its privacy policy and manifest say so
   expect(read("public/privacy.html")).not.toMatch(/has no account/);
   expect(read("ios/App/App/PrivacyInfo.xcprivacy")).toContain("NSPrivacyCollectedDataTypeHealth");
 });
+
+test("Google is only offered beside Apple, with an iPhone client ID and never a secret", () => {
+  for (const c of Object.values(CLOUD)) {
+    if (!c?.google) continue;
+    expect(c.apple).toBe(true);
+    expect(c.google).toMatch(/^[\w-]+\.apps\.googleusercontent\.com$/);
+  }
+});

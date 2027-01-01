@@ -18,8 +18,20 @@ export interface CloudConfig {
    * its password in Supabase, which is in App Store Connect and never in this public repo.
    */
   demo?: string;
+  /**
+   * The iPhone app offers Sign in with Apple. Apple must be on in Supabase, and the capability on for
+   * the app's ID at Apple (docs/accounts.md).
+   */
+  apple?: boolean;
+  /**
+   * The iPhone app offers Google, with this client ID from Google Cloud (public; an iPhone client has no
+   * secret). Only together with `apple`: App Store guideline 4.8 asks for a private option beside it.
+   */
+  google?: string;
   /** Overrides ACCOUNT_REQUIRED, for tests. */
   required?: boolean;
+  /** Tests only: offer Apple and Google in a browser, and answer with this instead of asking them. */
+  pretend?: "ok" | "cancelled";
 }
 
 /**
@@ -31,7 +43,7 @@ export const ACCOUNT_REQUIRED = true;
 export const CLOUD: Record<"main" | "test", CloudConfig | null> = {
   main: null,
   // The "RepCurve Accounts" project.
-  test: { url: "https://fcicdfahemgcvqacfudh.supabase.co", key: "sb_publishable_CjHhP2DGGvjXPSVwHecGiQ_Hn6qKD16" },
+  test: { url: "https://fcicdfahemgcvqacfudh.supabase.co", key: "sb_publishable_CjHhP2DGGvjXPSVwHecGiQ_Hn6qKD16", apple: true, google: "104201870548-55fc55cljqk1gm825cas2m4tlk6jlt9e.apps.googleusercontent.com" },
 };
 
 /** The project this app uses, or null. The claude.ai page never has accounts: it saves to Claude. */

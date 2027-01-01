@@ -17,8 +17,11 @@ export interface Account {
 const KEY = storageKey("account");
 function readLink(): Link {
   try {
-    const l = JSON.parse(localStorage.getItem(KEY) ?? "null") as Link | null;
-    return l && typeof l === "object" ? { ...NO_LINK, ...l } : NO_LINK;
+    const l = JSON.parse(localStorage.getItem(KEY) ?? "null") as (Link & { username?: string | null }) | null;
+    if (!l || typeof l !== "object") return NO_LINK;
+    // Until January 2027 people agreed while picking a username, which was kept here instead.
+    const { username, ...link } = l;
+    return { ...NO_LINK, ...link, agreed: link.agreed ?? (!!username || !!link.base) };
   } catch {
     return NO_LINK;
   }

@@ -14,6 +14,7 @@ create table if not exists repcurve.profiles (
   username text not null check (username ~ '^[A-Za-z0-9_]{3,20}$'),
   created_at timestamptz not null default now()
 );
+-- Unused since January 2027, when usernames were dropped from the app. Kept so this file stays safe to rerun.
 -- Luke and luke are the same name.
 create unique index if not exists profiles_username on repcurve.profiles (lower(username));
 

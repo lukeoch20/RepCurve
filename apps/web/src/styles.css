@@ -255,6 +255,16 @@ b, strong, label { font-weight: 700; }
 .btn.danger { color: var(--stop); border-color: var(--stop); background: var(--card); }
 .btn.danger.solid { background: var(--stop); color: var(--bg); border-color: transparent; }
 .btn.small { min-height: 40px; padding: 6px 12px; font-size: 0.9rem; }
+/* Sign-in choices, in the colours and proportions Apple and Google set for their buttons. */
+.btn.provider { min-height: 50px; font-size: 1.3rem; font-weight: 600; letter-spacing: -0.01em; }
+.btn.provider.apple { background: #000; border-color: #000; color: #fff; font-family: -apple-system, system-ui, sans-serif; }
+.btn.provider.google { background: #fff; border-color: #747775; color: #1f1f1f; }
+.btn.provider span.mark { font-size: 1.1em; line-height: 1; }
+.btn.provider svg.mark { width: 20px; height: 20px; }
+:root[data-theme="dark"] .btn.provider.apple { background: #fff; border-color: #fff; color: #000; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn.provider.apple { background: #fff; border-color: #fff; color: #000; }
+}
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .icon-btn { width: 48px; height: 48px; padding: 0; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--card); display: inline-grid; place-items: center; color: var(--ink); flex: none; }
 .links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; }

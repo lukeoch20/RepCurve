@@ -6,38 +6,40 @@ import { onboard, setUpAt70, openSettings, logSet } from "./helpers";
 const URL_ = "https://accounts.example.test";
 class Server {
   copy: { rev: number; core: unknown; sessions: { id: string }[] } | null = null;
-  username: string | null = null;
   down = false;
   deleted = false;
+  unlinked: string | null = null;
+  /** More of the app's account settings, e.g. to offer Apple and Google (cloudConfig.ts). */
+  config: Record<string, unknown> = {};
   async attach(context: BrowserContext, required: boolean) {
-    await context.addInitScript(({ url, required }) => {
-      localStorage.setItem("repcurve-test.cloudConfig", JSON.stringify({ url, required, key: "sb_publishable_test", demo: "review@example.com" }));
+    await context.addInitScript(({ url, required, config }) => {
+      localStorage.setItem("repcurve-test.cloudConfig", JSON.stringify({ url, required, key: "sb_publishable_test", demo: "review@example.com", ...config }));
       for (const k of ["repcurve-test.tips"]) localStorage.setItem(k, JSON.stringify({ off: true, seen: [] }));
       localStorage.setItem("repcurve-test.pats", "off");
-    }, { url: URL_, required });
+    }, { url: URL_, required, config: this.config });
     await context.route(`${URL_}/**`, async (route) => {
       const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
       const req = route.request();
       if (this.down) return route.abort();
       if (req.method() === "OPTIONS") return route.fulfill({ status: 200, headers });
       const path = new URL(req.url()).pathname;
-      const body = (req.postDataJSON() ?? {}) as { token: string; password?: string; email: string; p_username: string; p_expected: number; p_core: unknown; p_sessions: { id: string }[]; p_replace: boolean };
+      const body = (req.postDataJSON() ?? {}) as { token: string; provider?: string; id_token?: string; code?: string; password?: string; email: string; p_expected: number; p_core: unknown; p_sessions: { id: string }[]; p_replace: boolean };
       const json = (v: unknown, status = 200) => route.fulfill({ status, headers, contentType: "application/json", body: JSON.stringify(v) });
       const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
       if (path === "/auth/v1/otp") return json({});
       if (path === "/auth/v1/verify" || path === "/auth/v1/token") {
-        if (path.endsWith("token") && body.password !== "24681357") return json({ code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" }, 400);
+        if (body.provider && body.id_token !== `pretend-${body.provider}`) return json({ code: 400, error_code: "validation_failed", msg: "Bad ID token" }, 400);
+        if (path.endsWith("token") && !body.provider && body.password !== "24681357") return json({ code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" }, 400);
         if (path.endsWith("verify") && body.token !== "123456") return json({ code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" }, 403);
         const exp = Math.floor(Date.now() / 1000) + 3600;
-        return json({ access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: "u1", exp })}.c2ln`, refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: exp, user: { id: "u1", email: body.email, aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-12-29T00:00:00Z" } });
+        return json({ access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: "u1", exp })}.c2ln`, refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: exp, user: { id: "u1", email: body.email ?? "x1@privaterelay.appleid.com", aud: "authenticated", app_metadata: { providers: [body.provider ?? "email"] }, user_metadata: {}, created_at: "2026-12-29T00:00:00Z" } });
       }
       if (path === "/auth/v1/logout") return route.fulfill({ status: 204, headers });
+      if (path === "/functions/v1/unlink-apple") {
+        this.unlinked = body.code ?? null;
+        return json({ unlinked: true });
+      }
       switch (path.replace("/rest/v1/rpc/", "")) {
-        case "my_username": return json(this.username);
-        case "set_username":
-          if (body.p_username === "taken") return json("taken");
-          this.username = body.p_username;
-          return json("ok");
         case "training_rev": return json(this.copy?.rev ?? 0);
         case "load_training": return json(this.copy);
         case "save_training": {
@@ -48,7 +50,7 @@ class Server {
           return json(this.copy.rev);
         }
         case "delete_account":
-          Object.assign(this, { copy: null, username: null, deleted: true });
+          Object.assign(this, { copy: null, deleted: true });
           return json(null);
       }
       return json({ message: "unknown" }, 404);
@@ -69,12 +71,15 @@ async function newPhone(browser: Browser, server: Server, required = false): Pro
 async function signIn(page: Page) {
   const sheet = page.getByRole("dialog");
   await sheet.getByLabel("Email address", { exact: true }).fill("Ann@Example.com ");
-  await expect(sheet.getByRole("button", { name: "Email me a code" })).toBeDisabled();
-  await sheet.getByRole("switch", { name: "Store my data in my account" }).check();
   await sheet.getByRole("button", { name: "Email me a code" }).click();
   await expect(sheet.getByText("ann@example.com")).toBeVisible();
   await sheet.getByLabel("Code").fill("123456");
   await sheet.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+/** Someone new says yes to the storage. */
+async function agree(page: Page) {
+  await expect(page.getByRole("heading", { name: "Your new account" })).toBeVisible();
+  await page.getByRole("button", { name: "Agree and continue" }).click();
 }
 async function workout(page: Page) {
   await page.getByRole("button", { name: "Start workout" }).click();
@@ -96,11 +101,7 @@ test("create an account, delete the app, sign in with the same email: the workou
 
   const sheet = first.getByRole("dialog");
   await signIn(first);
-  await first.getByLabel("Username").fill("taken");
-  await first.getByRole("button", { name: "Continue" }).click();
-  await expect(first.getByRole("alert")).toContainText("taken");
-  await first.getByLabel("Username").fill("ann_lifts");
-  await first.getByRole("button", { name: "Continue" }).click();
+  await agree(first);
   await expect(sheet).toBeHidden();
   await expect(first.locator("#set-account")).toContainText("Backed up");
 
@@ -127,7 +128,7 @@ test("create an account, delete the app, sign in with the same email: the workou
   await again.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(again.locator(".stat").filter({ hasText: "sessions" }).locator("b")).toHaveText("1");
   await openSettings(again, "Account");
-  await expect(again.locator("#set-account")).toContainText("ann_lifts");
+  await expect(again.locator("#set-account")).toContainText("ann@example.com");
 
   // Resetting the phone signs out and leaves the account's copy.
   await openSettings(again, "Data & diagnostics");
@@ -152,8 +153,7 @@ test("answers to the health questions stay on the phone, and are asked again aft
   await openSettings(page, "Account");
   await page.getByRole("button", { name: "Create an account or sign in" }).click();
   await signIn(page);
-  await page.getByLabel("Username").fill("ann_lifts");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await agree(page);
   await expect(page.locator("#set-account")).toContainText("Backed up");
   expect(server.copy?.core).toHaveProperty("profile");
   expect(server.copy?.core).not.toHaveProperty("health");
@@ -175,15 +175,13 @@ test("a wrong code is explained, and deleting the account keeps the phone's work
   await page.getByRole("button", { name: "Create an account or sign in" }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByLabel("Email address", { exact: true }).fill("ann@example.com");
-  await sheet.getByRole("switch", { name: "Store my data in my account" }).check();
   await sheet.getByRole("button", { name: "Email me a code" }).click();
   await sheet.getByLabel("Code").fill("999999");
   await sheet.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(sheet.getByRole("alert")).toContainText("That code didn't work");
   await sheet.getByLabel("Code").fill("123456");
   await sheet.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.getByLabel("Username").fill("ann_lifts");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await agree(page);
   await expect(sheet).toBeHidden();
 
   const card = page.locator("#set-account");
@@ -204,6 +202,10 @@ test("different workouts here and in the account: the person picks, over any tab
   await openSettings(a, "Account");
   await a.getByRole("button", { name: "Create an account or sign in" }).click();
   await signIn(a);
+  // Nothing goes up before they've agreed to it.
+  await expect(a.getByRole("heading", { name: "Your new account" })).toBeVisible();
+  expect(server.copy).toBeNull();
+  await agree(a);
   await expect.poll(() => server.copy?.sessions.length).toBe(1);
   await a.context().close();
 
@@ -213,8 +215,7 @@ test("different workouts here and in the account: the person picks, over any tab
   await openSettings(b, "Account");
   await b.getByRole("button", { name: "Create an account or sign in" }).click();
   await signIn(b);
-  await b.getByLabel("Username").fill("ann_lifts");
-  await b.getByRole("button", { name: "Continue" }).click();
+  await b.getByRole("button", { name: "Done" }).click();
   const ask = b.getByRole("alert").filter({ hasText: "Which workouts do you want to keep?" });
   await expect(ask).toContainText("Your account has 1 workout and this phone has 1 workout");
   await ask.getByRole("button", { name: "Use my account's" }).click();
@@ -235,7 +236,6 @@ const gateSignIn = async (page: Page, email = "ann@example.com", code = "123456"
   await expect(page.getByRole("heading", { name: "Sign in or join" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Set up my plan" })).toHaveCount(0);
   await page.getByLabel("Email address", { exact: true }).fill(email);
-  await page.getByRole("switch", { name: "Store my data in my account" }).check();
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByLabel("Code").fill(code);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -249,8 +249,7 @@ test("with accounts required: sign up comes first, and the app opens with the se
   const axe = await new AxeBuilder({ page }).include("main").analyze();
   expect(axe.violations).toEqual([]);
   await gateSignIn(page);
-  await page.getByLabel("Username").fill("ann_lifts");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await agree(page);
   // The button keeps the full width with the signed-in line below it.
   await expect(page.getByText("Signed in as ann@example.com")).toBeVisible();
   const main = (await page.getByRole("main").boundingBox())!;
@@ -279,13 +278,64 @@ test("with accounts required: sign up comes first, and the app opens with the se
 
 test("the reviewer's account signs in with its fixed code", async ({ browser }) => {
   const server = new Server();
-  server.username = "reviewer";
   const page = await newPhone(browser, server, true);
   await page.goto("/test/");
   await gateSignIn(page, "review@example.com", "11111111");
   await expect(page.getByRole("alert")).toContainText("That code didn't work");
   await page.getByLabel("Code").fill("24681357");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await agree(page);
   await expect(page.getByRole("button", { name: "Set up my plan" })).toBeVisible();
+  await page.context().close();
+});
+
+const SOCIAL = { apple: true, google: "1-a.apps.googleusercontent.com", pretend: "ok" };
+
+test("the opening page: Apple, Google or email, with a way back when it was the wrong one", async ({ browser }) => {
+  const server = new Server();
+  server.config = SOCIAL;
+  const page = await newPhone(browser, server, true);
+  await page.goto("/test/");
+  const buttons = page.getByRole("button", { name: /^Continue with/ });
+  await expect(buttons).toHaveText([/Apple/, /Google/, /email/]);
+  // All on screen without scrolling, as Apple asks.
+  for (const b of await buttons.all()) await expect(b).toBeInViewport({ ratio: 1 });
+  expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+
+  await buttons.nth(2).click();
+  await expect(page.getByRole("heading", { name: "Your email" })).toBeVisible();
+  await page.getByRole("button", { name: "Other ways to sign in" }).click();
+  await buttons.nth(1).click();
+  await expect(page.getByRole("heading", { name: "Your new account" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+  await page.getByRole("button", { name: "Sign in another way" }).click();
+  await buttons.nth(0).click();
+  await expect(page.getByText("signed in as x1@privaterelay.appleid.com")).toBeVisible();
+  await agree(page);
+  await onboard(page, "/test/");
+  await expect.poll(() => server.copy?.rev ?? 0).toBeGreaterThan(0);
+
+  await openSettings(page, "Account");
+  const card = page.locator("#set-account");
+  await expect(card).toContainText("Using Sign in with Apple");
+  await card.getByRole("button", { name: "Delete account" }).click();
+  await card.getByRole("button", { name: "Delete account" }).click();
+  await expect(buttons.first()).toBeVisible();
+  expect(server.deleted).toBe(true);
+  expect(server.unlinked).toBe("pretend-code");
+  await expect(page.getByText("Your RepCurve account is deleted")).toHaveCount(0);
+  await page.context().close();
+});
+
+test("closing Apple's or Google's sign-in changes nothing and isn't an error", async ({ browser }) => {
+  const server = new Server();
+  server.config = { ...SOCIAL, pretend: "cancelled" };
+  const page = await newPhone(browser, server, true);
+  await page.goto("/test/");
+  const google = page.getByRole("button", { name: "Continue with Google" });
+  await google.click();
+  await expect(google).toBeEnabled();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Sign in or join" })).toBeVisible();
   await page.context().close();
 });

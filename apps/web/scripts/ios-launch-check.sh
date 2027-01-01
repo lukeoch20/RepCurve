@@ -42,7 +42,7 @@ fail() {
 
 # The first screen is the account one once the real app has accounts (src/platform/cloudConfig.ts).
 first="Set up my plan"
-grep -q "^  main: null" "$(dirname "$0")/../src/platform/cloudConfig.ts" || first="Create an account or sign in"
+grep -q "^  main: null" "$(dirname "$0")/../src/platform/cloudConfig.ts" || first="Sign in or join"
 
 # opens "what it's for" "text the first screen has to show"
 opens() {
@@ -61,7 +61,7 @@ opens() {
   python3 - "$report" <<'PY' || fail "$1: see the report above."
 import json, sys
 r = json.load(open(sys.argv[1]))
-missing = {"RepCurveHealth", "RestActivity", "RepCurveStore", "Filesystem", "LocalNotifications"} - set(r["plugins"])
+missing = {"RepCurveHealth", "RestActivity", "RepCurveStore", "RepCurveSignIn", "Filesystem", "LocalNotifications"} - set(r["plugins"])
 silent = [name for name, ok in r["answers"].items() if not ok]
 problems = ([] if r["found"] else ["the expected screen didn't show"]) + [f"plugin missing: {m}" for m in sorted(missing)] + [f"plugin not answering: {s}" for s in silent]
 print("\n".join(problems) or "OK")
