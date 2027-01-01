@@ -1,14 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSettings } from "./helpers";
+import { fillBody, openSettings } from "./helpers";
 
 async function setUp(page: Page, split?: string) {
   await page.goto("/");
   await page.getByRole("button", { name: "Set up my plan" }).click();
   await page.getByRole("group", { name: "Sex" }).getByRole("button", { name: "Female", exact: true }).click();
-  await page.getByLabel("Age").fill("29");
-  await page.getByLabel("Weight (lb)").fill("140");
-  await page.getByLabel("Height (ft)").fill("5");
-  await page.getByLabel("(in)").fill("6");
+  await fillBody(page, { Age: 29, Weight: 140, Feet: 5, Inches: 6 });
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: /New to it/ }).click();
   await page.getByRole("button", { name: "Next" }).click();
@@ -60,10 +57,7 @@ test("push/pull/legs needs three lifting days, and says so", async ({ page }) =>
   await page.goto("/");
   await page.getByRole("button", { name: "Set up my plan" }).click();
   await page.getByRole("group", { name: "Sex" }).getByRole("button", { name: "Female", exact: true }).click();
-  await page.getByLabel("Age").fill("29");
-  await page.getByLabel("Weight (lb)").fill("140");
-  await page.getByLabel("Height (ft)").fill("5");
-  await page.getByLabel("(in)").fill("6");
+  await fillBody(page, { Age: 29, Weight: 140, Feet: 5, Inches: 6 });
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: /New to it/ }).click();
   await page.getByRole("button", { name: "Next" }).click();

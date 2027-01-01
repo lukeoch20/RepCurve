@@ -31,6 +31,9 @@ async function quietly<T>(fn: () => Promise<T>): Promise<T | null> {
  */
 export type NativeHaptic = "set" | "session" | "check" | "checkAll" | "tick" | "rest" | "warning";
 
+/** Whether the phone has been told to get ready for ticks. */
+let selecting = false;
+
 export async function nativeHaptic(kind: NativeHaptic): Promise<boolean> {
   if (!NATIVE) return false;
   return (
@@ -42,7 +45,12 @@ export async function nativeHaptic(kind: NativeHaptic): Promise<boolean> {
         await Haptics.impact({ style: ImpactStyle.Heavy });
         await new Promise((r) => setTimeout(r, 130));
         await Haptics.impact({ style: ImpactStyle.Heavy });
-      } else if (kind === "tick") await Haptics.selectionChanged();
+      } else if (kind === "tick") {
+        // The iPhone gives no tick until a selection has been started.
+        if (!selecting) await Haptics.selectionStart();
+        selecting = true;
+        await Haptics.selectionChanged();
+      }
       else if (kind === "rest") await Haptics.notification({ type: NotificationType.Success });
       else if (kind === "warning") await Haptics.notification({ type: NotificationType.Warning });
       else {

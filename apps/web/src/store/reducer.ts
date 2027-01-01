@@ -61,6 +61,7 @@ import {
   type SetRef,
   type SetValues,
 } from "../model/session";
+import { withAgeNow, withTrained } from "../model/age";
 import { withTypedWeight } from "../model/weightLog";
 import type { AppData, AwayAnswer, CardioResult, ExtraActivity, HealthAnswers, Location, Locations, RecentWeight, SessionRecord, Settings } from "../model/types";
 
@@ -87,6 +88,8 @@ export type Action =
   | { type: "loaded"; data: AppData }
   /** `locations` replaces the places the user trains; leave it out to keep them. */
   | { type: "setup"; profile: Profile; equipment: Equipment; locations?: Locations; /** A weight they've used lately; only a first setup takes it. */ recent?: RecentWeight; now: number }
+  /** Bring the age up to date (model/age.ts). */
+  | { type: "age"; now: number }
   /** Train somewhere else today: the plan follows that place's equipment. */
   | { type: "location"; at: Location }
   | { type: "settings"; settings: Partial<Settings>; /** Optional settings to remove, such as reminders turned off. */ drop?: (keyof Settings)[] }
@@ -197,7 +200,9 @@ export function reducer(s: AppState, a: Action): AppState {
       const locations = a.locations ?? core?.locations;
       const here = locations ? atLocation(locations, locations.at) : null;
       const equipment = here && a.locations ? here.equipment : a.equipment;
-      const nextCore = core ? rescheduled(core, a.profile, equipment, a.now) : freshCore(a.profile, equipment, a.now, s.data.history, a.recent);
+      const nextCore = core ? rescheduled(core, withTrained(core, a.profile), equipment, a.now) : freshCore(a.profile, equipment, a.now, s.data.history, a.recent);
+      // An age typed in counts from today; one left alone keeps counting from when it was typed.
+      if (!core || a.profile.age !== core.profile.age) nextCore.ageEntered = { age: a.profile.age, at: a.now };
       if (locations) {
         // The place being trained at keeps the equipment just saved.
         nextCore.locations = { ...locations, [locations.at]: equipment };
@@ -211,6 +216,8 @@ export function reducer(s: AppState, a: Action): AppState {
       }
       return { ...s, data: { ...s.data, core: nextCore } };
     }
+    case "age":
+      return core && !active ? withCore(withAgeNow(core, a.now)) : s;
     case "healthWeight":
       return core ? { ...s, data: { ...s.data, core: readHealthWeight(core, a.kg, a.now) } } : s;
     case "bodyweight":

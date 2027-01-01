@@ -1,13 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { fillBody } from "./helpers";
 
 async function toWhere(page: import("@playwright/test").Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Set up my plan" }).click();
   await page.getByRole("group", { name: "Sex" }).getByRole("button", { name: "Male", exact: true }).click();
-  await page.getByLabel("Age").fill("30");
-  await page.getByLabel("Weight (lb)").fill("180");
-  await page.getByLabel("Height (ft)").fill("5");
-  await page.getByLabel("(in)").fill("11");
+  await fillBody(page, { Age: 30, Weight: 180, Feet: 5, Inches: 11 });
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: /A little/ }).click();
   await page.getByRole("button", { name: "Next" }).click();

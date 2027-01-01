@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { onboard, allSets, logSet } from "./helpers";
+import { fillBody, onboard, allSets, logSet } from "./helpers";
 
 test("logging a set asks for its reps in reserve, and 0 drops the next set a step", async ({ page }) => {
   await onboard(page);
@@ -57,10 +57,7 @@ test("a regular lifter can enter a recent weight, and it starts that exercise", 
   await page.goto("/");
   await page.getByRole("button", { name: "Set up my plan" }).click();
   await page.getByRole("group", { name: "Sex" }).getByRole("button", { name: "Male", exact: true }).click();
-  await page.getByLabel("Age").fill("33");
-  await page.getByLabel("Weight (lb)").fill("185");
-  await page.getByLabel("Height (ft)").fill("5");
-  await page.getByLabel("(in)").fill("10");
+  await fillBody(page, { Age: 33, Weight: 185, Feet: 5, Inches: 10 });
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: /I train regularly/ }).click();
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Next" }).click();

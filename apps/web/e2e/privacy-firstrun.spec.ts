@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard } from "./helpers";
+import { fillBody, onboard } from "./helpers";
 
 const FAMILIES = ["DM Sans", "Barlow Condensed", "Fraunces"];
 
@@ -64,9 +64,7 @@ test("an hour-long plan: 60 minutes can be picked, and the plan's summary comes 
   await page.getByRole("button", { name: "Set up my plan" }).click();
   await page.getByRole("group", { name: "Sex" }).getByRole("button", { name: "Female", exact: true }).click();
   await page.getByRole("group", { name: "Units" }).getByRole("button", { name: "kg · cm" }).click();
-  await page.getByLabel("Age").fill("38");
-  await page.getByLabel("Weight (kg)").fill("70");
-  await page.getByLabel("Height (cm)").fill("168");
+  await fillBody(page, { Age: 38, Weight: 70, Height: 168 });
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: /I train regularly/ }).click();
   await page.getByRole("button", { name: "Next" }).click();

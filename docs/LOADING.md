@@ -40,6 +40,13 @@ Almost every exact number is a J: a product default, not a published figure. A t
 | 41 | Health questions, untrained 65+ | Before the first session; see below | I | `model/health.ts` |
 | 42–44 | Intervals, untrained 65+ | Sessions 1–6 at 4 (max 5), 7–12 at 5 (max 6), then 6 (max 7, optional) | J | `gentleEffort` |
 
+### Age over the years
+
+Age is typed once and goes up by one on each anniversary of that day (`model/age.ts`), so rules 8, 9, 12, 24, 37–39 and 41–44 and the forecast follow it. Without a birthday it can be up to a year behind, never ahead. It doesn't change during a workout.
+
+- Working weights don't drop on a birthday: they follow the sets logged. Age sets weights for exercises not done before, the wait before benchmark sets and the cut after a long break.
+- Rules 12 and 41–44 are for people starting out at 65 or over. Someone who turns 65 after 60 or more strength sessions here (`PROMOTION_SESSIONS.fromNever`) has trained, so they don't apply (`trainedBefore65`). The 60 is a judgement call (J).
+
 ### After a break
 
 Days since the last strength session. After illness, injury or surgery it's gentler; see below.

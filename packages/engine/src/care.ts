@@ -22,10 +22,13 @@ export const ADULT_AGE = 18;
 /** Never trained, or under 18: starts as a first-time lifter on anything without a recorded weight (rules 6 and 8). */
 export const firstTimer = (p: Pick<Profile, "age" | "trainingHistory">): boolean => p.trainingHistory === "never" || p.age < ADULT_AGE;
 
+/** 65 or over, and didn't get there training here. */
+const startsOlder = (p: Pick<Profile, "age" | "trainedBefore65">): boolean => p.age >= 65 && p.trainedBefore65 !== true;
+
 /** A first-time lifter who starts on the easiest movements: 65 or over, or BMI 35 or more (rule 12). */
-export function needsEasiestEntry(p: Pick<Profile, "age" | "trainingHistory" | "bodyweightKg" | "heightCm">): boolean {
+export function needsEasiestEntry(p: Pick<Profile, "age" | "trainedBefore65" | "trainingHistory" | "bodyweightKg" | "heightCm">): boolean {
   const m = p.heightCm / 100;
-  return firstTimer(p) && (p.age >= 65 || (m > 0 && p.bodyweightKg / (m * m) >= 35 - EPS));
+  return firstTimer(p) && (startsOlder(p) || (m > 0 && p.bodyweightKg / (m * m) >= 35 - EPS));
 }
 
 type Kind = Pick<Exercise, "pattern" | "family">;
@@ -130,7 +133,7 @@ export function returnSets(sets: number, share: number | null): number {
 }
 
 /** Someone 65 or over who has never trained: low-impact cardio, and intervals that build up slowly. */
-export const gentleCardio = (p: Pick<Profile, "age" | "trainingHistory">): boolean => p.age >= 65 && p.trainingHistory === "never";
+export const gentleCardio = (p: Pick<Profile, "age" | "trainedBefore65" | "trainingHistory">): boolean => startsOlder(p) && p.trainingHistory === "never";
 
 /** Effort for a gentle starter's cardio, by interval sessions done well so far (rules 42 to 44). */
 export function gentleEffort(intervalsDone: number): { target: number; max: number } {

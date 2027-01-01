@@ -3,6 +3,7 @@ import { initialTrainingState, TARGET_RIR, type CardioActivity, type TrainingSta
 import { findExercise } from "@repcurve/exercises";
 import { MACHINES } from "@repcurve/shared";
 import type { Band, Dumbbells, Equipment, Feel, Goal, Injury, Profile, Rir, TrainingHistory, Units } from "@repcurve/shared";
+import { MAX_AGE } from "./age";
 import { validTime, type Reminders } from "./calendar";
 import { upgradeEquipment } from "./equipment";
 import { MAX_ADDED_SETS } from "./session";
@@ -45,13 +46,16 @@ const isUnits = (x: unknown): x is Units => x === "lb" || x === "kg";
  * know becomes the cautious default, and numbers are kept to what setup allows. Null when it
  * can't be repaired: sex, age, height or weight can't be read.
  */
-export function migrateProfile(p: unknown, dumbbellUnit?: unknown): Profile | null {
-  if (!isObj(p) || (p["sex"] !== "male" && p["sex"] !== "female")) return null;
+export function migrateProfile(raw: unknown, dumbbellUnit?: unknown): Profile | null {
+  if (!isObj(raw)) return null;
+  const { trainedBefore65, ...p } = raw;
+  if (p["sex"] !== "male" && p["sex"] !== "female") return null;
   if (!isNum(p["age"]) || !isNum(p["heightCm"]) || !isNum(p["bodyweightKg"])) return null;
   return {
     ...(p as unknown as Profile),
+    ...(trainedBefore65 === true ? { trainedBefore65 } : {}),
     sex: p["sex"],
-    age: clamp(p["age"], 14, 100),
+    age: clamp(p["age"], 14, MAX_AGE),
     heightCm: clamp(p["heightCm"], 100, 250),
     bodyweightKg: clamp(p["bodyweightKg"], 25, 320),
     // An unknown training history counts as none: the gentlest start.
@@ -284,6 +288,7 @@ export function migrateCore(c: unknown): Core | null {
   // The programme position never goes before the first session.
   if (isNum(c["positionOffset"])) core.positionOffset = Math.max(-nextIndex, Math.min(1e6, Math.floor(c["positionOffset"])));
   return withValid(core, {
+    ageEntered: migrateAgeEntered(c["ageEntered"]),
     profileOverrides: migrateOverrides(c["profileOverrides"]),
     soreCheck: migrateSoreCheck(c["soreCheck"]),
     health: migrateHealth(c["health"]),
@@ -293,6 +298,11 @@ export function migrateCore(c: unknown): Core | null {
     schedule: migrateSchedule(c["schedule"]),
     weights: migrateWeights(c["weights"]),
   });
+}
+
+/** The age typed and when. Missing when it can't be read. */
+function migrateAgeEntered(x: unknown): Core["ageEntered"] {
+  return isObj(x) && isNum(x["age"]) && isNum(x["at"]) ? { age: clamp(x["age"], 14, MAX_AGE), at: x["at"] } : undefined;
 }
 
 /** Body weights over time: valid entries, oldest first. Missing when none survive. */

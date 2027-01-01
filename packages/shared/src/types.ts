@@ -10,6 +10,8 @@ export type Injury = "knee" | "low_back" | "shoulder" | "wrist";
 export interface Profile {
   sex: Sex;
   age: number;
+  /** They turned 65 after months of training here, so they aren't starting out at 65 or over. */
+  trainedBefore65?: boolean;
   heightCm: number;
   bodyweightKg: number;
   trainingHistory: TrainingHistory;
