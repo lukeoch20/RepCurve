@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { logSet, onboard, openSettings } from "./helpers";
+import { logSet, onboard, openSettings, pick } from "./helpers";
 
 const DAY = 86_400_000;
 const LB = 0.45359237;
@@ -83,7 +83,7 @@ test("overall strength comes first on Progress and follows body weight", async (
   // Changing something else in setup leaves the exact weight alone.
   await openSettings(page, "Profile & equipment");
   await page.getByRole("button", { name: "Edit profile, schedule and equipment" }).click();
-  await page.getByLabel("Age").fill("34");
+  await pick(page, "Age", { Age: 34 });
   for (const save = page.getByRole("button", { name: "Save changes" }); !(await save.isVisible()); ) await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Save changes" }).click();
   await page.getByRole("button", { name: "Progress", exact: true }).click();

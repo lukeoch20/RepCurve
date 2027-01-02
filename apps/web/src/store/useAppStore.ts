@@ -151,6 +151,18 @@ export function useAppStore(): AppStore {
     saved.current = cur;
   }, [state.data, state.ready, damagedCore]);
 
+  // A year on, the age goes up: checked whenever a setup is loaded and when the app comes back.
+  // Not during a workout, so the plan under way stays as it is.
+  useEffect(() => {
+    if (!state.ready || !state.data.core || state.data.active) return;
+    const check = () => {
+      if (document.visibilityState === "visible") dispatch({ type: "age", now: Date.now() });
+    };
+    check();
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, [state.ready, state.data.core, state.data.active]);
+
   // Push pending writes out when the app is hidden (phone locked, app switched), and pick
   // up changes from another device when it comes back, unless a session is under way here.
   useEffect(() => {

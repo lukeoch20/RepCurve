@@ -65,6 +65,8 @@ export interface Core {
   /** The data's shape version (DATA_VERSION when this app saved it; higher if a newer app did). */
   version: number;
   profile: Profile;
+  /** The age typed and when (epoch ms); `profile.age` goes up from it each year (age.ts). Missing on setups from before it was kept. */
+  ageEntered?: { age: number; at: number };
   /** Equipment where the user is training now: what plans are built from. */
   equipment: Equipment;
   /** Places the user trains. Missing on setups from before locations existed. */

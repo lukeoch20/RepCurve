@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { logSet } from "./helpers";
+import { fillBody, logSet } from "./helpers";
 
 // Serves the claude.ai build the way the Artifact publisher would (wrapped in a document), with a stand-in
 // for the claude.ai runtime whose database persists in localStorage. The page must need no third-party scripts.
@@ -94,9 +94,7 @@ test("the claude.ai page saves to the account database and survives a reload", a
   await p.getByRole("button", { name: "Set up my plan" }).click();
   await p.getByRole("group", { name: "Sex" }).getByRole("button", { name: "Female", exact: true }).click();
   await p.getByRole("group", { name: "Units" }).getByRole("button", { name: "kg · cm" }).click();
-  await p.getByLabel("Age").fill("38");
-  await p.getByLabel("Weight (kg)").fill("70");
-  await p.getByLabel("Height (cm)").fill("168");
+  await fillBody(p, { Age: 38, Weight: 70, Height: 168 });
   await p.getByRole("button", { name: "Next" }).click();
   await p.getByRole("button", { name: /A little/ }).click();
   await p.getByRole("button", { name: "Next" }).click();

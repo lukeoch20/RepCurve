@@ -299,6 +299,20 @@ b, strong, label { font-weight: 700; }
 select.input { appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 /* iOS lays its own time and date boxes out as content-box, whatever box-sizing says, so padding pushes them past the screen edge. Dropping the native appearance stops that; tapping still opens the iPhone's picker. */
 input.input:is([type="time"], [type="date"], [type="datetime-local"], [type="month"], [type="week"]) { -webkit-appearance: none; appearance: none; }
+/* a field that opens a wheel, and the wheel (ui/Wheel.tsx) */
+.input.pick { text-align: left; }
+.input.pick.empty { color: var(--muted); font-weight: 400; }
+.wheels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.wheel { position: relative; }
+.wheel-size { visibility: hidden; }
+.wheel-row { padding-block: 9px; text-align: center; white-space: nowrap; font-size: 1.4rem; line-height: 1.2; font-weight: 700; }
+.wheel-roll .wheel-row { scroll-snap-align: center; cursor: pointer; }
+.wheel-roll .wheel-row.blank { scroll-snap-align: none; cursor: auto; }
+.wheel-band { position: absolute; inset: 40% 0; background: var(--card); border: 1px solid var(--control-line); border-radius: var(--radius-sm); }
+.wheel-roll { position: absolute; inset: 0; overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; touch-action: pan-y; border-radius: var(--radius-sm); -webkit-user-select: none; user-select: none; -webkit-mask-image: linear-gradient(transparent, #000 40%, #000 60%, transparent); mask-image: linear-gradient(transparent, #000 40%, #000 60%, transparent); }
+.wheel-roll::-webkit-scrollbar { display: none; }
+.wheel:has(.wheel-roll:focus-visible) .wheel-band { outline: 3px solid #3699d3; outline-offset: 2px; }
+.wheel-roll:focus-visible { outline: none; }
 textarea.input { padding: 10px 12px; min-height: 120px; font: 400 16px ui-monospace, "SF Mono", Menlo, monospace; }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .toggle:last-child { border-bottom: 0; }

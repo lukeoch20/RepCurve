@@ -111,11 +111,13 @@ export function Sheet(props: {
   closeLabel?: string;
   /** For a sheet a stray tap or key press shouldn't close: tapping outside does nothing, and no button starts focused. */
   stay?: boolean;
+  /** Focused on open instead of the close button. */
+  initialFocus?: React.RefObject<HTMLElement>;
 }): React.ReactElement {
   const dialog = React.useRef<HTMLDivElement>(null);
   // Focus stays inside while it's open (it moves in again when the content changes title),
   // Escape closes it, and focus goes back to whatever opened it.
-  useFocusTrap(dialog, { onEscape: props.onClose, contentKey: props.title, ...(props.stay ? { initialFocus: dialog } : {}) });
+  useFocusTrap(dialog, { onEscape: props.onClose, contentKey: props.title, ...(props.stay ? { initialFocus: dialog } : props.initialFocus ? { initialFocus: props.initialFocus } : {}) });
   // Rendered at the end of <body> so it never inherits styles from where it was opened.
   return createPortal(
     <div className="scrim" onClick={props.stay ? undefined : props.onClose}>

@@ -22,7 +22,7 @@ function PrivacyNote(): React.ReactElement {
       </p>
       <Section title="What it keeps">
         <ul className="howto-list card list">
-          <li>Your profile: sex, age, height and body weight, with the dates you changed your weight.</li>
+          <li>Your profile: sex, age, height and body weight, with the dates you entered your age and changed your weight.</li>
           <li>Injuries, where things hurt when you flag pain on a set, and how sore you said you were.</li>
           <li>Your answers to health questions, when you're asked: conditions or symptoms, and whether illness or injury kept you away.</li>
           <li>Your training: your plan, every session you log, and your settings.</li>

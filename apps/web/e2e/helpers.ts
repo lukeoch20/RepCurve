@@ -11,10 +11,7 @@ export async function onboard(page: Page, app: "/" | "/test/" = "/", split?: "Pu
   await page.goto(app);
   await page.getByRole("button", { name: "Set up my plan" }).click();
   await page.getByRole("group", { name: "Sex" }).getByRole("button", { name: "Male", exact: true }).click();
-  await page.getByLabel("Age").fill("33");
-  await page.getByLabel("Weight (lb)").fill("185");
-  await page.getByLabel("Height (ft)").fill("5");
-  await page.getByLabel("(in)").fill("10");
+  await fillBody(page, { Age: 33, Weight: 185, Feet: 5, Inches: 10 });
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: new RegExp(experience) }).click();
   await page.getByRole("button", { name: "Next" }).click();
@@ -43,10 +40,7 @@ export async function setUpAt70(page: Page, path = "/"): Promise<void> {
   await page.goto(path);
   await page.getByRole("button", { name: "Set up my plan" }).click();
   await page.getByRole("group", { name: "Sex" }).getByRole("button", { name: "Female", exact: true }).click();
-  await page.getByLabel("Age").fill("70");
-  await page.getByLabel("Weight (lb)").fill("150");
-  await page.getByLabel("Height (ft)").fill("5");
-  await page.getByLabel("(in)").fill("5");
+  await fillBody(page, { Age: 70, Weight: 150, Feet: 5, Inches: 5 });
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: /New to it/ }).click();
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Next" }).click();
@@ -91,4 +85,26 @@ export async function hideRest(page: Page): Promise<void> {
 export async function allSets(page: Page): Promise<void> {
   await page.getByRole("button", { name: "All sets" }).click();
   await page.getByRole("heading", { name: "All sets" }).waitFor();
+}
+
+/** Open a field's wheel, turn each column to a number by typing it, and tap Done. */
+export async function pick(page: Page, field: string, columns: Record<string, number>): Promise<void> {
+  await page.getByRole("button", { name: new RegExp(`^${field}\\b`) }).click();
+  const sheet = page.getByRole("dialog", { name: field });
+  for (const [name, n] of Object.entries(columns)) {
+    const wheel = sheet.getByRole("spinbutton", { name });
+    await wheel.focus();
+    await page.keyboard.type(String(n));
+    await expect(wheel).toHaveAttribute("aria-valuenow", String(n));
+  }
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(sheet).toBeHidden();
+}
+
+/** Age, weight and height on "About you". */
+export async function fillBody(page: Page, b: { Age: number; Weight: number } & ({ Feet: number; Inches: number } | { Height: number })): Promise<void> {
+  const { Age, Weight, ...height } = b;
+  await pick(page, "Age", { Age });
+  await pick(page, "Weight", { Weight });
+  await pick(page, "Height", height);
 }

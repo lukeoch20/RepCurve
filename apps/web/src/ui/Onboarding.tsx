@@ -13,6 +13,8 @@ import { InstallCard } from "./Install";
 import { SignInLink } from "./Account";
 import { PlanExplanation } from "./PlanExplanation";
 import { PrivacyLink } from "./Privacy";
+import { PickerField } from "./Wheel";
+import { MAX_AGE } from "../model/age";
 import { parseBackup, previewBackup } from "../model/backup";
 import { keepSafetyCopy } from "../platform/safetyCopy";
 import { BackupPreviewList } from "./BackupPreview";
@@ -58,7 +60,6 @@ type Where = "home" | "gym" | "both";
 
 function draftFrom(profile?: Profile, equipment?: Equipment, locations?: Locations): Draft {
   const units = profile?.units ?? defaultUnits();
-  const totalIn = profile ? profile.heightCm / 2.54 : 0;
   // Setups from before locations existed: one place, a gym if it has gym equipment.
   const legacy: Location = equipment && hasGymEquipment(equipment) ? "gym" : "home";
   const home = locations ? locations.home : legacy === "home" ? equipment : undefined;
@@ -69,8 +70,7 @@ function draftFrom(profile?: Profile, equipment?: Equipment, locations?: Locatio
     units,
     sex: profile?.sex,
     age: profile ? String(profile.age) : "",
-    heightFt: profile ? String(Math.floor(totalIn / 12)) : "",
-    heightIn: profile ? String(Math.round(totalIn % 12)) : "",
+    ...(profile ? feetAndInches(profile.heightCm) : { heightFt: "", heightIn: "" }),
     heightCm: profile ? String(Math.round(profile.heightCm)) : "",
     weight: profile ? String(Math.round(units === "lb" ? kgToLb(profile.bodyweightKg) : profile.bodyweightKg)) : "",
     ...(profile ? { weightKg: profile.bodyweightKg } : {}),
@@ -88,6 +88,18 @@ function draftFrom(profile?: Profile, equipment?: Equipment, locations?: Locatio
     recent: { exerciseId: "", weight: "", reps: "" },
   };
 }
+
+/** Feet and inches, to the nearest inch: 5 ft 12 in is 6 ft. */
+function feetAndInches(cm: number): { heightFt: string; heightIn: string } {
+  const inches = Math.round(cm / 2.54);
+  return { heightFt: String(Math.floor(inches / 12)), heightIn: String(inches % 12) };
+}
+
+/** What setup takes for a weight, in each unit. */
+const WEIGHT_RANGE = { lb: { min: 60, max: 700 }, kg: { min: 25, max: 320 } };
+
+/** Draft answers as the pickers take them, or null until they're all there. */
+const chosen = (...answers: string[]): number[] | null => (answers.every((a) => a.trim() !== "" && Number.isFinite(Number(a))) ? answers.map(Number) : null);
 
 const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
 
@@ -296,13 +308,11 @@ export function Onboarding(props: {
     const w = num(d.weight);
     const toLb = units === "lb";
     const cm = d.units === "lb" ? (num(d.heightFt) * 12 + (num(d.heightIn) || 0)) * 2.54 : num(d.heightCm);
-    const inches = cm / 2.54;
     up({
       units,
       weight: Number.isFinite(w) ? String(Math.round(d.weightKg !== undefined ? (toLb ? kgToLb(d.weightKg) : d.weightKg) : toLb ? kgToLb(w) : lbToKg(w))) : d.weight,
       heightCm: Number.isFinite(cm) ? String(Math.round(cm)) : "",
-      heightFt: Number.isFinite(inches) ? String(Math.floor(inches / 12)) : "",
-      heightIn: Number.isFinite(inches) ? String(Math.round(inches % 12)) : "",
+      ...(Number.isFinite(cm) ? feetAndInches(cm) : { heightFt: "", heightIn: "" }),
     });
   };
 
@@ -348,33 +358,31 @@ export function Onboarding(props: {
             <Seg label="Sex" value={d.sex} onChange={(sex) => up({ sex })} options={[{ value: "female", label: "Female" }, { value: "male", label: "Male" }]} />
             <span className="meta small">Strength norms differ by sex, so this sets your starting point.</span>
           </div>
-          <div className="grid-2" style={{ alignItems: "end" }}>
-            <div className="field">
-              <label htmlFor="age">Age</label>
-              <input id="age" className="input num" inputMode="numeric" value={d.age} onChange={(e) => up({ age: e.target.value })} placeholder="e.g. 33" />
-            </div>
-            <div className="field">
-              <label htmlFor="weight">Weight ({d.units})</label>
-              <input id="weight" className="input num" inputMode="decimal" value={d.weight} onChange={(e) => up({ weight: e.target.value, weightKg: undefined })} placeholder={d.units === "lb" ? "e.g. 185" : "e.g. 84"} />
-            </div>
+          <div className="grid-2">
+            <PickerField id="age" label="Age" columns={[{ label: "Age", min: 14, max: MAX_AGE }]} value={chosen(d.age)} start={[30]} note="RepCurve is for ages 14 and up." onDone={([age]) => up({ age: String(age) })} />
+            <PickerField
+              id="weight"
+              label="Weight"
+              columns={[{ label: "Weight", unit: d.units, ...WEIGHT_RANGE[d.units] }]}
+              value={chosen(d.weight)}
+              start={[d.units === "lb" ? (d.sex === "female" ? 160 : 190) : d.sex === "female" ? 73 : 86]}
+              // The same number again leaves the exact weight alone.
+              onDone={([w]) => (String(w) === d.weight ? undefined : up({ weight: String(w), weightKg: undefined }))}
+            />
           </div>
           {d.units === "lb" ? (
-            <div className="grid-2" style={{ alignItems: "end" }}>
-              <div className="field">
-                <label htmlFor="ft">Height (ft)</label>
-                <input id="ft" className="input num" inputMode="numeric" value={d.heightFt} onChange={(e) => up({ heightFt: e.target.value })} placeholder="e.g. 5" />
-              </div>
-              <div className="field">
-                <label htmlFor="in">Height (in)</label>
-                <input id="in" className="input num" inputMode="numeric" value={d.heightIn} onChange={(e) => up({ heightIn: e.target.value })} placeholder="e.g. 10" />
-              </div>
-            </div>
+            <PickerField
+              id="height"
+              label="Height"
+              columns={[{ label: "Feet", unit: "ft", min: 3, max: 8 }, { label: "Inches", unit: "in", min: 0, max: 11 }]}
+              value={chosen(d.heightFt, d.heightIn)}
+              start={d.sex === "female" ? [5, 4] : [5, 9]}
+              onDone={([ft, inches]) => up({ heightFt: String(ft), heightIn: String(inches) })}
+            />
           ) : (
-            <div className="field">
-              <label htmlFor="cm">Height (cm)</label>
-              <input id="cm" className="input num" inputMode="numeric" value={d.heightCm} onChange={(e) => up({ heightCm: e.target.value })} placeholder="e.g. 178" />
-            </div>
+            <PickerField id="height" label="Height" columns={[{ label: "Height", unit: "cm", min: 101, max: 249 }]} value={chosen(d.heightCm)} start={[d.sex === "female" ? 162 : 175]} onDone={([cm]) => up({ heightCm: String(cm) })} />
           )}
+          <p className="meta small">Your age goes up by itself each year, and your plan takes it into account.</p>
         </section>
       ) : null}
 
